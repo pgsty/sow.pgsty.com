@@ -1,17 +1,17 @@
 ---
 title: "sow repo"
 linkTitle: "repo"
-description: "创建、列出、查看、迁移和删除仓库；仓库拥有自己的包池、索引和构建历史。"
+description: "创建、列出、查看、迁移和删除标准仓库；每个仓库都有自己的包池、索引和构建历史。"
 categories: [Command]
-tags: [cli, repository, managed]
+tags: [cli, repository, standard-repository]
 url: "/zh/docs/command/repo/"
 aliases: ["/docs/reference/cli/repo/"]
 weight: 400
 icon: fa-solid fa-box-archive
 ---
 
-仓库（Repository）是工作区里的一棵目录树，有自己的包池（`pool/`）、索引（`dists/`）、数据库和构建历史。
-仓库内的各个 Dist 共用包池，所以多个 Dist 用到的同一个包只存一份。`sow repo` 负责创建、列出、查看、升级和删除仓库。
+[标准仓库](/zh/docs/start/concepts/#plain-or-managed)是工作区里的一棵目录树，有自己的包池（`pool/`）、索引（`dists/`）、数据库和构建历史。
+仓库内的各个 Dist 共用包池，所以多个 Dist 用到的同一个包只存一份。`sow repo` 负责创建、列出、查看、升级和删除这类仓库。
 需要不同的签名、删除保护或发布目标时，把软件包分到不同仓库；否则就在同一个仓库里用 [`sow dist`](/zh/docs/command/dist/) 增加 Dist。
 
 ## 语法 {#synopsis}
@@ -257,7 +257,7 @@ migrated repository pigsty: single-payload-v1 -> single-payload-v1 schema=13->13
 ## 参见 {#see-also}
 
 - [sow dist](/zh/docs/command/dist/) —— 下一层
-- [Managed 工作区](/zh/docs/feature/managed/) —— 三层模型与发现规则
+- [标准仓库](/zh/docs/feature/managed/) —— 三层模型与发现规则
 - [事务与恢复](/zh/docs/feature/transactions/) —— 锁作用域与 `recovering` 状态
 - [sow.yml 配置参考](/zh/docs/reference/config/) —— `protected` 与仓库级签名配置
 - [仓库布局](/zh/docs/reference/layout/) —— 固定目录结构

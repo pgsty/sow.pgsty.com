@@ -1,20 +1,21 @@
 ---
 title: "sow init"
 linkTitle: "init"
-description: "Create a Managed workspace, or create the Repositories and Dists that sow.yml declares but that do not exist yet."
+description: "Create a workspace for standard repositories, or create the repositories and Dists that sow.yml declares but that do not exist yet."
 categories: [Command]
-tags: [cli, managed, config]
+tags: [cli, standard-repository, config]
 url: "/docs/command/init/"
 aliases: ["/docs/reference/cli/init/"]
 weight: 200
 icon: fa-solid fa-seedling
 ---
 
-`sow init` turns a directory into a Managed workspace: it writes `sow.yml` if there is none and
-creates the private `.sow/` state directory. If the configuration already declares Repositories
-and Dists, it creates the ones that are missing, so you can write `sow.yml` first (or keep it in
-version control) and let `init` build everything it describes. It is safe to rerun at any time.
-To add one Repository or Dist to a running workspace, [`sow repo new`](/docs/command/repo/) and
+`sow init` turns a directory into a workspace, the home of one or more
+[standard repositories](/docs/start/concepts/#plain-or-managed): it writes `sow.yml` if there is
+none and creates the private `.sow/` state directory. If the configuration already declares
+repositories and Dists, it creates the ones that are missing, so you can write `sow.yml` first (or
+keep it in version control) and let `init` build everything it describes. It is safe to rerun at
+any time. To add one repository or Dist to an existing workspace, [`sow repo new`](/docs/command/repo/) and
 [`sow dist new`](/docs/command/dist/) do the same work for a single object.
 
 ## Synopsis
@@ -60,9 +61,9 @@ ls -a /srv/repo
 ```
 
 `.sow/` holds private state, locks, and recovery records, with directory mode `0700`. Serve the
-Repository directories over HTTP, never `.sow/`.
+repository directories over HTTP, never `.sow/`.
 
-Then add Repositories and Dists by hand:
+Then add repositories and Dists by hand:
 
 ```bash
 sow repo new infra
@@ -83,13 +84,13 @@ sow config check -C /srv/repo
 ## Idempotence rules
 
 A new configuration uses `schema: sow/v3`, the architectures `x86_64` and `aarch64`, and no
-Repository. An existing configuration is never rewritten: `init` only creates declared objects
+repository. An existing configuration is never rewritten: `init` only creates declared objects
 that do not exist yet, and reports zero counters when there is nothing left to create. The
 directory does not have to be empty, as long as no existing file collides with a path SOW reserves.
 
 ## Apply a declared configuration {#converging-a-declared-configuration}
 
-When `sow.yml` describes Repositories and Dists, `init` creates their directory trees, SQLite
+When `sow.yml` describes repositories and Dists, `init` creates their directory trees, SQLite
 databases, and empty indexes, and skips objects that already exist. The counters tell you what
 this run created:
 
@@ -141,7 +142,7 @@ sow init . --json
 
 `init` waits for other workspace writers to finish; it has no timeout option. If an `init` is
 interrupted, run it again on the same directory. SOW first completes or rolls back the interrupted
-operation, recreates any missing per-Repository lock files under `.sow/repo-locks/`, and then
+operation, recreates any missing per-repository lock files under `.sow/repo-locks/`, and then
 initializes the remaining declared objects.
 
 If a populated `.sow/` has lost `.sow/workspace.lock`, `init` stops with an integrity error rather
@@ -155,15 +156,15 @@ with mode `0600`, and rerun `sow init`.
 | `0` | Workspace initialized, or already initialized (no-op) |
 | `1` | Runtime I/O error writing the config or state directory |
 | `2` | Usage error, or an existing `sow.yml` that fails to parse or validate |
-| `3` | Partial success — some declared Repositories/Dists were committed and at least one failed |
-| `5` | The Workspace journal could not be recovered to a terminal state, or a populated `.sow/` lost `workspace.lock` |
-| `6` | An existing file collides with a SOW reserved path, or a declared Repository database requires `sow repo migrate` |
+| `3` | Partial success — some declared repositories/Dists were committed and at least one failed |
+| `5` | The workspace journal could not be recovered to a terminal state, or a populated `.sow/` lost `workspace.lock` |
+| `6` | An existing file collides with a SOW reserved path, or a declared repository database requires `sow repo migrate` |
 {.wide .expand}
 
 ## See also
 
-- [First Workspace](/docs/start/workspace/) — the ten-minute guided version
-- [Managed Workspaces](/docs/feature/managed/) — the three-layer model
+- [First Standard Repository](/docs/start/workspace/) — the ten-minute guided version
+- [Standard Repositories](/docs/feature/managed/) — the three-layer model
 - [sow.yml Reference](/docs/reference/config/) — every configuration key
 - [sow repo](/docs/command/repo/) and [sow dist](/docs/command/dist/)
 - [Repository Layout](/docs/reference/layout/) — what `.sow/` contains

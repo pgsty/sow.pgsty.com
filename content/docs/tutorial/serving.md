@@ -1,9 +1,9 @@
 ---
 title: "Serve and Publish Repositories"
 linkTitle: "Serve Repositories"
-description: "Publish a Managed repository to a filesystem target in client-safe order, serve it with Nginx, and deliver updates or offline copies."
+description: "Publish a standard repository to a filesystem target in client-safe order, serve it with Nginx, and deliver updates or offline copies."
 categories: [Tutorial]
-tags: [publish, filesystem, managed]
+tags: [publish, filesystem, standard-repository]
 url: "/docs/tutorial/serving/"
 weight: 400
 icon: fa-solid fa-server
@@ -15,7 +15,8 @@ cached index after you deleted the packages it names. Both show up as 404 or che
 errors in `dnf` and `apt`. A hand-written copy script also cannot resume a half-finished
 upload or tell you what the server actually holds.
 
-`sow publish` handles this for you:
+For a [standard repository](/docs/start/concepts/#plain-or-managed), `sow publish` handles
+this for you:
 
 - **Client-safe order.** It copies package files first, then metadata with
   content-specific file names, and replaces the entry points that clients read first,
@@ -28,14 +29,14 @@ upload or tell you what the server actually holds.
 - **Verified delivery.** It reads the published files back through the public endpoint
   before it records the publication.
 
-In this tutorial you publish the `local` Repository to a directory, serve that directory
+In this tutorial you publish the `local` repository to a directory, serve that directory
 with Nginx, check it from a client, and publish an update. A final section covers hosts
 that SOW cannot reach.
 
 You need:
 
-- The workspace at `/srv/sow` from [Your first workspace](/docs/start/workspace/), with the
-  `local` Repository and its `el9` and `bookworm` Dists.
+- The `local` repository and its `el9` and `bookworm` Dists from
+  [Your first standard repository](/docs/start/workspace/), in the `/srv/sow` workspace.
 - Nginx on the serving host, and `sudo` to create `/srv/repo-public`.
 - A `dnf` or `apt` client that can reach the server.
 
@@ -96,24 +97,24 @@ directory do not block each other.
 `public_endpoint` and `max_cache_ttl` tell SOW where clients read the files and how long
 they may cache them. This example checks the files through `file://` and declares no
 cache, so superseded files get no grace period. Once clients cache older indexes, or you
-put a proxy or CDN in front, set `public_endpoint` to the public Repository URL and
+put a proxy or CDN in front, set `public_endpoint` to the public repository URL and
 `max_cache_ttl` to the longest cache lifetime, then apply the change with
 [`sow publish public --rebind`](/docs/command/publish/).
 
-Publish the Repository:
+Publish the repository:
 
 ```bash
 sow publish public
 ```
 
-On the sample workspace, the first run and a repeat print:
+For the sample repository, the first run and a repeat print:
 
 ```console
 published local generation=00000000000000000004 to public (filesystem): phase=grace objects=28
 publication local generation=00000000000000000004 to public is already current (noop)
 ```
 
-The generation and object count depend on your workspace. Exit status `0` means the
+The Generation number and object count depend on your repository. Exit status `0` means the
 target holds the current build.
 
 <span id="3-serve-the-target-with-nginx" data-td-print-local></span>
@@ -201,10 +202,10 @@ See [`sow publish`](/docs/command/publish/) for abort, recovery, and target chan
 
 When SOW cannot reach the destination, you take over the ordering that `publish` normally
 provides. Never copy over the live tree: build a complete new release directory and switch
-to it in one step. Stop writers to the source workspace while you create and check the copy.
+to it in one step. Stop all writes to the source repository while you create and check the copy.
 
 1. Run `sow check` on the source.
-2. Copy the complete Repository to a new release directory on the destination. Preserve hard links, for example with `rsync -aH` or `tar`.
+2. Copy the complete repository to a new release directory on the destination. Preserve hard links, for example with `rsync -aH` or `tar`.
 3. Verify the transferred files against `sow changes 0`, which lists every file of the current build with its size and SHA-256, or against an archive checksum manifest.
 4. Switch the server's path to the new release directory.
 5. Keep package and immutable metadata URLs that old indexes reference reachable until the longest client cache lifetime has passed, then remove the old release.
@@ -217,11 +218,12 @@ paths missing from the new one.
 > Copying directly over a live tree can expose indexes before their package files arrive.
 > Prepare the new directory first and switch it as a unit.
 
-## Serve a Plain repository
+## Serve a simple repository {#serve-a-plain-repository}
 
-For Plain mode, serve the directory you passed to `sow create`, with the same dotfile rule
-so temporary hidden files stay private. `sow publish` needs a Managed workspace, so switch
-Plain updates as a unit, as described above.
+For a [simple repository](/docs/feature/plain/), serve the directory you passed to
+`sow create`, with the same dotfile rule so temporary hidden files stay private.
+`sow publish` works only for standard repositories, so switch updates to a simple
+repository as a unit, as described above.
 
 <span id="r2-targets" data-td-print-local></span>
 
@@ -240,4 +242,4 @@ See [target GC](/docs/command/gc/#target-gc).
 
 - [Sign your repository](/docs/tutorial/signing/) before other hosts depend on it.
 - [Build the pigsty-infra repository](/docs/tutorial/infra-repo/) for several channels served from one pool.
-- [`sow publish`](/docs/command/publish/) and the [Publication Model](/blog/design/publication/) for recovery details.
+- [`sow publish`](/docs/command/publish/) and the [Publication & Recovery](/blog/design/publication/) for recovery details.

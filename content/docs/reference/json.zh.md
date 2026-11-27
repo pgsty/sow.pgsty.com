@@ -14,7 +14,7 @@ icon: fa-solid fa-code
 
 <span id="stdout-与-stderr" data-td-print-local></span>
 
-文档是 stdout 上以换行结束的单独一行，诊断写入 stderr。Plain `create` 与 `prune` 成功时，告警和跳过记录放在 JSON 结果中，stderr 保持为空。
+文档是 stdout 上以换行结束的单独一行，诊断写入 stderr。`create` 与 `prune` 成功时，告警和跳过记录放在 JSON 结果中，stderr 保持为空。
 `log export` 例外：它输出 JSON Lines，不接受 `--json`。
 
 ```bash
@@ -100,7 +100,7 @@ sow status -r demo --json | jq '.result.status'
 <span id="create" data-td-print-local></span>
 <span id="prune" data-td-print-local></span>
 
-## Plain `create` 与 `prune` {#plain-create-and-prune}
+## 简易仓库：`create` 与 `prune` {#plain-create-and-prune}
 
 `sow create` 返回：
 
@@ -115,7 +115,7 @@ sow status -r demo --json | jq '.result.status'
 | `marker` | 是否生成了完成标记 |
 | `marker_sha256` | 标记的摘要，生成标记时存在 |
 | `noop` | 没有任何公开文件需要改变 |
-| `recovered` | 始终为 `false`，Plain 模式没有可恢复的日志 |
+| `recovered` | 始终为 `false`，简易仓库没有可恢复的日志 |
 | `signed`、`signer` | 已签名的文件名和签名者身份，有相应信息时返回 |
 | `dropped_metadata` | `create` 替换 `repomd.xml` 时丢弃的不支持的数据类型（如 `group`、`updateinfo`、`modules`），存在时返回 |
 {.wide .expand}

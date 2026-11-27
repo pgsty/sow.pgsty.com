@@ -12,7 +12,7 @@ icon: fa-solid fa-key
 客户端可以校验两样不同的东西。开启 DNF 的 `repo_gpgcheck=1` 或配置 APT 的 `Signed-By` 密钥环后，客户端校验的是仓库元数据：
 签过名的索引列出了每个包及其校验和，所以镜像、代理或 CDN 只要改动了索引或软件包，在安装之前就会被发现。
 开启 DNF 的 `gpgcheck=1` 后，客户端校验的是每个 RPM 文件内嵌的签名，这个签名无论文件被复制到哪里都跟着包走。
-两种校验的机制、工具都不同，用的密钥也可以不同，所以 SOW 在每个仓库里分别配置它们。
+两种校验的机制、工具都不同，用的密钥也可以不同，所以 SOW 在每个[标准仓库](/zh/docs/start/concepts/#plain-or-managed)里分别配置它们。
 
 <span id="两条独立的信任链" data-td-print-local></span>
 <span id="客户端验证什么" data-td-print-local></span>
@@ -52,7 +52,7 @@ repos:
         format: deb
 ```
 
-RPM 与 DEB 可以共用一把密钥，也可以各用各的。私钥带口令时，在 `key` 旁边加上 `passfile: /run/secrets/gpg-password`；
+这个仓库有两个 Dist（软件包集合）：RPM 的 `el9` 和 DEB 的 `trixie`，二者可以共用一把密钥，也可以各用各的。私钥带口令时，在 `key` 旁边加上 `passfile: /run/secrets/gpg-password`；
 其他口令来源见[密钥引用](#key-and-passphrase-references)。然后检查配置、构建并校验：
 
 ```bash
@@ -139,7 +139,7 @@ signing:
 4. 旧包撤下或被新版本替代后，再从 `trusted_keys` 中移除旧密钥。
 {.steps .td-steps-compact}
 
-直接换成新密钥并使用 `always`，前提是所有期望成员 RPM 都已能用新密钥验证，否则构建会被拒绝。
+直接换成新密钥并使用 `always`，前提是 Dist 中已有的每个 RPM 都能用新密钥验证，否则构建会被拒绝。
 如果新签名会让某个已有包 URL 对应不同的字节，应发布新的版本和文件名。
 
 证书续期不会让旧包签名失效。RPM 验证按每个包的签名时间检查证书与签名子钥是否有效，
@@ -148,9 +148,9 @@ signing:
 <span id="plain-模式" data-td-print-local></span>
 <span id="plain-签名" data-td-print-local></span>
 
-## Plain 签名 {#plain-signing}
+## 简易仓库签名 {#plain-signing}
 
-Plain 模式只签 RPM 文件，不签元数据。`KEY_ID` 是 16、40 或 64 位十六进制的 key ID 或指纹，可带 `0x` 前缀：
+`sow create` 可以给[简易仓库](/zh/docs/feature/plain/)中的 RPM 文件签名，但不签元数据。`KEY_ID` 是 16、40 或 64 位十六进制的 key ID 或指纹，可带 `0x` 前缀：
 
 ```bash
 sow create /srv/offline --sign-with KEY_ID --passfile /run/secrets/gpg-password

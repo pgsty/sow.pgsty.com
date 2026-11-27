@@ -10,7 +10,7 @@ icon: fa-solid fa-book-open
 ---
 
 教程和功能页概括介绍的内容，在这里都有确切的说法：每个 `sow.yml` 字段及其默认值、SOW 写入的每条路径、脚本可以依赖的每个退出码和 JSON 字段，
-以及命令失败时该怎么办。需要精确答案而不是原理讲解时，来这里查。命令的参数和输出见[命令参考](/zh/docs/command/)，也可运行 `sow help COMMAND`。
+以及命令失败时该怎么办。需要精确答案而不是原理讲解时，来这里查。命令的参数和输出见[命令](/zh/docs/command/)，也可运行 `sow help COMMAND`。
 
 - [**配置参考** — `sow.yml` 每个字段的默认值和校验规则，包括签名密钥、口令文件和发布目标。](/zh/docs/reference/config/)
 - [**包引用** — 如何在命令行中指定已存储的软件包，以及引用有歧义时怎么办。](/zh/docs/reference/package-ref/)

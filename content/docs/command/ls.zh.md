@@ -3,7 +3,7 @@ title: "sow ls"
 linkTitle: "ls"
 description: "列出 Dist 应当包含的软件包，附带精确引用以及每个包的构建位置。"
 categories: [Command]
-tags: [cli, managed]
+tags: [cli, standard-repository]
 url: "/zh/docs/command/ls/"
 weight: 800
 icon: fa-solid fa-list

@@ -1,18 +1,18 @@
 ---
 title: "sow where"
 linkTitle: "where"
-description: "Find which Repositories and Dists include a package across the whole Workspace."
+description: "Find which repositories and Dists include a package across the whole workspace."
 categories: [Command]
-tags: [cli, managed]
+tags: [cli, standard-repository]
 url: "/docs/command/where/"
 weight: 1000
 icon: fa-solid fa-location-dot
 ---
 
-`sow where` answers "which Repositories and Dists carry this package?" for the whole Workspace. Use
-it before you remove or replace a package that several Repositories share, or to confirm that an
+`sow where` answers "which repositories and Dists carry this package?" for the whole workspace. Use
+it before you remove or replace a package that several repositories share, or to confirm that an
 `add` landed where you expected. Unlike [`sow show`](/docs/command/show/), it searches every
-Repository by default and reports locations instead of the full package record.
+repository by default and reports locations instead of the full package record.
 
 ## Synopsis
 
@@ -23,7 +23,7 @@ sow where PACKAGE [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... [--jso
 | Flag | Meaning | Default |
 |---|---|---|
 | `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
-| `-r, --repo NAME` | Search only this Repository | all Repositories |
+| `-r, --repo NAME` | Search only this repository | all repositories |
 | `-d, --dist NAME` | Search only these Dists; repeatable | all Dists |
 | `--json` | Output JSON | false |
 {.wide .expand}
@@ -31,7 +31,7 @@ sow where PACKAGE [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... [--jso
 ## Output
 
 The first line echoes the reference and the number of locations; each further line is one
-Repository that contains the package:
+repository that contains the package:
 
 ```console
 sow where 'rpm:centos-release-0:6-0.el6.centos.5.x86_64'
@@ -39,13 +39,13 @@ reference="rpm:centos-release-0:6-0.el6.centos.5.x86_64" locations=1
 repository=demo coordinate="rpm:centos-release-0:6-0.el6.centos.5.x86_64" sha256:ffd9e7bdaa4884831a6c055ada01dac96b84c50a8d518dac409b445af5dadc16 dists=el9 built_dists=el9
 ```
 
-`dists` lists the Dists of that Repository that include the package in Desired state; `built_dists`
+`dists` lists the Dists of that repository that include the package in desired state; `built_dists`
 lists those whose current build includes it.
 
 <span id="example" data-td-print-local></span>
 
 With `--json`, the locations are in `result.locations`. The top-level `repository` field is the
-Repository named by `-r`, or `null` when the search spans the Workspace. To list every
+repository named by `-r`, or `null` when the search spans the workspace. To list every
 `repository/dists` pair in a script:
 
 ```bash
@@ -59,10 +59,10 @@ sow where 'rpm:patroni-0:3.0.4-1.noarch' --json |
 RPM/DEB coordinate, full filename, or bare name.
 
 The reference must identify one package, meaning the same format, coordinate, and SHA-256. That one
-package may sit in several Repositories. If the name matches different packages, narrow the search
+package may sit in several repositories. If the name matches different packages, narrow the search
 with `-r` or `-d`, or pass an exact coordinate or SHA-256.
 
-`where` finds candidates through Desired membership. A package removed from every selected Dist is
+`where` finds candidates through desired membership. A package removed from every selected Dist is
 not found, even if an older build still lists it. To inspect such a stored package, run
 `sow show PACKAGE -r NAME` without `-d`. A reference that matches nothing is rejected:
 
@@ -77,9 +77,9 @@ operation rejected: managed: operation rejected: package reference "nosuchpkg" w
 |---|---|
 | `0` | One package and its locations printed |
 | `1` | Runtime I/O failure |
-| `2` | Usage error or Workspace not found |
-| `5` | A Repository state database is unreadable or inconsistent |
-| `6` | Explicit Repository or Dist is not configured, or the reference matched nothing or was ambiguous |
+| `2` | Usage error or workspace not found |
+| `5` | A repository state database is unreadable or inconsistent |
+| `6` | Explicit repository or Dist is not configured, or the reference matched nothing or was ambiguous |
 {.wide .expand}
 
 ## See also

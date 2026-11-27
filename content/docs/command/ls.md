@@ -3,14 +3,14 @@ title: "sow ls"
 linkTitle: "ls"
 description: "List the packages Dists should contain, with exact references and where each one is built."
 categories: [Command]
-tags: [cli, managed]
+tags: [cli, standard-repository]
 url: "/docs/command/ls/"
 weight: 800
 icon: fa-solid fa-list
 ---
 
-`sow ls` lists the packages in the selected Dists' Desired membership and shows, for each one,
-which Dists want it and which already contain it in the current Built Generation. Use it to copy
+`sow ls` lists the packages in the selected Dists' desired membership and shows, for each one,
+which Dists want it and which already contain it in the current Generation. Use it to copy
 exact references for [`show`](/docs/command/show/) or [`rm`](/docs/command/rm/), or to spot
 packages that are waiting for a build. To find a package anywhere in the workspace, use
 [`sow where`](/docs/command/where/).
@@ -24,7 +24,7 @@ sow ls [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... [--json]
 | Flag | Meaning | Default |
 |---|---|---|
 | `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
+| `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
 | `-d, --dist NAME` | Select a Dist; repeatable | [selection rules](/docs/command/#dist-selection) |
 | `--json` | Output JSON | false |
 {.wide .expand}
@@ -45,15 +45,15 @@ dirty even when membership is unchanged. Each package then appears once:
 |---|---|
 | `SHA256` | Immutable content identity; valid input to `show` and `rm` |
 | `COORDINATE` | Canonical `rpm:` or `deb:` package reference |
-| `DISTS` | Desired membership across the Repository |
-| `BUILT_DISTS` | Membership present in the current Built Generation |
-| `POOL_PATH` | Repository-relative immutable payload path |
+| `DISTS` | Desired membership across the repository |
+| `BUILT_DISTS` | Membership present in the current Generation |
+| `POOL_PATH` | Immutable package path, relative to the repository |
 {.wide .expand}
 
-`-d` chooses which packages are listed, by Desired membership; the `DISTS` and `BUILT_DISTS`
-columns then show every place in the Repository that package appears, comma-separated. An empty
-`BUILT_DISTS` means no local Built Dist includes the package yet. A package removed with
-`rm --skip` is already gone from this list, even while an older Built index still contains it. An
+`-d` chooses which packages are listed, by desired membership; the `DISTS` and `BUILT_DISTS`
+columns then show every place in the repository that package appears, comma-separated. An empty
+`BUILT_DISTS` means no Dist includes the package in its current build yet. A package removed with
+`rm --skip` is already gone from this list, even while the last built index still contains it. An
 empty Dist succeeds with no package rows. With `--json`, the rows are in `result.packages`.
 
 ## Examples
@@ -73,7 +73,7 @@ sow ls -r pgsql -d el9 --json | jq -r '.result.packages[].pool_path' | sort
 
 ## Selection
 
-`ls` needs a definite set of Dists. In a Repository with several Dists, pass one or more `-d`
+`ls` needs a definite set of Dists. In a repository with several Dists, pass one or more `-d`
 values or run it from inside `<repo>/dists/<dist>/`:
 
 ```console
@@ -87,14 +87,14 @@ workspace discovery error: managed: workspace discovery error: repository "pigst
 |---|---|
 | `0` | Membership printed, including an empty list |
 | `1` | Runtime I/O failure |
-| `2` | Usage error, Workspace not found, or implicit Repository/Dist selection is ambiguous |
+| `2` | Usage error, workspace not found, or implicit repository/Dist selection is ambiguous |
 | `5` | Repository state database unreadable or inconsistent |
-| `6` | Explicit Repository or Dist is not configured |
+| `6` | Explicit repository or Dist is not configured |
 {.wide .expand}
 
 ## See also
 
 - [`sow show`](/docs/command/show/) — inspect one listed object
-- [`sow where`](/docs/command/where/) — locate an object across the Workspace
-- [`sow rm`](/docs/command/rm/) — remove a listed reference from Desired Membership
+- [`sow where`](/docs/command/where/) — locate an object across the workspace
+- [`sow rm`](/docs/command/rm/) — remove a listed reference from desired membership
 - [Package References](/docs/reference/package-ref/) — accepted identity forms

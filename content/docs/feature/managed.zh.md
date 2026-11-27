@@ -1,26 +1,28 @@
 ---
-title: "Managed 工作区"
-linkTitle: "Managed 工作区"
-description: "Managed 模式为什么把每个 Dist 应包含什么与客户端实际看到什么分开记录；工作区、仓库与 Dist 如何组织；以及 add、rm、build 的工作流程。"
+title: "标准仓库"
+linkTitle: "标准仓库"
+description: "标准仓库是 SOW 在工作区里维护的仓库：它为什么把每个 Dist 应包含什么与客户端实际看到什么分开记录；工作区、仓库与 Dist 如何组织；以及 add、rm、build 的工作流程。"
 categories: [Feature]
-tags: [managed, repository, dist, generation]
+tags: [standard-repository, repository, dist, generation]
 url: "/zh/docs/feature/managed/"
 weight: 300
 icon: fa-solid fa-sitemap
 ---
 
-在 Plain 目录里，目录中有什么文件，仓库就是什么，这是唯一的事实来源。只要有别的东西负责决定目录里该放什么，这样没问题，
+在简易仓库里，目录中有什么文件，仓库就是什么，这是唯一的事实来源。只要有别的东西负责决定目录里该放什么，这样没问题，
 但它表达不了意图：你没法说“el9 收录这些包，每个包保留最新两个版本”；想移除一个包，就得删掉文件，而缓存了旧索引的客户端可能还在请求它；
 改动之后，也没有任何东西告诉你客户端看到的是不是你想发布的内容。
 
-Managed 模式把这份意图记录成数据。SOW 为每个仓库记录两种状态：
+**标准仓库** 把这份意图记录成数据。它是 SOW 在工作区里维护的仓库：一个共享的包池，若干具名的软件包集合（称为 Dist，例如 `el9`、`trixie`），
+还有构建记录、签名与发布。标准仓库用 `sow repo new` 创建。SOW 为每个标准仓库记录两种状态：
 
-- **期望状态（Desired）** 是每个 Dist 应包含的内容：你加入的包，再经过该 Dist 的排除规则和版本上限筛选。
-- **构建状态（Built）** 是客户端看到的内容：最近一次完成的构建，记录为一个 **构建快照（Generation）**，附带它写出的每个文件的清单。
+- **期望状态** 是每个 Dist 应包含的内容：你加入的包，再经过该 Dist 的排除规则和版本上限筛选。
+- **构建状态** 是客户端看到的内容：最近一次完成的构建，记录为一个 **构建快照（Generation）**，附带它写出的每个文件的清单。
 
 `sow add` 和 `sow rm` 修改期望状态，构建再把它变成新的构建快照。客户端只读构建好的输出，所以做到一半的改动永远到不了客户端。
 移除一个包，会让它从下一次构建的索引中消失，但文件仍留在包池里，直到不再有任何构建、保留、恢复或发布记录需要它。
 两种状态都有记录，所以 `sow status` 随时能告诉你仓库是否需要构建。
+它与[简易仓库](/zh/docs/feature/plain/)的对比见[核心概念](/zh/docs/start/concepts/#plain-or-managed)。
 
 <span id="三个层级" data-td-print-local></span>
 <span id="工作区仓库与-dist" data-td-print-local></span>
@@ -28,13 +30,13 @@ Managed 模式把这份意图记录成数据。SOW 为每个仓库记录两种�
 ## 工作区、仓库与 Dist {#workspace-repository-and-dist}
 
 ```text
-Workspace（工作区）
-└── Repository（仓库）
+工作区
+└── 仓库
     └── Dist（软件包集合）
-        └── Architecture view（架构视图）
+        └── 架构视图
 ```
 
-每一层都是某件事的边界：
+**工作区** 是 `sow init` 创建的目录，可以容纳多个标准仓库。每一层都是某件事的边界：
 
 | 层级 | 是什么的边界 | 包含 |
 |---|---|---|
@@ -44,7 +46,7 @@ Workspace（工作区）
 | 架构视图 | 一类客户端读取的内容 | Dist 在某一种架构下的索引 |
 {.wide .expand}
 
-**仓库** 是对外服务的单位，也是历史的单位。客户端读取的一切，即 `pool/` 加 `dists/`，都在一个仓库目录下；
+**标准仓库** 是对外服务的单位，也是历史的单位。客户端读取的一切，即 `pool/` 加 `dists/`，都在一个仓库目录下；
 构建其中任何一个 Dist，都会推进这个仓库的构建快照。不同仓库之间从不共享包文件、历史或清理，
 所以生命周期不同的内容，例如基础设施工具和数据库扩展，应各自放在独立的仓库里。
 
@@ -164,7 +166,7 @@ Dist 永远有索引。新建的 Dist 会立即为每个架构获得有效的空
 
 ## 查找工作区 {#find-the-workspace}
 
-Managed 命令查找工作区的方式和 Git 查找仓库一样：从当前目录向上搜索 `sow.yml`（或 `sow.yaml`），找不到再从 `$SOW_DIR` 开始找。
+除 `sow init` 之外，工作区命令查找工作区的方式和 Git 查找仓库一样：从当前目录向上搜索 `sow.yml`（或 `sow.yaml`），找不到再从 `$SOW_DIR` 开始找。
 `-C DIR` 会用 `DIR` 取代这两个起点。它只改变 SOW 从哪里找，不改变进程的工作目录，所以相对路径的包仍然相对于你当前所在的位置：
 
 ```bash
@@ -173,8 +175,8 @@ sow add ./build/example.rpm -C /srv/repo -r demo -d el9
 
 省略 `-r` 和 `-d` 时，起点目录还决定使用哪个仓库和 Dist：SOW 选择包含起点目录的那个，或者唯一的那个。
 仍然无法确定时，命令以退出码 `2` 停止并列出候选，而不是自己猜。`build`、`check` 和 `status` 默认覆盖仓库中的所有 Dist，可以用 `-d` 缩小范围。
-完整规则见[工作区发现](/zh/docs/command/#workspace-discovery)、[Repository 选择](/zh/docs/command/#repository-selection)
-和 [Dist 选择](/zh/docs/command/#dist-selection)。Plain 模式的 `sow create` 和 `sow prune` 从不查找工作区。
+完整规则见[工作区发现](/zh/docs/command/#workspace-discovery)、[仓库选择](/zh/docs/command/#repository-selection)
+和 [Dist 选择](/zh/docs/command/#dist-selection)。简易仓库命令 `sow create` 和 `sow prune` 从不查找工作区。
 
 <span id="状态数据库与软件包事实" data-td-print-local></span>
 <span id="init-只做收敛不做重置" data-td-print-local></span>

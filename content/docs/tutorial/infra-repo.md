@@ -3,7 +3,7 @@ title: "Build the pigsty-infra Repository"
 linkTitle: "Build pigsty-infra"
 description: "Turn an existing dual-architecture RPM and DEB package pool into an infra repository, then validate installs, roll updates, promote to Stable, and take monthly snapshots."
 categories: [Tutorial]
-tags: [yum, rpm, managed, publish]
+tags: [yum, rpm, standard-repository, publish]
 url: "/docs/tutorial/infra-repo/"
 weight: 500
 icon: fa-solid fa-hammer
@@ -13,8 +13,10 @@ icon: fa-solid fa-hammer
 RPMs and DEBs for x86-64 and ARM64. Users of those packages want three kinds of channel: a
 rolling *latest* that gets every new version, a *stable* channel that moves only when you
 promote a release, and *monthly snapshots* that stay fixed. This tutorial builds that
-`infra` Repository from already-built packages, serves every channel from one shared
-package pool, and proves each stage with real `dnf` and `apt` clients in containers.
+`infra` repository as a [standard repository](/docs/start/concepts/#plain-or-managed) from
+already-built packages. Each channel is a pair of Dists, one per format; a Dist is a named
+package set with its own indexes, and all Dists share one package pool. Real `dnf` and `apt` clients in containers check
+each stage.
 
 You need:
 
@@ -38,9 +40,9 @@ cp ~/pgsty/infra-pkg/dist/deb/*.deb ~/repo/packages/deb/
 Include both x86-64 and ARM64 packages. Step 3 checks their formats and architectures
 from package metadata.
 
-## 2. Create the infra Repository and two Dists
+## 2. Create the infra repository and two Dists
 
-Initialize a Workspace and create the Repository named `infra`:
+Initialize a workspace and create the repository named `infra`:
 
 ```bash
 sow init ~/repo
@@ -117,7 +119,7 @@ The important structure is:
 ├── packages/                          # original input pool; archive as desired
 │   ├── rpm/
 │   └── deb/
-└── infra/                             # complete public Repository Root
+└── infra/                             # complete public repository root
     ├── pool/                          # one shared payload pool for RPM and DEB
     └── dists/
         ├── rpm/
@@ -134,7 +136,7 @@ SOW places all Dists under `dists/` and packages under `pool/`. Publish or mount
 
 ## 5. Serve the repository read-only with Nginx
 
-Use the official `nginx:alpine` image and mount the Repository Root read-only at `/infra`:
+Use the official `nginx:alpine` image and mount the repository root read-only at `/infra`:
 
 ```bash
 docker network create --internal infra-lab
@@ -179,7 +181,7 @@ An RPM `baseurl` must point to a concrete architecture view. dnf expands `$basea
 
 ## 7. Install a DEB from only infra on Ubuntu 24.04
 
-APT points `URIs` at the Repository Root and uses the Dist name `deb` as `Suites`:
+APT points `URIs` at the repository root and uses the Dist name `deb` as `Suites`:
 
 ```bash
 docker run --rm --interactive --network infra-lab ubuntu:24.04 bash -s <<'UBUNTU'
@@ -226,7 +228,7 @@ sow check -r infra
 ```
 
 Because the latest Dists have `limit: 1`, the new version wins and the old version leaves that
-Dist's Desired Membership automatically. SOW does not delete the old bytes immediately. Relaxing policy later does not restore the old membership automatically.
+Dist's desired membership automatically. SOW does not delete the old bytes immediately. Relaxing policy later does not restore the old membership automatically.
 
 Rerun the EL9 and Ubuntu clients from sections 6 and 7, refresh metadata, then install or upgrade to complete
 the update acceptance test.
@@ -340,7 +342,7 @@ cd ~/repo
 ```
 
 To keep this build after you eventually remove the snapshot Dists, also retain the
-current Repository Generation:
+current Generation of the repository:
 
 ```bash
 sow retain add "$(sow status -r infra --json | jq -r '.result.built_generation')" -r infra
@@ -375,7 +377,7 @@ docker network rm infra-lab
 
 ## Next {#next}
 
-The lab serves the Repository through a read-only bind mount. For real clients, publish it
+The lab serves the repository through a read-only bind mount. For real clients, publish it
 to a filesystem or R2 target with [Serve and publish](/docs/tutorial/serving/), which keeps
 old files available while clients still cache older indexes, and add signatures with
 [Sign your repository](/docs/tutorial/signing/).

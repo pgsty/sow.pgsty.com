@@ -1,18 +1,18 @@
 ---
 title: "sow prune"
 linkTitle: "prune"
-description: "从平面仓库中删掉被取代的 RPM 版本并重建索引：参数、安全检查与退出码。"
+description: "从简易仓库中删掉被取代的 RPM 版本并重建索引：参数、安全检查与退出码。"
 categories: [Command]
-tags: [cli, plain, rpm]
+tags: [cli, simple-repository, rpm]
 url: "/zh/docs/command/prune/"
 weight: 110
 icon: fa-solid fa-scissors
 ---
 
-`sow prune` 在平面目录中按包名和架构只保留最新的 RPM，重建索引，然后删除较旧的文件。
+`sow prune` 在[简易仓库](/zh/docs/start/concepts/#plain-or-managed)中按包名和架构只保留最新的 RPM，重建索引，然后删除较旧的文件。
 一个目录会随时间攒下每个发布版本（例如镜像或 Pigsty 离线仓库），而你只想交付最新版本时，就用它。
 “最新”按 RPM 的 Epoch/Version/Release 规则判断，包括插入符（`^`）快照版本，例如 `2.0^20250611 < 2.0.1`。
-Managed 工作区请改用 Dist 的 [`limit`](/zh/docs/feature/policy/)；`prune` 拒绝在工作区内运行。
+标准仓库请改用 Dist 的 [`limit`](/zh/docs/feature/policy/)；`prune` 拒绝在工作区内运行。
 
 ## 语法 {#synopsis}
 
@@ -89,7 +89,7 @@ JSON 结果包含 `dir`、`dry_run`、`kept`、`candidates`（每个旧 `path` �
 
 ## 支持的仓库 {#supported-repositories}
 
-`prune` 拒绝处理 Managed 工作区。正式运行时，它还拒绝以下目录：存在 `repodata/repomd.xml.asc`；已有的 `repomd.xml`
+`prune` 拒绝处理工作区内的目录。正式运行时，它还拒绝以下目录：存在 `repodata/repomd.xml.asc`；已有的 `repomd.xml`
 登记了 SOW 不生成的元数据（软件包组、updateinfo、modules 或未知类型）；上一版 `repomd.xml` 超过 16 MiB。
 错误信息会指出应当移走哪个文件（`repodata/repomd.xml.asc` 或 `repodata/repomd.xml`），前提是你接受丢掉其中的内容。
 SQLite、zchunk 等其他包索引编码可以接受：它们编码的是 `prune` 本来就会重建的同一份包列表。
@@ -102,7 +102,7 @@ SQLite、zchunk 等其他包索引编码可以接受：它们编码的是 `prune
 比如有人加了一个硬链接，SOW 会在已绑定的文件描述符上重算 SHA-256：无害的硬链接可以通过，而原地改写后又恢复大小和修改时间的文件
 仍会让后续删除立即停止。
 
-`prune` 只锁目标目录（绑定后立即释放父目录锁），所以相邻的平面目录可以并行清理。它先发布筛选后的索引，再删除软件包。
+`prune` 只锁目标目录（绑定后立即释放父目录锁），所以相邻的目录可以并行清理。它先发布筛选后的索引，再删除软件包。
 如果索引已经发布或部分文件已经删除之后出错，结果会如实报告改动了什么，命令退出 `3`；被中断时退出 `130`。
 已删除的软件包不会恢复。解决报告的问题后，重新运行同一条命令。
 
@@ -115,12 +115,12 @@ SQLite、zchunk 等其他包索引编码可以接受：它们编码的是 `prune
 | `2` | 参数无效、缺少 `DIR`，或（使用 `--strict` 时）`--protect` 名称未匹配 |
 | `3` | 部分完成：发布筛选后的索引或删除至少一个 RPM 后发生失败 |
 | `4` | 目录锁被其他进程占用 |
-| `6` | 仓库状态不受支持（Managed 工作区、已签名的 `repomd.xml`、外部元数据、上一版 `repomd.xml` 超过 16 MiB），或使用 `--strict` 时遇到源码 RPM、EVR 相同但内容不同的包，或目录中没有软件包 |
+| `6` | 仓库状态不受支持（目录位于工作区内、已签名的 `repomd.xml`、外部元数据、上一版 `repomd.xml` 超过 16 MiB），或使用 `--strict` 时遇到源码 RPM、EVR 相同但内容不同的包，或目录中没有软件包 |
 | `130` | 被 SIGINT 或 SIGTERM 中断 |
 {.wide .expand}
 
 ## 参见 {#see-also}
 
 - [`sow create`](/zh/docs/command/create/)：重建不含额外元数据的候选仓库，以及元数据时间戳规则
-- [Plain 模式](/zh/docs/feature/plain/)：平面仓库行为
-- [迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)：替换 `createrepo_c` 并清理平面 RPM 目录
+- [简易仓库](/zh/docs/feature/plain/)：简易仓库的行为
+- [迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)：替换 `createrepo_c` 并清理简易 RPM 仓库

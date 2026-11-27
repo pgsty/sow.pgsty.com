@@ -18,10 +18,10 @@ cascade:
 ---
 
 SOW builds YUM and APT repositories from RPM and DEB files. Point it at a directory of
-packages and you get a repository that `dnf` and `apt` can install from. Give it a
-workspace and it maintains that repository over time: which packages each distribution
-gets, how many versions to keep, signatures, build history, and incremental publication
-to a web server or object storage.
+packages and you get a repository that `dnf` and `apt` can install from. Or let SOW
+maintain the repository for you over time: which packages each distribution gets, how many
+versions to keep, signatures, build history, and incremental publication to a web server
+or object storage.
 
 These docs cover **SOW 0.9.0**. See the [release notes](/blog/release/sow-v0.9.0/) for
 what changed and the [upgrade guide](/docs/start/install/#upgrade-to-090) for an existing workspace.
@@ -51,20 +51,20 @@ SOW replaces that toolchain with one executable for Linux and macOS:
 
 <span id="choose-a-path" data-td-print-local></span>
 
-## Two ways to use it {#two-modes}
+## Two kinds of repository {#two-modes}
 
-**Plain mode** works on a directory you already have. `sow create DIR` writes indexes next
-to the packages, with no configuration file and no database. Use it to replace a
+A **simple repository** is a directory you already have. `sow create DIR` writes indexes
+next to the packages, with no configuration file and no database. Use it to replace a
 `createrepo_c` script or to make an offline package bundle installable.
 
 ```bash
 sow create /srv/repo
 ```
 
-**Managed mode** owns the repository. You declare package sets (Dists) such as `el9` or
-`bookworm` in a workspace and add packages to them; SOW applies filters and version limits,
-builds and signs the indexes, records each build, and publishes updates. Use it for a
-repository you maintain for months.
+A **standard repository** is one that SOW maintains for you. You create it in a workspace,
+declare package sets (Dists) such as `el9` or `bookworm`, and add packages to them; SOW
+applies filters and version limits, builds and signs the indexes, records each build, and
+publishes updates. Use it for a repository you maintain for months.
 
 ```bash
 sow init /srv/sow && cd /srv/sow
@@ -74,8 +74,8 @@ sow add /path/to/packages/*.rpm
 sow check
 ```
 
-You can start with Plain and move to Managed later; [Core concepts](/docs/start/concepts/)
-compares the two in detail.
+You can start with a simple repository and move to a standard one later;
+[Core concepts](/docs/start/concepts/#plain-or-managed) compares the two in detail.
 
 ## Start here {#start-here}
 
@@ -83,7 +83,7 @@ compares the two in detail.
 |---|---|
 | Make a directory of packages installable now | [Quick start](/docs/start/quickstart/) |
 | Replace an existing `createrepo_c` workflow | [Migrate an existing YUM repository](/docs/tutorial/yum-migration/) |
-| Maintain a repository with several distributions | [Your first workspace](/docs/start/workspace/) |
+| Maintain a repository with several distributions | [Your first standard repository](/docs/start/workspace/) |
 | Serve a repository to other hosts or a CDN | [Serve and publish](/docs/tutorial/serving/) |
 | Fix an error or an interrupted command | [Troubleshooting](/docs/reference/troubleshooting/) |
 {.wide .expand}

@@ -11,7 +11,7 @@ icon: fa-solid fa-shield-halved
 
 一次仓库更新要改写很多文件：软件包、各架构的索引、签名，以及客户端最先读取的入口文件（`repomd.xml`、`InRelease`）。
 如果更新中途停下，比如按了 Ctrl-C、进程崩溃、磁盘写满，或者两个写者同时运行，靠复制文件再生成索引的脚本可能留下指向不存在软件包的索引，
-而且没人说得清仓库现在是什么状态。SOW 在动手之前把每项变更记进日志，按客户端无法观察到“半成品”的顺序安装文件，
+而且没人说得清仓库现在是什么状态。对于[标准仓库](/zh/docs/start/concepts/#plain-or-managed)，SOW 会在动手之前把每项变更记进日志，按客户端无法观察到“半成品”的顺序安装文件，
 并且同一时间只允许一个写者修改一个仓库。中断之后，恢复通常只需要一条命令。
 
 <span id="崩溃恢复" data-td-print-local></span>
@@ -28,7 +28,7 @@ sow log -r demo
 
 | `status` | 含义 | 下一步 |
 |---|---|---|
-| `clean` | 期望状态与构建状态一致，没有待处理的工作 | 交付前运行 `sow check` |
+| `clean` | 构建状态与期望状态一致，没有待处理的工作 | 交付前运行 `sow check` |
 | `dirty` | 已提交的成员或配置变化等待构建 | 运行 `sow build` |
 | `recovering` | 有操作没有执行完就停下了 | 按下表运行该操作对应的恢复命令 |
 | `error` | 记录的状态或文件需要处理 | 阅读诊断信息，再查看 `sow check` 与 `sow log` |
@@ -36,12 +36,12 @@ sow log -r demo
 
 | 中断的操作 | 恢复命令 |
 |---|---|
-| `add`、`rm`、Dist 修改或构建 | `sow build -r demo` |
+| `add`、`rm`、`dist new`、`dist rm` 或 `build` | `sow build -r demo` |
 | `init`、`repo new` 或 `repo rm` | 重新运行同一条生命周期命令 |
 | 发布 | `sow publish TARGET` |
 | 本地或目标垃圾回收 | `sow gc -r demo` 或 `sow gc TARGET`；中断的 R2 条件删除用 `sow gc TARGET --delete` 继续 |
-| 移除保留构建快照 | `sow retain rm GENERATION -r demo` |
-| Plain 索引生成或 RPM 清理 | 用原来的选项重新运行 `sow create` 或 `sow prune` |
+| 移除保留的构建快照（Generation） | `sow retain rm GENERATION -r demo` |
+| 对简易仓库运行的 `sow create` 或 `sow prune` | 用原来的选项重新运行 |
 {.wide .expand}
 
 `add`、`rm`、`build`、`gc` 这类仓库写命令在开始前都会先处理日志中遗留的未完成操作，所以恢复命令通常就是你接下来本来要运行的命令。
@@ -98,7 +98,7 @@ SOW 在同一文件系统上暂存并检查新的目录树，然后自下而上�
 构建还会保留上一次构建的 RPM 不可变元数据和 APT by-hash 文件，让在切换前刚拿到旧入口的客户端仍能读完。
 保留更早的构建是另一项需要显式开启的功能，见 [`retain`](/zh/docs/command/retain/)。
 
-脏仓库继续提供最近一次构建的结果；多 Dist 操作中，各 Dist 的视图可能在不同时刻切换。
+脏仓库继续提供最近一次完成的构建快照；一个操作涉及多个 Dist（`el9` 这样的软件包集合）时，各 Dist 的视图可能在不同时刻切换。
 这个顺序保护的是本地目录树。远端 HTTP 请求和缓存有各自的存续时间，在线目标请用 `sow publish` 更新；
 `sow changes` 只列出本地文件变化。
 
@@ -178,7 +178,7 @@ SOW 会在命令输出中保留已提交的结果，不会把这些项目报告�
 ### 锁文件 {#lock-files}
 
 工作区生命周期命令使用 `.sow/workspace.lock`，仓库写操作使用 `.sow/repo-locks/<repo>.lock`。两把锁都需要时，先取工作区锁。
-Plain `create` 与 `prune` 锁定目标目录，绑定后立即释放父目录锁，所以相邻的平面仓库目录互不阻塞。
+`sow create` 与 `sow prune` 锁定简易仓库所在的目录，一拿到这把锁就释放父目录的锁，所以相邻目录中的简易仓库互不阻塞。
 
 <span id="fail-closed-的路径安全" data-td-print-local></span>
 <span id="文件系统要求" data-td-print-local></span>

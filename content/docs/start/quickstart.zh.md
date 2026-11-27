@@ -3,16 +3,16 @@ title: "快速上手"
 linkTitle: "快速上手"
 description: "大约五分钟，把一个 RPM/DEB 目录变成软件仓库，对外提供服务，并从中安装一个软件包。"
 categories: [Start]
-tags: [plain, rpm, deb, cli]
+tags: [simple-repository, rpm, deb, cli]
 url: "/zh/docs/start/quickstart/"
 weight: 200
 icon: fa-solid fa-bolt
-search_keywords: [快速上手, 入门, sow create, 平面仓库, 软件源, RPM, DEB]
+search_keywords: [快速上手, 入门, sow create, 简易仓库, 软件源, RPM, DEB]
 search_boost: 1.6
 ---
 
 用大约五分钟，把一个装着软件包的目录变成软件仓库，通过 HTTP 提供出去，再用 `dnf` 或 `apt` 从中安装一个包。
-这里用的是 Plain 模式：没有工作区，没有配置文件，没有数据库，目录本身就是仓库。
+得到的是一个[简易仓库](/zh/docs/start/concepts/#plain-or-managed)：没有工作区，没有配置文件，没有数据库，目录本身就是仓库。
 
 你需要：
 
@@ -56,12 +56,12 @@ sow-quickstart/
 ├── example.rpm
 ├── example.deb
 ├── repodata/       # YUM/DNF 元数据，入口是 repomd.xml
-├── Packages        # 平面 APT 索引
+├── Packages        # flat 格式的 APT 索引
 └── Packages.gz
 ```
 
-到这里，仓库已经完整可用。对 DEB 来说，这是一个*平面* APT 仓库：只有 `Packages`，没有签名 APT 仓库所需的 `Release` 文件。
-需要签名的 APT 元数据时，使用 [Managed 工作区](/zh/docs/start/workspace/)。
+到这里，仓库已经完整可用。对 DEB 来说，这是一个 flat 格式的 APT 仓库：没有 `dists/` 层级，只有 `Packages`，也没有签名 APT 仓库所需的 `Release` 文件。
+需要签名的 APT 元数据时，使用[标准仓库](/zh/docs/start/workspace/)。
 
 <span id="3-对外服务" data-td-print-local></span>
 ## 启动本地服务器 {#3-serve-the-directory}
@@ -116,7 +116,7 @@ sudo dnf install PACKAGE_NAME
 deb [trusted=yes] http://127.0.0.1:8080/ ./
 ```
 
-末尾的 `./` 告诉 APT 这是一个平面仓库。加载索引并安装其中一个软件包：
+末尾的 `./` 告诉 APT 这是 flat 格式的仓库。加载索引并安装其中一个软件包：
 
 ```bash {copy="all"}
 sudo apt update
@@ -160,5 +160,5 @@ DEB 文件和索引不受影响。
 
 ## 下一步 {#next}
 
-只要目录就是全部，Plain 模式就够用。当你需要用同一批文件服务多个发行版、限制版本数、签名元数据、保留构建历史或发布到远端时，继续阅读[第一个工作区](/zh/docs/start/workspace/)。
-Plain 模式的全部参数见 [`sow create`](/zh/docs/command/create/) 与 [`sow prune`](/zh/docs/command/prune/)。
+只要目录就是全部，简易仓库就够用。当你需要用同一批文件服务多个发行版、限制版本数、签名元数据、保留构建历史或发布到远端时，继续阅读[第一个标准仓库](/zh/docs/start/workspace/)。
+简易仓库相关命令的全部参数见 [`sow create`](/zh/docs/command/create/) 与 [`sow prune`](/zh/docs/command/prune/)。

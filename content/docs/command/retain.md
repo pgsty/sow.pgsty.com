@@ -31,7 +31,7 @@ sow retain rm GENERATION  [-C|--workdir DIR] [-r|--repo NAME] [-T|--timeout DUR 
 | Flag | Commands | Meaning |
 |---|---|---|
 | `-C, --workdir DIR` | all | [Workspace discovery](/docs/command/#workspace-discovery) start directory |
-| `-r, --repo NAME` | all | Select a Repository ([selection rules](/docs/command/#repository-selection)) |
+| `-r, --repo NAME` | all | Select a repository ([selection rules](/docs/command/#repository-selection)) |
 | `-T, --timeout DUR` | `add`, `rm` | Maximum [lock](/docs/command/#locking) wait; `0` (default) waits indefinitely |
 | `-N, --no-wait` | `add`, `rm` | Fail immediately when the lock is held |
 | `--json` | all | Output JSON |
@@ -39,7 +39,7 @@ sow retain rm GENERATION  [-C|--workdir DIR] [-r|--repo NAME] [-T|--timeout DUR 
 
 ## retain add
 
-`retain add` accepts only the current Built Generation, so run it right after the build you want to
+`retain add` accepts only the current Generation, so run it right after the build you want to
 keep and before the next build replaces it. Take the number from `sow status` or the build output:
 
 ```console
@@ -94,8 +94,8 @@ layer of `sow check` reports the unfinished removal.
 If a retained record is damaged, `retain rm`, `retain ls`, local `gc`, and `check` report an error,
 and the `retained` layer of `check` names the Generation. To discard the damaged record:
 
-1. Stop Workspace writers.
-2. Move `.sow/<repo>/retained/<GENERATION>` to a backup location outside the Workspace.
+1. Stop workspace writers.
+2. Move `.sow/<repo>/retained/<GENERATION>` to a backup location outside the workspace.
 3. Run `sow check` again.
 
 Moving the record also removes its protection against GC.
@@ -106,10 +106,10 @@ Moving the record also removes its protection against GC.
 |---|---|
 | `0` | Operation completed, including an empty list or a no-op |
 | `1` | Filesystem or runtime I/O failure |
-| `2` | Invalid Generation syntax, discovery error, or implicit Repository selection is ambiguous |
+| `2` | Invalid Generation syntax, discovery error, or implicit repository selection is ambiguous |
 | `4` | Write lock unavailable for `add` or `rm` |
-| `5` | Generation manifest or Repository state is inconsistent |
-| `6` | Explicit Repository is not configured, `retain add` does not name the current Built Generation, or another safety rule rejects the request |
+| `5` | Generation manifest or repository state is inconsistent |
+| `6` | Explicit repository is not configured, `retain add` does not name the current Generation, or another safety rule rejects the request |
 {.wide .expand}
 
 ## See also

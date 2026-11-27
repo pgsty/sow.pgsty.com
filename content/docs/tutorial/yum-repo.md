@@ -1,17 +1,18 @@
 ---
 title: "Build a YUM Repository"
 linkTitle: "Build a YUM Repository"
-description: "Create a Managed RPM repository with a version policy, install from it with dnf, and keep it updated."
+description: "Build a standard YUM repository with a version policy, install from it with dnf, and keep it updated."
 categories: [Tutorial]
-tags: [yum, rpm, managed, dist]
+tags: [yum, rpm, standard-repository, dist]
 url: "/docs/tutorial/yum-repo/"
 weight: 100
 icon: fa-solid fa-box-open
 ---
 
 You build or collect RPMs for EL hosts and want `dnf install` to work against your own
-repository, today and after every later update. This tutorial creates a Managed YUM
-repository: one package set, `el9`, with `x86_64` and `aarch64` indexes that share a single
+repository, today and after every later update. This tutorial builds a YUM
+[standard repository](/docs/start/concepts/#plain-or-managed), which SOW maintains in a
+workspace: one package set, `el9`, with `x86_64` and `aarch64` indexes that share a single
 package pool, a policy that keeps only the newest version and drops debug packages, and a
 `dnf` client that installs from it.
 
@@ -35,7 +36,8 @@ sow repo new pigsty
 sow dist new el9 --format rpm -r pigsty
 ```
 
-`pigsty` is the Repository, the directory tree you will serve. `el9` is a Dist: one RPM
+`sow init` makes `/srv/sow` a workspace: `sow.yml` plus private state. `pigsty` is the
+standard repository inside it, the directory tree you will serve. `el9` is a Dist: one RPM
 package set with its own index for each architecture.
 
 ## Set membership policy {#2-set-membership-policy}
@@ -100,13 +102,13 @@ Run this in a separate terminal and leave it running:
 python3 -m http.server --bind 127.0.0.1 --directory /srv/sow/pigsty 8080
 ```
 
-The preview serves the Repository root to the same host only. For a persistent service or
+The preview serves the repository root to the same host only. For a persistent service or
 clients on other hosts, use [Serve and publish](/docs/tutorial/serving/).
 
 ## Configure dnf {#5-configure-dnf}
 
 On the host running the preview, save this as `/etc/yum.repos.d/pigsty.repo`. For a
-remote client, publish the Repository first and use its public base URL:
+remote client, publish the repository first and use its public base URL:
 
 ```ini
 # /etc/yum.repos.d/pigsty.repo
@@ -146,9 +148,9 @@ mkdir -p /srv/export
 sow export rpm-leaf el9 x86_64 /srv/export/pigsty-el9-x86_64 -r pigsty
 ```
 
-The destination must be absent or empty, and its parent directory must already exist. The
-RPM Dist must belong to the current Built Generation; in a mixed Repository, check the
-[export preconditions](/docs/command/export/) first. Export copies package files by default.
+The destination must be absent or empty, and its parent directory must already exist.
+Export reads the latest build, so run `sow build` first if membership changes are pending;
+otherwise it exits `5`. [`sow export`](/docs/command/export/) lists the full requirements. Export copies package files by default.
 `--hardlink` works only on the same filesystem, and the exported files then share storage
 with the pool, so keep them read-only.
 

@@ -1,7 +1,7 @@
 ---
 title: "sow log"
 linkTitle: "log"
-description: "Read the record of every Repository write, archive it as JSONL, and prune old entries."
+description: "Read the record of every repository write, archive it as JSONL, and prune old entries."
 categories: [Command]
 tags: [cli, audit]
 url: "/docs/command/log/"
@@ -10,8 +10,8 @@ weight: 1900
 icon: fa-solid fa-clipboard-list
 ---
 
-SOW records each Repository write, such as `add`, `rm`, `build`, `dist new`, `dist rm`, local `gc`,
-or `log prune`, as an Operation in the Repository's state database: what was asked for, each state
+SOW records each repository write, such as `add`, `rm`, `build`, `dist new`, `dist rm`, local `gc`,
+or `log prune`, as an operation in the repository's state database: what was asked for, each state
 it passed through, and the files it changed. `sow log` reads those records. Use it to
 find out what changed and when, why a command failed, or how far a long build has got. `log export`
 archives completed records as JSONL, and `log prune` removes old ones from the database.
@@ -27,20 +27,20 @@ sow log prune BEFORE [-C|--workdir DIR] [-r|--repo NAME] [-T|--timeout DUR | -N|
 | Flag | Commands | Meaning | Default |
 |---|---|---|---|
 | `-C, --workdir DIR` | all | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
-| `-r, --repo NAME` | all | Select a Repository | [selection rules](/docs/command/#repository-selection) |
-| `-d, --dist NAME` | `log`, `log export` | Only Operations that touched this one Dist | all |
+| `-r, --repo NAME` | all | Select a repository | [selection rules](/docs/command/#repository-selection) |
+| `-d, --dist NAME` | `log`, `log export` | Only operations that touched this one Dist | all |
 | `-T, --timeout DUR` | `log prune` | Maximum [lock](/docs/command/#locking) wait; `0` waits indefinitely | `0` |
 | `-N, --no-wait` | `log prune` | Fail immediately when the lock is held | false |
 | `--passfile PATH` | `log prune` | Signing password file, needed only if SOW must first recover an interrupted operation ([Password files](/docs/reference/config/#passfile)) | — |
 | `--json` | `log`, `log prune` | Output JSON | false |
 {.wide .expand}
 
-`log export` writes JSONL directly and has no `--json`. `log prune` applies to the whole Repository
+`log export` writes JSONL directly and has no `--json`. `log prune` applies to the whole repository
 and rejects `-d`.
 
 ## sow log
 
-With no argument, `sow log` lists the 50 most recent Operations, newest first:
+With no argument, `sow log` lists the 50 most recent operations, newest first:
 
 ```console
 sow log
@@ -74,7 +74,7 @@ With `--json`, each entry in `result.operations` carries the request and the out
 force, and `manifest_sha256` of the resulting Generation. Operations that build metadata also record
 `publication_time`, a whole-second UTC timestamp that recovery reuses for metadata and signatures;
 older journals and layout migrations can lack it. `result_json` records the outcome. A failed
-Operation also carries `error_class` and `error_message`:
+operation also carries `error_class` and `error_message`:
 
 ```json
 {
@@ -88,11 +88,11 @@ Operation also carries `error_class` and `error_message`:
 ```
 
 Publication, target GC, and `retain` keep their own records and do not appear here. Neither do the
-Workspace operations `init`, `repo new`, and `repo rm`, which use separate recovery records.
+workspace operations `init`, `repo new`, and `repo rm`, which use separate recovery records.
 
-### One Operation in detail
+### One operation in detail
 
-Pass an Operation ID for its summary:
+Pass an operation ID for its summary:
 
 ```console
 sow log 8814556690812580691
@@ -140,7 +140,7 @@ The phases are `rendering`, `promoting_payload`, `publishing_dists`, `normalizin
 
 ### Filtering by Dist
 
-`-d` keeps only Operations that touched one Dist, which helps when a Repository serves several
+`-d` keeps only operations that touched one Dist, which helps when a repository serves several
 distributions. It takes a single Dist; two different `-d` values exit `6`.
 
 ```bash
@@ -149,7 +149,7 @@ sow log -d trixie -r pigsty
 
 ## Operation lifecycle
 
-The `state` field shows how far an Operation got:
+The `state` field shows how far an operation got:
 
 ```text
 planned → staged → applied → built → done
@@ -166,14 +166,14 @@ planned → staged → applied → built → done
 | `built` | The complete static Generation has been switched in |
 | `done` | Terminal: the command succeeded |
 | `done_dirty` | Terminal: the command succeeded, but changes still need a build, usually after `--skip` |
-| `failed` | Terminal: the Operation failed before `applied`, so nothing was committed |
-| `rolled_back` | Terminal: recovery abandoned the Operation before it changed Desired state, for example a `planned` Operation left by an interrupted command |
+| `failed` | Terminal: the operation failed before `applied`, so nothing was committed |
+| `rolled_back` | Terminal: recovery abandoned the operation before it changed desired state, for example a `planned` operation left by an interrupted command |
 | `recovering` | Not terminal: the next write command must complete or roll it back |
 {.wide .expand}
 
 ## sow log export
 
-`log export` writes terminal Operations as JSONL, one complete Operation detail record per line, for
+`log export` writes terminal operations as JSONL, one complete operation detail record per line, for
 archiving or for a log pipeline:
 
 ```console
@@ -195,8 +195,8 @@ is resolved to its physical directory before the file is created atomically and 
 
 ## sow log prune
 
-`log prune` deletes eligible completed Operation records older than `BEFORE` and reclaims the
-database space. It records its own `log.prune` Operation.
+`log prune` deletes eligible completed operation records older than `BEFORE` and reclaims the
+database space. It records its own `log.prune` operation.
 
 ```console
 sow log prune 2027-01-01 -r pigsty
@@ -226,10 +226,10 @@ usage error: BEFORE must be YYYY-MM-DD or an RFC 3339 timestamp with timezone
 
 `prune` never deletes:
 
-- an Operation that is not terminal;
+- an operation that is not terminal;
 - a record still needed for recovery;
 - a record that current package or membership state depends on;
-- a Built Generation or its changeset.
+- a Generation or its changeset.
 
 ## Examples
 
@@ -239,7 +239,7 @@ Show the most recent write:
 sow log -r pgsql --json | jq -r '.result.operations[0] | "\(.id)\t\(.kind)\t\(.state)"'
 ```
 
-Find failed Operations among the 50 most recent:
+Find failed operations among the 50 most recent:
 
 ```bash
 sow log -r pgsql --json | jq -r '.result.operations[] | select(.state=="failed") | "\(.id)\t\(.error_class)\t\(.error_message)"'
@@ -252,7 +252,7 @@ sow log export /srv/audit/pgsql-$(date +%Y%m).jsonl -r pgsql
 sow log prune 2026-05-01 -r pgsql
 ```
 
-Find the Operation that last touched a Dist:
+Find the operation that last touched a Dist:
 
 ```bash
 sow log -d el9 -r pgsql --json | jq -r '.result.operations[0].id'
@@ -263,9 +263,9 @@ sow log -d el9 -r pgsql --json | jq -r '.result.operations[0].id'
 | Command | Code | Trigger |
 |---|---|---|
 | `log` | `0` | Records printed, including an empty log |
-| `log` | `2` | Usage error (including a non-numeric Operation ID), Workspace not found, or ambiguous selection |
+| `log` | `2` | Usage error (including a non-numeric operation ID), workspace not found, or ambiguous selection |
 | `log` | `5` | State database unreadable |
-| `log` | `6` | The given Operation ID does not exist, or two different `-d` values were given |
+| `log` | `6` | The given operation ID does not exist, or two different `-d` values were given |
 | `log export` | `0` | Export written |
 | `log export` | `1` | I/O failure writing or syncing the file, or the parent directory does not exist |
 | `log export` | `2` | Usage error or ambiguous selection |

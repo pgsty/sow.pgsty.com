@@ -3,14 +3,15 @@ title: "sow.yml 配置参考"
 linkTitle: "配置参考"
 description: "sow.yml 每个字段的默认值与校验规则，以及密钥引用、口令文件约定和发布目标。"
 categories: [Reference]
-tags: [config, managed]
+tags: [config, standard-repository]
 url: "/zh/docs/reference/config/"
 weight: 200
 icon: fa-solid fa-file-code
 ---
 
-`sow.yml` 声明一个 Managed 工作区：里面有哪些仓库，每个仓库提供哪些 Dist、各用什么包策略，索引和软件包怎么签名，构建结果发布到哪里。
-手工编辑这个文件，或者需要查某个字段的确切默认值、校验规则时，查这一页。Plain 命令 `sow create` 与 `sow prune` 不读取它。
+`sow.yml` 是工作区的配置文件，工作区就是存放[标准仓库](/zh/docs/start/concepts/#plain-or-managed)的目录。它声明有哪些仓库，
+每个仓库提供哪些 Dist、各用什么包策略，索引和软件包怎么签名，构建结果发布到哪里。手工编辑这个文件，或者需要查某个字段的确切默认值、
+校验规则时，查这一页。简易仓库没有配置文件，`sow create` 与 `sow prune` 从不读取它。
 
 <span id="完整示例" data-td-print-local></span>
 
@@ -205,7 +206,7 @@ exclude:
 | `signing.rpm.packages` | RPM 包文件 | 嵌入每个 RPM 的签名 |
 {.wide .expand}
 
-DEB 包文件从不重签，APT 通过已签名的 `Release` 信任它们。密钥轮换、包复用和客户端配置见[签名](/zh/docs/feature/signing/)。
+DEB 包文件从不重签，APT 通过已签名的 `Release` 信任它们。密钥轮换、包复用和客户端配置见[签名模型](/zh/docs/feature/signing/)。
 
 <span id="rpmpackages" data-td-print-local></span>
 <span id="rpm-包设置" data-td-print-local></span>
@@ -314,12 +315,12 @@ SOW 不展开配置值或环境变量值中的 `~`、`$VARIABLE`（命令行参�
 
 没有任何来源时，加密的元数据私钥文件仍需要口令引用。外部 GPG 元数据签名可以使用 agent 已解锁的密钥，但会禁用 pinentry。
 RPM 包签名沿用它原有的 agent 与宏配置行为。未加密的密钥不需要口令文件。`SOW_GPG_PASSFILE` 只提供口令：
-Plain `create` 仍需 `--sign-with` 才会签名。
+`sow create` 仍需 `--sign-with` 才会签名。
 
 **接受 `--passfile` 的命令。** `create`（同时指定 `--sign-with`）、`init`、`config check`、`repo new`/`rm`/`migrate`、
 `dist new`/`rm`、`add`、`rm`、`build` 和 `export rpm-leaf`。`add --skip` 仍可能签包，`rm --check` 可能渲染带签名的预览元数据。
 `publish`、本地与目标端 `gc`、`log prune` 也接受它，因为完成被中断的操作可能需要签名；恢复时会按本次执行和当前配置重新选择来源。
-查询命令、`config show` 和只验证公开签名的 `check` 从不读取口令文件。`retain` 与 Plain `prune` 不接受 `--passfile`。
+查询命令、`config show` 和只验证公开签名的 `check` 从不读取口令文件。`retain` 与 `prune` 不接受 `--passfile`。
 
 **SOW 如何处理口令。** 口令值不会写入日志、恢复日志、配置输出、仓库状态或公开文件。外部 GPG 元数据签名通过私有文件描述符接收口令。
 RPM 签一个包可能多次调用 GPG，因此 RPM 签名会在 `$TMPDIR`（未设置时为 `/tmp`）下的私有 `sow-gpg-pass-*` 目录中写一个 `0600` 文件，

@@ -3,17 +3,17 @@ title: "sow create"
 linkTitle: "create"
 description: "把一个装着 RPM 与 DEB 的目录变成 YUM/APT 仓库：参数、扫描规则、Pigsty 清理、RPM 签名与退出码。"
 categories: [Command]
-tags: [cli, plain, rpm, deb]
+tags: [cli, simple-repository, rpm, deb]
 url: "/zh/docs/command/create/"
 aliases: ["/docs/reference/cli/create/"]
 weight: 100
 icon: fa-solid fa-folder-tree
 ---
 
-`sow create` 在一个目录里、紧挨着软件包生成 YUM 与 APT 索引，让 `dnf` 和 `apt` 能直接从这个目录安装。
+`sow create` 在一个目录里、紧挨着软件包生成 YUM 与 APT 索引，把这个目录变成 `dnf` 和 `apt` 可以直接安装的[简易仓库](/zh/docs/start/concepts/#plain-or-managed)。
 目录本身就是仓库的场景都适合用它：离线安装包、用别的方式同步来的镜像，或者替换一段 `createrepo_c` 脚本。
 它会收录找到的每个有效版本，也不保留构建历史；要清掉被取代的 RPM 用 [`sow prune`](/zh/docs/command/prune/)，
-需要多个 Dist、版本上限、构建历史或发布能力时，改用 [Managed 工作区](/zh/docs/command/init/)。
+需要多个 Dist、版本上限、构建历史或发布能力时，改用[标准仓库](/zh/docs/feature/managed/)。
 
 ## 语法 {#synopsis}
 
@@ -75,7 +75,7 @@ sow create /srv/flat --json
 {"schema":"sow.cli/v1","command":"create","ok":true,"repository":null,"operation":null,"result":{"dir":"/srv/flat","rpm":3,"deb":1,"kept":["centos-release-6-0.el6.centos.5.x86_64.rpm","centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm","epel-release-7-5.noarch.rpm","libpq5_18.3-1_amd64.deb"],"removed":[],"marker":false,"noop":true,"recovered":false},"errors":[]}
 ```
 
-用八个工作线程重建 Pigsty 平面仓库，发布时间根据该仓库的发布历史选定：
+用八个工作线程重建 Pigsty 离线仓库，发布时间根据该仓库的发布历史选定：
 
 ```bash
 sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set the verified publication time}"
@@ -88,7 +88,7 @@ sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set t
 ## 输入与输出 {#scan-rules}
 
 `create` 只读取 `DIR` 顶层以 `.rpm` 或 `.deb` 结尾、且目标是普通文件的条目。指向软件包文件的符号链接也算在内；
-子目录和 `sow.yml` 一概不看，在 Managed 工作区内运行会被拒绝。格式和架构都从包头读取，找到的每种架构都会进入索引。
+子目录和 `sow.yml` 一概不看，在工作区内运行会被拒绝。格式和架构都从包头读取，找到的每种架构都会进入索引。
 
 | 找到的软件包 | 生成的索引 |
 |---|---|
@@ -98,6 +98,7 @@ sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set t
 {.wide .expand}
 
 索引用相对路径引用软件包：RPM 用文件名，DEB 用 `./<文件名>`。因此这个目录可以原样通过 HTTP 提供，也可以作为 `file://` 软件源。
+DEB 部分是 flat 格式的 APT 仓库，也就是没有 `dists/` 层级、也没有 `Release` 文件的 APT 仓库，所以 APT 客户端用 `deb [trusted=yes] URL ./` 引用它。
 软件包文件保持不动，只有两个例外：`--pigsty` 会删除命中规则的包，`--sign-with` 会用签名后的副本替换 RPM。
 
 个别坏输入不会让整次运行失败。损坏或不可读的文件、源码 RPM（`src`/`nosrc`），以及坐标冲突（包括 `1.0-1` 与 `1.00-1`
@@ -229,13 +230,13 @@ plain: marker gate /srv/pigsty/repo_complete: repo_complete exists; use --pigsty
 
 ## 锁与中断恢复 {#locking-staging-and-overwrite-rebuild}
 
-`create` 在更新索引期间锁定目标目录。绑定目标之后（在等待繁忙目标之前）它就释放父目录锁，所以相邻平面目录上的运行互不阻塞。
+`create` 在更新索引期间锁定目标目录。绑定目标之后（在等待繁忙目标之前）它就释放父目录锁，所以相邻目录上的运行互不阻塞。
 用 `--timeout` 或 `--no-wait` 控制等锁方式。
 
 `create` 运行期间不要改动目录。SOW 扫描完后、替换索引前会再次检查软件包，发现变化就以退出码 `5` 停止。
 
-中断可能让索引只更新了一部分。用同样的选项重跑 `sow create` 即可：Plain 模式总是按当前软件包从头重建，
-所以结果字段 `recovered` 始终为 `false`。需要基于操作日志的恢复时，使用 Managed 模式。
+中断可能让索引只更新了一部分。用同样的选项重跑 `sow create` 即可：简易仓库总是按当前软件包从头重建，
+所以结果字段 `recovered` 始终为 `false`。需要基于操作日志的恢复时，使用标准仓库。
 
 ## 退出码 {#exit-codes}
 
@@ -246,7 +247,7 @@ plain: marker gate /srv/pigsty/repo_complete: repo_complete exists; use --pigsty
 | `2` | 用法错误——时间戳非法、`--overwrite` 或 `--passfile` 未配 `--sign-with`、`--passfile` 路径非法/为空、密钥格式非法、`--no-wait` 与非零 `--timeout` 同用 |
 | `4` | 目录写锁被占用，且给了 `--no-wait` 或 `--timeout` 到期 |
 | `5` | 发布前输入文件发生变化，或受控输出路径未通过完整性检查 |
-| `6` | 位于 Managed `.sow` 工作区内、已有 `repo_complete` / `.sow-prune-repo-complete` 但未使用 `--pigsty`、需要签名的 RPM 是符号链接或非普通文件，或在 `--strict` 模式下遇到空目录、源码 RPM、坐标冲突，或 `--sign-with` 没有可签的 RPM |
+| `6` | 目录位于工作区内（上层有 `.sow`）、已有 `repo_complete` / `.sow-prune-repo-complete` 但未使用 `--pigsty`、需要签名的 RPM 是符号链接或非普通文件，或在 `--strict` 模式下遇到空目录、源码 RPM、坐标冲突，或 `--sign-with` 没有可签的 RPM |
 {.wide .expand}
 
 失败时加 `--json` 仍会输出封装，`ok` 为 false，并给出错误类别：
@@ -258,8 +259,8 @@ sow create /srv/empty --strict --json
 
 ## 参见 {#see-also}
 
-- [Plain 平面仓库](/zh/docs/feature/plain/) —— `create` 背后的设计
-- [快速上手](/zh/docs/start/quickstart/) —— 五分钟平面仓库演练
-- [仓库布局](/zh/docs/reference/layout/) —— 平面目录树长什么样
+- [简易仓库](/zh/docs/feature/plain/) —— `create` 背后的设计
+- [快速上手](/zh/docs/start/quickstart/) —— 五分钟建好一个简易仓库
+- [仓库布局](/zh/docs/reference/layout/) —— 简易仓库在磁盘上长什么样
 - [仓库签名](/zh/docs/tutorial/signing/) —— 生成与使用签名密钥
 - [迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/) —— 替换已有的元数据生成流程

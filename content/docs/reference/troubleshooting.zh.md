@@ -13,6 +13,8 @@ icon: fa-solid fa-wrench
 示例中的工作区是 `/srv/sow`，仓库是 `pgsql`，发布目标是 `prod`，请换成实际名称。
 
 动手修改之前，先收集状态。`status` 告诉你仓库处于 `clean`、`dirty`、`recovering` 还是 `error`；`log` 列出最近的操作以及哪一个失败了。
+错误消息沿用 SOW 的内部名称：工作区命令（操作标准仓库的命令）的错误大多在错误分类之后带有 `managed:`，例如 `operation rejected: managed: operation rejected: …`；
+操作简易仓库的 `create`、`prune` 的错误以 `plain:` 开头。
 
 ```bash
 sow version
@@ -38,7 +40,7 @@ sow log -C /srv/sow -r pgsql
 
 ## 配置被拒绝 {#the-configuration-is-rejected}
 
-所有 Managed 命令都先读取 `sow.yml`，这里出一个错，所有命令都会停下。单独运行检查，查看第一个问题及其指向的字段：
+所有工作区命令都先读取 `sow.yml`，这里出一个错，所有命令都会停下。单独运行检查，查看第一个问题及其指向的字段：
 
 ```bash
 sow config check -C /srv/sow
@@ -65,14 +67,14 @@ sow check -C /srv/sow -r pgsql
 
 ## 命令执行中断 {#a-command-was-interrupted}
 
-命令以 `130` 退出、被杀掉或遇到断电，`status` 可能显示 `recovering`。Managed 模式在应用每项变更之前先写日志，
+命令以 `130` 退出、被杀掉或遇到断电，`status` 可能显示 `recovering`。标准仓库在应用每项变更之前先写日志，
 所以被中断的操作会一直挂起，直到之后某条命令把它完成或回滚。先修复诊断中报告的问题（磁盘满、输入文件缺失、存储不可达），
 再运行能恢复该操作的命令：
 
 | 被中断的命令 | 运行 |
 |---|---|
-| Plain `sow create` | 原命令，保留相同的 `--pigsty`、`--metadata-timestamp` 和签名选项 |
-| Plain `sow prune` | 原命令，保留相同的 `--protect` 和 `--metadata-timestamp` 选项 |
+| `sow create`（简易仓库） | 原命令，保留相同的 `--pigsty`、`--metadata-timestamp` 和签名选项 |
+| `sow prune`（简易仓库） | 原命令，保留相同的 `--protect` 和 `--metadata-timestamp` 选项 |
 | `add`、`rm`、Dist 修改或 `build` | `sow build -C /srv/sow -r pgsql`；已提交的期望状态变更仍属于待构建内容 |
 | `init`、`repo new` 或 `repo rm` | 再次运行同一条生命周期命令 |
 | 本地 `gc` 或 `retain rm` | 再次运行 `sow gc` 或 `sow retain rm GENERATION` |
@@ -169,7 +171,7 @@ sow publish prod --rebind -C /srv/sow
 - **内容。** 单行、非空；可选的 UTF-8 BOM 与末尾一个 LF 或 CRLF 会被移除，空格和制表符都算口令。文件不是 shell 脚本，也不是 `NAME=value` 赋值。
   支持普通文件、符号链接和命名管道（写入端有 2 秒时限）。
 - **不回退。** 选中的来源有问题时直接失败，不会改用其他来源或弹出输入框。外部 GPG 需要 agent 允许 loopback 模式，硬件密钥仍可能要求自己的确认操作。
-- **Plain 模式。** `create` 只有指定 `--sign-with` 才会签名，仅设置环境变量不会启用签名。
+- **简易仓库。** `sow create` 只有指定 `--sign-with` 才会签名，仅设置环境变量不会启用签名。
 
 `config check` 会解锁元数据密钥，并对外部 GPG 元数据签名做试签，因此能发现元数据口令错误。对 RPM 包密钥，它只检查格式、工具和私钥是否可用；
 口令是否正确，要用一次真正需要签包的构建来确认。`check` 只验证公开签名，从不读取口令。完整约定见[口令文件](/zh/docs/reference/config/#passfile)。
@@ -184,7 +186,7 @@ sow publish prod --rebind -C /srv/sow
 | 文件名仅大小写不同 | 大小写别名不能产生第二个包池 URL。沿用已记录的拼写。 |
 | 包池文件丢失或被修改 | 从匹配的备份恢复原始字节，再运行 `sow check`。 |
 | 签名密钥不可用 | 检查配置的密钥、私钥访问权限、GPG agent 和密钥有效期，修正后重新构建。 |
-| RPM 不满足信任策略 | 用 `key` 和 `trusted_keys` 核对包签名。详见[签名教程](/zh/docs/tutorial/signing/)。 |
+| RPM 不满足信任策略 | 用 `key` 和 `trusted_keys` 核对包签名。详见[仓库签名](/zh/docs/tutorial/signing/)。 |
 {.wide .expand}
 
 `sow check` 只报告完整性错误，从不改写损坏的数据。排查时保留报错中的路径和操作 ID。
@@ -195,7 +197,7 @@ sow publish prod --rebind -C /srv/sow
 | 客户端现象 | 原因与处理 |
 |---|---|
 | 从公开 URL 拿到旧内容或 404 | 检查 HTTP 根目录、URL 前缀、缓存设置和 `max_cache_ttl`，然后重新发布。 |
-| `dnf reposync` 拒绝包路径 | Managed RPM 视图中的包路径指向 `../../../pool/`，超出了 `reposync` 允许的目录。用 [`sow export rpm-leaf`](/zh/docs/command/export/) 生成自包含副本。 |
+| `dnf reposync` 拒绝包路径 | 标准仓库 RPM 视图中的包路径指向 `../../../pool/`，超出了 `reposync` 允许的目录。用 [`sow export rpm-leaf`](/zh/docs/command/export/) 生成自包含副本。 |
 | 切换生成工具后，EL7 `yum` 仍显示旧的包列表 | EL7 会把元数据时间戳与缓存比较。换一个新的仓库 ID 或清理它的缓存，见[已有 EL7 缓存](/zh/docs/reference/compatibility/#existing-el7-caches)。 |
 | 模块化包被过滤，或 `dnf module install` 失败 | SOW 不生成模块元数据。普通安装时设置 `module_hotfixes=1`，需要模块时保留能提供模块元数据的工具，见 [RPM 的 XML 与 SQLite 元数据](/zh/docs/reference/compatibility/#xml-and-sqlite-rpm-metadata)。 |
 | 某个工具要求 `primary_db` | SOW 只生成 XML 元数据。YUM 会退回读取 XML；其他工具需要支持 XML 输入或另行转换。 |

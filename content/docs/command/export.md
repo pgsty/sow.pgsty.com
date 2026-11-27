@@ -9,11 +9,13 @@ weight: 1800
 icon: fa-solid fa-file-export
 ---
 
-`sow export rpm-leaf` writes one RPM Dist and architecture to a directory of its own, with the
-packages copied under it and metadata rewritten to local `pool/...` paths. A managed RPM view refers
-to packages in the shared pool through parent-relative paths, which some tools refuse: default
+`sow export rpm-leaf` writes one RPM Dist and architecture of a
+[standard repository](/docs/start/concepts/#plain-or-managed) to a directory of its own, with the
+packages copied under it and metadata rewritten to local `pool/...` paths. Inside the repository, an
+architecture view refers to packages in the shared pool through parent-relative paths, which some
+tools refuse: default
 `dnf reposync`, for example, will not write outside one repository directory. Use an export
-whenever a tool needs a self-contained directory. To serve the Repository itself, use
+whenever a tool needs a self-contained directory. To serve the repository itself, use
 [`sow publish`](/docs/command/publish/).
 
 ## Synopsis
@@ -26,14 +28,14 @@ sow export rpm-leaf DIST ARCH DIR [--hardlink] [-C|--workdir DIR] [-r|--repo NAM
 |---|---|
 | `DIST` | Name of a configured RPM Dist |
 | `ARCH` | `x86_64` or `aarch64` |
-| `DIR` | Absent or empty directory, not a symlink, whose parent already exists; it must not overlap the Repository, the private `.sow/` directory, or a filesystem target |
+| `DIR` | Absent or empty directory, not a symlink, whose parent already exists; it must not overlap the repository, the private `.sow/` directory, or a filesystem target |
 {.wide .expand}
 
 | Flag | Meaning | Default |
 |---|---|---|
 | `--hardlink` | Hard-link packages instead of copying them; same filesystem, read-only use only | copy |
 | `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
-| `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
+| `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
 | `--passfile PATH` | Signing password file for the exported `repomd.xml` of a signed view ([Password files](/docs/reference/config/#passfile)) | — |
 | `--json` | Output JSON | false |
 {.wide .expand}
@@ -45,7 +47,7 @@ sow export rpm-leaf el9 x86_64 /srv/export/el9-x86_64
 exported RPM leaf el9/x86_64 generation=00000000000000000012 method=copy packages=84 to /srv/export/el9-x86_64
 ```
 
-The destination is a complete RPM repository that does not depend on the Workspace:
+The destination is a complete RPM repository that does not depend on the workspace:
 
 ```filetree
 /srv/export/el9-x86_64/
@@ -65,12 +67,14 @@ Because the export is independent, it does not protect the source packages from
 
 ## Source requirements
 
-The source Repository must be clean, have a completed Built Generation, and have no unfinished
-operation; otherwise the export exits `5`. The requested view must be part of that Generation.
+The source repository must have a completed Generation, no unfinished operation, and no
+membership changes waiting for a build (for example after `add --skip`); otherwise the export
+exits `5`. Edits to `sow.yml` that only await a build do not block it: `sow status` reports
+`dirty`, and the export uses the last build. The requested view must be part of that Generation.
 
 A Dist that later builds did not touch can still be exported without rebuilding it, because its
-unchanged view is carried into the current Built Generation. The export records the current
-Repository Generation, signs a signed view with that Generation's recorded signing identity, and
+unchanged view is carried into the current Generation. The export records the current
+Generation number, signs a signed view with that Generation's recorded signing identity, and
 uses the Dist's recorded build publication time for the metadata signature.
 
 ## Copy versus hard link
@@ -98,13 +102,13 @@ editing it changes the package in SOW's pool. Use it only for read-only output.
 |---|---|
 | `0` | Standalone RPM repository exported |
 | `1` | Filesystem, copy, hard-link, or metadata-write failure |
-| `2` | Invalid syntax, malformed Dist or architecture, discovery error, or implicit Repository ambiguity |
-| `5` | Source Repository is not clean or settled, or its Generation or state is inconsistent |
-| `6` | Explicit Repository is not configured, Dist is not RPM, view or signer is unavailable, or `DIR` is unsafe, non-empty, overlapping, or missing its parent |
+| `2` | Invalid syntax, malformed Dist or architecture, discovery error, or implicit repository ambiguity |
+| `5` | Source repository has unbuilt membership changes or an unfinished operation, or its Generation or state is inconsistent |
+| `6` | Explicit repository is not configured, Dist is not RPM, view or signer is unavailable, or `DIR` is unsafe, non-empty, overlapping, or missing its parent |
 {.wide .expand}
 
 ## See also
 
 - [Platforms & Integrations](/docs/reference/compatibility/) — client and tool compatibility
 - [Repository Layout](/docs/reference/layout/) — source tree and export boundaries
-- [`sow publish`](/docs/command/publish/) — managed delivery to configured targets
+- [`sow publish`](/docs/command/publish/) — deliver the whole repository to configured targets

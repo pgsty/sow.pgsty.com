@@ -11,8 +11,9 @@ icon: fa-solid fa-magnifying-glass-chart
 
 Before you ship a repository you want to know whether it is consistent, what changed since the
 last delivery, and what happened when. Sometimes you also need an old build's packages to stay
-on disk after newer builds stop using them. SOW answers each question with its own command,
-from a cheap state lookup to a full re-hash of every file:
+on disk after newer builds stop using them. For a [standard repository](/docs/start/concepts/#plain-or-managed),
+SOW answers each question with its own command, from a cheap state lookup to a full re-hash of
+every file:
 
 | Question | Command | Cost | When to run it |
 |---|---|---|---|
@@ -20,7 +21,7 @@ from a cheap state lookup to a full re-hash of every file:
 | Are package bytes, indexes, and signatures consistent and ready for delivery? | `check` | Reads and hashes every package file | After a build, before you publish or copy |
 | Which local files changed between two builds? | `changes` | Verifies the current tree like `check`, then compares recorded manifests | When you review a delivery or feed another sync tool |
 | Which operations ran, when, and what did they change? | `log` | Reads the operation journal | When you investigate a change or archive history |
-| Which generations are explicitly retained? | `retain ls` | Reads retention records | Before you collect unused packages |
+| Which Generations (completed builds) are explicitly retained? | `retain ls` | Reads retention records | Before you collect unused packages |
 {.wide .expand}
 
 These commands do not modify repository contents.
@@ -49,13 +50,13 @@ copy; exit `5` means it is not, and the diagnostic names the failed layer or the
 sow status -r demo
 ```
 
-`status` reports the Desired revision, the built generation, dirty Dists, the count and bytes
-of pending packages, whether a writer holds the lock, and `ready_to_copy`, which is true only
+`status` reports the desired-state revision, the built Generation, the Dists (package sets such
+as `el9`) that need a build, the count and bytes of pending packages, whether a writer holds the lock, and `ready_to_copy`, which is true only
 when the state is `clean` and no writer is active.
 
 | State | Meaning |
 |---|---|
-| `clean` | Desired and built state agree |
+| `clean` | The built state matches the desired state |
 | `dirty` | Membership or configuration needs a build |
 | `recovering` | Recorded work needs recovery or cleanup |
 | `error` | Recorded state or file evidence has an unresolved error |
@@ -94,12 +95,12 @@ describes each layer.
 
 <span id="changes-generation-difference" data-td-print-local></span>
 
-## Compare generations {#compare-generations}
+## Compare Generations {#compare-generations}
 
 ```bash
 sow changes -r demo               # current build against its predecessor
 sow changes 0 -r demo             # the complete current tree
-sow changes 42 -r demo --json     # recorded generation 42 against the current build
+sow changes 42 -r demo --json     # recorded Generation 42 against the current build
 ```
 
 ```console
@@ -122,17 +123,18 @@ reclaim remote objects.
 
 <span id="generation-retention-and-gc" data-td-print-local></span>
 
-## Retain generations and collect unused packages {#retain-generations-and-collect-unused-packages}
+## Retain Generations and collect unused packages {#retain-generations-and-collect-unused-packages}
 
 Package files stay in the pool after they leave the index: clients of the previous build may
 still download them, and nothing is deleted until you run `sow gc`, which removes only files
 that nothing needs any more. If you need a particular build's exact package files and metadata
-kept, for example a release you shipped to customers, retain it. SOW verifies the generation, saves its metadata and file
-manifest under `.sow/<repo>/retained/`, and keeps its package files out of `gc`. Retention does
+kept, for example a release you shipped to customers, retain it. SOW verifies the Generation,
+saves its metadata and file manifest under `.sow/<repo>/retained/`, and keeps its package files
+out of `gc`. Retention does
 not serve or publish that build; it keeps the material on disk.
 
-`retain add` accepts only the current built generation, so retain a build before the next build
-replaces it. If `status` reports generation 42:
+`retain add` accepts only the current built Generation, so retain a build before the next build
+replaces it. If `status` shows `generation=42`:
 
 ```bash
 sow retain add 42 -r demo
@@ -144,8 +146,8 @@ When you no longer need it, remove the record with `sow retain rm 42 -r demo`, t
 command to finish its recorded plan.
 
 Local `gc` requires a clean repository, so build pending changes first. It keeps every package
-still needed by Desired or built membership, the membership kept for clients of the previous
-build, a retained generation, recovery, or publication state; see [`gc`](/docs/command/gc/)
+still needed by desired or built membership, the membership kept for clients of the previous
+build, a retained Generation, recovery, or publication state; see [`gc`](/docs/command/gc/)
 for the complete rules. The previous build's metadata that ordinary builds keep is separate
 from explicit retention. For a publication target, run `sow gc TARGET`: filesystem targets
 delete eligible objects conditionally after the cache grace period, and on R2 the default run
@@ -167,9 +169,10 @@ operations finish. It records each operation's state and times and, where applic
 package results, membership changes, and file changes; an operation's detail can also include
 build-progress events.
 
-`log export` writes completed operations as JSON Lines to a new file, or to stdout. `log prune` accepts a date or an
-RFC 3339 timestamp and removes eligible terminal records older than it. Records that recovery
-needs and generation manifests remain, so `changes` against an older generation keeps working.
+`log export` writes completed operations as JSON Lines to a new file, or to stdout. `log prune`
+accepts a date or an RFC 3339 timestamp and removes eligible terminal records older than it.
+Records that recovery needs and Generation manifests remain, so `changes` against an older
+Generation keeps working.
 
 See [JSON output](/docs/reference/json/) for scripts.
 

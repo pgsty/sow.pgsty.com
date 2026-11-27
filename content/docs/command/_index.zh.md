@@ -16,10 +16,11 @@ search_keywords: [CLI, 命令参考, sow help, 参数, 子命令]
 search_boost: 1.5
 ---
 
-SOW 的命令分两类。**Plain** 命令只有 `create` 和 `prune` 两条，处理的就是一个软件包目录，除此之外什么都不保存：没有配置文件，没有数据库，也没有历史。
-**Managed** 命令在 `sow init` 建立的工作区里运行：它们记录每个 Dist 应当包含哪些包（期望成员，Desired），把它构建成构建快照（Generation），校验后再发布出去。
+SOW 的命令分两组。**简易仓库命令** 只有 `create` 和 `prune` 两条，处理的就是一个软件包目录，除此之外什么都不保存：没有配置文件，没有数据库，也没有历史。
+其余都是 **工作区命令**。它们操作的是[标准仓库](/zh/docs/start/concepts/#plain-or-managed)：标准仓库位于 `sow init` 创建的工作区中，命令通过工作区的 `sow.yml` 找到它。
+这些命令记录每个 Dist 应当包含哪些包（期望成员），把它构建成构建快照（Generation），校验后再发布出去。
 
-日常的 Managed 操作基本就是一个循环：
+标准仓库的日常操作基本就是一个循环：
 
 ```bash
 sow add PATH... -r REPO -d DIST   # 修改期望成员（除非加 --skip，否则顺带构建）
@@ -29,37 +30,37 @@ sow publish TARGET                # 把校验过的构建快照复制到服务�
 ```
 
 `add` 和 `rm` 会自己构建受影响的 Dist，所以只有用了 `--skip` 或改过 `sow.yml` 之后才需要单独运行 `build`。
-其余命令分别用来搭建工作区（`init`、`config`、`repo`、`dist`）、查看状态（`ls`、`show`、`where`、`status`、`changes`、`log`）和回收空间（`retain`、`gc`）。
+其余工作区命令分别用来搭建（`init`、`config`、`repo`、`dist`）、查看状态（`ls`、`show`、`where`、`status`、`changes`、`log`）和回收空间（`retain`、`gc`）。
 表格之后是所有命令共用的规则。
 
 <span id="命令索引" data-td-print-local></span>
 
 ## 命令索引 {#command-index}
 
-`help` 与 `version` 在任何目录都能运行。Plain 命令从不查找工作区；除 `init` 外，所有 Managed 命令都需要一个已有的工作区。
+`help` 与 `version` 在任何目录都能运行。简易仓库命令从不查找工作区；除 `init` 外，所有工作区命令都需要一个已有的工作区。
 
-| 命令 | 模式 | 用途 |
+| 命令 | 作用对象 | 用途 |
 |---|---|---|
-| [`sow create [DIR]`](/zh/docs/command/create/) | Plain | 就地生成平面 RPM/DEB 仓库 |
-| [`sow prune DIR`](/zh/docs/command/prune/) | Plain | 按包名和架构保留最新 RPM |
-| [`sow init [DIR]`](/zh/docs/command/init/) | Managed | 初始化工作区并创建已声明的仓库/Dist |
-| [`sow config check\|show`](/zh/docs/command/config/) | Managed | 校验配置或打印有效配置 |
-| [`sow repo ls\|new\|show\|migrate\|rm`](/zh/docs/command/repo/) | Managed | 创建、查看、升级或删除仓库 |
-| [`sow dist ls\|new\|show\|rm`](/zh/docs/command/dist/) | Managed | 管理 Dist |
-| [`sow add PATH...`](/zh/docs/command/add/) | Managed | 添加软件包并重建索引 |
-| [`sow rm PACKAGE...`](/zh/docs/command/rm/) | Managed | 移除软件包并重建索引 |
-| [`sow ls`](/zh/docs/command/ls/) | Managed | 列出期望成员及其已构建位置 |
-| [`sow show PACKAGE`](/zh/docs/command/show/) | Managed | 查看一个软件包 |
-| [`sow where PACKAGE`](/zh/docs/command/where/) | Managed | 在工作区中查找软件包 |
-| [`sow status`](/zh/docs/command/status/) | Managed | 快速读取仓库状态 |
-| [`sow build`](/zh/docs/command/build/) | Managed | 按期望状态生成构建快照 |
-| [`sow check`](/zh/docs/command/check/) | Managed | 在交付前校验仓库 |
-| [`sow changes [BASE_GENERATION]`](/zh/docs/command/changes/) | Managed | 比较两个构建快照的文件差异 |
-| [`sow publish TARGET`](/zh/docs/command/publish/) | Managed | 将构建快照发布到配置目标 |
-| [`sow retain add\|ls\|rm`](/zh/docs/command/retain/) | Managed | 保留旧构建快照所需的包文件 |
-| [`sow gc [TARGET]`](/zh/docs/command/gc/) | Managed | 回收不再需要的本地包，或维护发布目标 |
-| [`sow export rpm-leaf`](/zh/docs/command/export/) | Managed | 导出独立 RPM 仓库 |
-| [`sow log [OPERATION]`](/zh/docs/command/log/) | Managed | 查询、导出和裁剪操作记录 |
+| [`sow create [DIR]`](/zh/docs/command/create/) | 简易仓库 | 就地为 RPM/DEB 文件目录生成索引 |
+| [`sow prune DIR`](/zh/docs/command/prune/) | 简易仓库 | 按包名和架构保留最新 RPM |
+| [`sow init [DIR]`](/zh/docs/command/init/) | 工作区 | 创建工作区及其中声明的仓库和 Dist |
+| [`sow config check\|show`](/zh/docs/command/config/) | 工作区 | 校验配置或打印有效配置 |
+| [`sow repo ls\|new\|show\|migrate\|rm`](/zh/docs/command/repo/) | 工作区 | 创建、查看、升级或删除标准仓库 |
+| [`sow dist ls\|new\|show\|rm`](/zh/docs/command/dist/) | 工作区 | 管理 Dist |
+| [`sow add PATH...`](/zh/docs/command/add/) | 工作区 | 添加软件包并重建索引 |
+| [`sow rm PACKAGE...`](/zh/docs/command/rm/) | 工作区 | 移除软件包并重建索引 |
+| [`sow ls`](/zh/docs/command/ls/) | 工作区 | 列出期望成员及其构建位置 |
+| [`sow show PACKAGE`](/zh/docs/command/show/) | 工作区 | 查看一个软件包 |
+| [`sow where PACKAGE`](/zh/docs/command/where/) | 工作区 | 在工作区中查找软件包 |
+| [`sow status`](/zh/docs/command/status/) | 工作区 | 快速读取仓库状态 |
+| [`sow build`](/zh/docs/command/build/) | 工作区 | 按期望状态生成构建快照 |
+| [`sow check`](/zh/docs/command/check/) | 工作区 | 在交付前校验仓库 |
+| [`sow changes [BASE_GENERATION]`](/zh/docs/command/changes/) | 工作区 | 比较两个构建快照的文件差异 |
+| [`sow publish TARGET`](/zh/docs/command/publish/) | 工作区 | 将构建快照发布到配置目标 |
+| [`sow retain add\|ls\|rm`](/zh/docs/command/retain/) | 工作区 | 保留旧构建快照所需的包文件 |
+| [`sow gc [TARGET]`](/zh/docs/command/gc/) | 工作区 | 回收不再需要的本地包，或维护发布目标 |
+| [`sow export rpm-leaf`](/zh/docs/command/export/) | 工作区 | 导出独立 RPM 仓库 |
+| [`sow log [OPERATION]`](/zh/docs/command/log/) | 工作区 | 查询、导出和裁剪操作记录 |
 {.wide .expand}
 
 <span id="全局语法" data-td-print-local></span>
@@ -89,7 +90,7 @@ SOW 不会自动搜索默认文件。文件格式、相对路径规则和旧 `pa
 
 ## 工作区发现 {#workspace-discovery}
 
-Managed 命令查找最近一个包含 `sow.yml` 或 `sow.yaml` 的目录：
+工作区命令查找最近一个包含 `sow.yml` 或 `sow.yaml` 的目录：
 
 1. 指定 `-C/--workdir DIR` 时，只从 `DIR` 向上查找，不会再回退到当前目录或 `SOW_DIR`。
 2. 未指定 `-C` 时，从当前目录向上查找；找不到且设置了 `SOW_DIR` 时，再从 `SOW_DIR` 向上查找。
@@ -101,7 +102,7 @@ Managed 命令查找最近一个包含 `sow.yml` 或 `sow.yaml` 的目录：
 
 <span id="repository-选择" data-td-print-local></span>
 
-## Repository 选择 {#repository-selection}
+## 仓库选择 {#repository-selection}
 
 只作用于一个仓库的命令按以下顺序选择：
 
@@ -135,13 +136,13 @@ Managed 命令查找最近一个包含 `sow.yml` 或 `sow.yaml` 的目录：
 
 ## 锁 {#locking}
 
-锁保证两个 SOW 进程不会同时修改同一棵目录树。`create` 和 `prune` 只锁目标目录，因此不同的平面目录可以并行处理。
-Managed 写操作通过一把工作区锁和每个仓库各自的仓库锁协调。
+锁保证两个 SOW 进程不会同时修改同一棵目录树。`create` 和 `prune` 只锁目标目录，因此不同的简易仓库可以并行处理。
+会写入的工作区命令通过一把工作区锁和每个仓库各自的仓库锁协调。
 
 - 写命令接受 `-T/--timeout DUR` 与 `-N/--no-wait`，`init` 例外，它总是等待。默认 `--timeout 0`（或 `0s`）表示无限等待；
   正数时长使用 `ms`、`s`、`m` 或 `h`，例如 `500ms`、`30s`、`5m`。`--no-wait` 在锁被占用时立即失败，不能与正数超时同时使用。
   拿不到锁时返回退出码 `4`。
-- Managed 只读命令使用共享锁，会排在冲突的写操作后面等待，不接受等锁选项。`status` 通常只探测仓库锁，所以能报告仍在运行的写操作。
+- 只读的工作区命令使用共享锁，会排在冲突的写操作后面等待，不接受等锁选项。`status` 通常只探测仓库锁，所以能报告仍在运行的写操作。
 - 正在等锁的命令可以按 Ctrl-C 取消。
 
 <span id="并发" data-td-print-local></span>

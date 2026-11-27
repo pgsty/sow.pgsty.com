@@ -3,7 +3,7 @@ title: "sow rm"
 linkTitle: "rm"
 description: "从 Dist 中移除软件包：可以先精确预览文件变化，也可以先暂存多次移除、最后统一构建。"
 categories: [Command]
-tags: [cli, managed, policy]
+tags: [cli, standard-repository, policy]
 url: "/zh/docs/command/rm/"
 aliases: ["/docs/reference/cli/rm/"]
 weight: 700
@@ -152,7 +152,7 @@ change op=update phase=pointer path="dists/el9/x86_64/repodata/repomd.xml" size=
 
 ## --skip {#skip}
 
-`--skip` 只提交期望状态的变更，公开目录保持不动。期望状态与已构建状态不同时，仓库变为 dirty；移除一个从未构建过的新增项，
+`--skip` 只提交期望状态的变更，公开目录保持不动。期望状态与构建状态不同时，仓库变为 dirty；移除一个从未构建过的新增项，
 仓库不用构建也可能回到 clean。
 
 ```console

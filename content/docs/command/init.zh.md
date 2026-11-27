@@ -1,18 +1,18 @@
 ---
 title: "sow init"
 linkTitle: "init"
-description: "创建 Managed 工作区，或者把 sow.yml 中已声明但尚不存在的仓库和 Dist 创建出来。"
+description: "为标准仓库创建工作区，或者把 sow.yml 中已声明但尚不存在的仓库和 Dist 创建出来。"
 categories: [Command]
-tags: [cli, managed, config]
+tags: [cli, standard-repository, config]
 url: "/zh/docs/command/init/"
 aliases: ["/docs/reference/cli/init/"]
 weight: 200
 icon: fa-solid fa-seedling
 ---
 
-`sow init` 把一个目录变成 Managed 工作区：没有 `sow.yml` 就写一份，并创建私有状态目录 `.sow/`。
+`sow init` 把一个目录变成工作区，用来存放一个或多个[标准仓库](/zh/docs/start/concepts/#plain-or-managed)：没有 `sow.yml` 就写一份，并创建私有状态目录 `.sow/`。
 如果配置里已经声明了仓库和 Dist，它会把缺少的那些创建出来。所以你可以先写好 `sow.yml`（或者把它放进版本控制），
-再让 `init` 把其中描述的一切建好。它随时可以重复运行。只想给运行中的工作区加一个仓库或 Dist 时，
+再让 `init` 把其中描述的一切建好。它随时可以重复运行。只想给已有工作区加一个仓库或 Dist 时，
 [`sow repo new`](/zh/docs/command/repo/) 和 [`sow dist new`](/zh/docs/command/dist/) 针对单个对象做同样的事。
 
 ## 语法 {#synopsis}
@@ -151,8 +151,8 @@ SOW 先完成或回滚被中断的操作，补回 `.sow/repo-locks/` 下缺失�
 
 ## 参见 {#see-also}
 
-- [第一个工作区](/zh/docs/start/workspace/) —— 逐步操作示例
-- [Managed 工作区](/zh/docs/feature/managed/) —— 三层模型
+- [第一个标准仓库](/zh/docs/start/workspace/) —— 逐步操作示例
+- [标准仓库](/zh/docs/feature/managed/) —— 三层模型
 - [sow.yml 配置参考](/zh/docs/reference/config/) —— 全部配置键
 - [sow repo](/zh/docs/command/repo/) 与 [sow dist](/zh/docs/command/dist/)
 - [仓库布局](/zh/docs/reference/layout/) —— `.sow/` 里有什么

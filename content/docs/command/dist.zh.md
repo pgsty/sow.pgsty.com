@@ -3,7 +3,7 @@ title: "sow dist"
 linkTitle: "dist"
 description: "创建、列出、查看和删除 Dist，也就是客户端用来安装的 RPM 或 DEB 软件包集合。"
 categories: [Command]
-tags: [cli, dist, managed]
+tags: [cli, dist, standard-repository]
 url: "/zh/docs/command/dist/"
 aliases: ["/docs/reference/cli/dist/"]
 weight: 500
@@ -11,7 +11,7 @@ icon: fa-solid fa-layer-group
 ---
 
 Dist 是客户端眼中的一个发行版，例如 `el9` 或 `trixie`。它只能是 RPM 或 DEB 中的一种，有自己的架构视图、
-策略（`limit`、`exclude`）和 `dists/` 下的索引，同时与同一仓库的其他 Dist 共用 `pool/`。`sow dist` 负责创建、列出、查看和删除 Dist。
+策略（`limit`、`exclude`）和 `dists/` 下的索引，同时与同一个[标准仓库](/zh/docs/feature/managed/)中的其他 Dist 共用 `pool/`。`sow dist` 负责创建、列出、查看和删除 Dist。
 要修改 Dist 的架构或策略，编辑 `sow.yml`，再运行 [`sow config check`](/zh/docs/command/config/) 和 [`sow build`](/zh/docs/command/build/)。
 
 ## 语法 {#synopsis}
@@ -238,7 +238,7 @@ pgsql/pool/e/epel-release/epel-release-7-5.noarch.rpm
 ## 参见 {#see-also}
 
 - [sow repo](/zh/docs/command/repo/) —— 上一层
-- [包池与架构视图](/zh/docs/feature/views/) —— 一个 Dist 如何变成多个客户端可见视图
+- [包池与元数据视图](/zh/docs/feature/views/) —— 一个 Dist 如何变成多个客户端可见视图
 - [成员策略](/zh/docs/feature/policy/) —— 配置 `limit` 与 `exclude`
 - [sow build](/zh/docs/command/build/) —— 修改策略后重新构建
 - [仓库布局](/zh/docs/reference/layout/) —— RPM 与 DEB 的 `dists/` 结构

@@ -1,17 +1,17 @@
 ---
-title: "Your First Workspace"
-linkTitle: "First Workspace"
-description: "Build a managed repository that serves EL9 and Debian clients from one tree, then check it."
+title: "Your First Standard Repository"
+linkTitle: "First Standard Repository"
+description: "Build a standard repository that serves EL9 and Debian clients from one tree, then check it."
 categories: [Start]
-tags: [managed, repository, dist, generation]
+tags: [standard-repository, repository, dist, generation]
 url: "/docs/start/workspace/"
 weight: 300
 icon: fa-solid fa-layer-group
 ---
 
-This walkthrough builds one Managed repository that serves two kinds of clients: EL9 hosts
+This walkthrough builds one [standard repository](/docs/start/concepts/#plain-or-managed) that serves two kinds of clients: EL9 hosts
 through a YUM index and Debian hosts through an APT index. Along the way you will meet what
-Managed mode adds over a plain directory: named package sets (Dists), a shared package pool,
+a standard repository adds over a simple one: named package sets (Dists), a shared package pool,
 and a recorded build that you can verify before anyone downloads from it.
 
 You need SOW, some RPM or DEB files (one of each format is enough), and an empty writable

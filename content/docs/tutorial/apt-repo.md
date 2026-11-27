@@ -1,9 +1,9 @@
 ---
 title: "Build an APT Repository"
 linkTitle: "Build an APT Repository"
-description: "Create a Managed DEB repository with by-hash indexes, install from it with apt, and keep it updated."
+description: "Build a standard APT repository with by-hash indexes, install from it with apt, and keep it updated."
 categories: [Tutorial]
-tags: [apt, deb, managed, dist]
+tags: [apt, deb, standard-repository, dist]
 url: "/docs/tutorial/apt-repo/"
 weight: 200
 icon: fa-solid fa-cube
@@ -11,8 +11,9 @@ icon: fa-solid fa-cube
 
 You have DEBs for Debian or Ubuntu hosts and want `apt install` to work against your own
 repository, with the same update behavior clients expect from a public archive. This
-tutorial creates a Managed APT repository: one suite, `trixie`, with `amd64` and `arm64`
-indexes over a single package pool, and an `apt` client that installs from it.
+tutorial builds an APT [standard repository](/docs/start/concepts/#plain-or-managed), which
+SOW maintains in a workspace: one suite, `trixie`, with `amd64` and `arm64` indexes over a
+single package pool, and an `apt` client that installs from it.
 
 You need:
 
@@ -34,8 +35,9 @@ sow repo new pigsty
 sow dist new trixie --format deb -r pigsty
 ```
 
-`pigsty` is the Repository, the directory tree you will serve. The Dist name `trixie`
-becomes the `Suites` value in the client's source configuration.
+`sow init` makes `/srv/sow` a workspace: `sow.yml` plus private state. `pigsty` is the
+standard repository inside it, the directory tree you will serve. `trixie` is a Dist, one
+named package set; its name becomes the `Suites` value in the client's source configuration.
 
 ## Set membership policy {#2-set-membership-policy}
 
@@ -89,7 +91,7 @@ tree is:
         └── binary-arm64/
 ```
 
-The `Filename` paths in `Packages` are relative to the Repository root, so serve the
+The `Filename` paths in `Packages` are relative to the repository root, so serve the
 complete `pigsty/` directory. `Release` declares `Acquire-By-Hash: yes`, and each index is
 also stored under `by-hash/SHA256/`. During an update, a client that already fetched the
 previous `Release` still downloads the `Packages` file that matches it.
@@ -102,14 +104,14 @@ Run this in a separate terminal and leave it running:
 python3 -m http.server --bind 127.0.0.1 --directory /srv/sow/pigsty 8080
 ```
 
-The preview serves the Repository root to the same host only. For a persistent service or
+The preview serves the repository root to the same host only. For a persistent service or
 clients on other hosts, use [Serve and publish](/docs/tutorial/serving/).
 
 ## Configure APT {#5-configure-apt}
 
 On the host running the preview, save this as `/etc/apt/sources.list.d/pigsty.sources`.
 Use `arm64` in `Architectures` on ARM64 clients. For a remote client, publish the
-Repository first and use its public URL:
+repository first and use its public URL:
 
 ```ini
 # /etc/apt/sources.list.d/pigsty.sources
@@ -121,7 +123,7 @@ Architectures: amd64
 Trusted: yes
 ```
 
-`URIs` points at the Repository root, not at `dists/`. `Trusted: yes` accepts this
+`URIs` points at the repository root, not at `dists/`. `Trusted: yes` accepts this
 unsigned example; [Sign your repository](/docs/tutorial/signing/) replaces it with
 `Signed-By`.
 

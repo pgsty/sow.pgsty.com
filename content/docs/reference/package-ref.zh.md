@@ -9,7 +9,7 @@ weight: 300
 icon: fa-solid fa-fingerprint
 ---
 
-`rm`、`show` 和 `where` 接受包引用：一个字符串，指定一个已存储的软件包，或者一次指定某个包的所有版本。
+`rm`、`show` 和 `where` 接受包引用：一个字符串，指定标准仓库中已存储的一个软件包，或者一次指定某个包的所有版本。
 命令报告引用有歧义或匹配不到，或者脚本需要一个永远只选中一个对象的引用时，查这一页。
 `add` 不同，它接受的是文件或目录路径。
 
@@ -42,7 +42,7 @@ sow show 'rpm:example-0:1.0-1.x86_64' -r demo
 包引用不支持路径、通配符、正则表达式或版本范围。
 
 **SHA-256。** 64 位必须写全且为小写；缩写或大写的摘要会被拒绝，退出码为 `6`。
-摘要对应已存储的字节，Managed RPM 签名可能使它与输入文件的摘要不同。
+摘要对应已存储的字节，RPM 包签名可能使它与输入文件的摘要不同。
 
 **坐标。** 坐标的每个部分都必须写出，因为 SOW 按完整的存储坐标匹配。RPM 坐标始终包含 epoch，包没有 epoch 时写 `0`。
 DEB 坐标包含完整的 Debian 版本，含 epoch 和 revision。架构使用包自身的写法：RPM 为 `x86_64`、`aarch64` 或 `noarch`；
@@ -76,7 +76,7 @@ sow rm example -r demo -d el9 --check
 `where` 可以返回多个仓库；各仓库中的版本或字节不同时，用 `-r` 或更精确的引用缩小范围。
 其他引用形式在单个仓库中必须确定唯一对象。匹配不到或存在歧义时，退出码为 `6`。
 
-Plain `sow prune --protect NAME` 同样只接受精确的二进制 RPM 包名，不接受坐标、摘要或文件名。
+用于简易仓库的 `sow prune --protect NAME` 同样只接受精确的二进制 RPM 包名，不接受坐标、摘要或文件名。
 
 <span id="作用域" data-td-print-local></span>
 
@@ -100,7 +100,7 @@ SOW 未记录的文件不会出现在查询结果中。`rm` 无法推断 Dist �
 仅签名不同也算字节不同。
 
 启用 RPM 包签名时，如果坐标、去掉签名后的包体摘要和签名策略都一致，SOW 可以复用已有的已签名对象。
-其他情况下，字节有变化就应作为新的发行版本、使用新的文件名发布。详见[签名](/zh/docs/feature/signing/)。
+其他情况下，字节有变化就应作为新的发行版本、使用新的文件名发布。详见[签名模型](/zh/docs/feature/signing/)。
 
 命令选项见 [`rm`](/zh/docs/command/rm/)、[`show`](/zh/docs/command/show/) 和 [`where`](/zh/docs/command/where/) 页面。
 

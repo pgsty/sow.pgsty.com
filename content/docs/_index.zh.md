@@ -18,7 +18,7 @@ cascade:
 ---
 
 SOW 用 RPM 与 DEB 文件构建 YUM 与 APT 软件仓库。把它指向一个装着软件包的目录，这个目录就成了 `dnf` 和 `apt` 可以直接安装的仓库；
-给它一个工作区，它就能长期维护这个仓库：每个发行版收录哪些包、每个包保留几个版本、签名、构建历史，以及向 Web 服务器或对象存储的增量发布。
+也可以交给 SOW 长期维护这个仓库：每个发行版收录哪些包、每个包保留几个版本、签名、构建历史，以及向 Web 服务器或对象存储的增量发布。
 
 本文档对应 **SOW 0.9.0**。版本变化见[发布注记](/zh/blog/release/sow-v0.9.0/)，已有工作区请参考[升级说明](/zh/docs/start/install/#upgrade-to-090)。
 
@@ -42,16 +42,16 @@ SOW 用一个可在 Linux 和 macOS 上运行的程序取代这套工具链：
 <span id="选择路径" data-td-print-local></span>
 <span id="choose-a-path" data-td-print-local></span>
 
-## 两种用法 {#two-modes}
+## 两种仓库 {#two-modes}
 
-**Plain 模式** 处理一个现成的目录。`sow create DIR` 直接在软件包旁边生成索引，不需要配置文件，也不需要数据库。
+**简易仓库** 就是一个现成的目录。`sow create DIR` 直接在软件包旁边生成索引，不需要配置文件，也不需要数据库。
 适合替换现有的 `createrepo_c` 脚本，或者让一份离线软件包可以直接安装。
 
 ```bash
 sow create /srv/repo
 ```
 
-**Managed 模式** 由 SOW 接管仓库。你在工作区里声明 `el9`、`bookworm` 这样的软件包集合（Dist），再把包加进去；
+**标准仓库** 由 SOW 替你维护。你在工作区里创建仓库，声明 `el9`、`bookworm` 这样的软件包集合（Dist），再把包加进去；
 SOW 负责应用过滤规则与版本上限、构建并签名索引、记录每次构建、发布更新。适合需要长期维护的仓库。
 
 ```bash
@@ -62,7 +62,7 @@ sow add /path/to/packages/*.rpm
 sow check
 ```
 
-可以先用 Plain，之后再迁到 Managed；两者的详细对比见[核心概念](/zh/docs/start/concepts/)。
+可以先用简易仓库，之后再迁到标准仓库；两者的详细对比见[核心概念](/zh/docs/start/concepts/#plain-or-managed)。
 
 ## 从哪里开始 {#start-here}
 
@@ -70,7 +70,7 @@ sow check
 |---|---|
 | 马上让一个软件包目录可以安装 | [快速上手](/zh/docs/start/quickstart/) |
 | 替换现有的 `createrepo_c` 流程 | [迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/) |
-| 维护一个覆盖多个发行版的仓库 | [第一个工作区](/zh/docs/start/workspace/) |
+| 维护一个覆盖多个发行版的仓库 | [第一个标准仓库](/zh/docs/start/workspace/) |
 | 把仓库提供给其他主机或 CDN | [服务与发布](/zh/docs/tutorial/serving/) |
 | 处理报错或被中断的命令 | [故障处理](/zh/docs/reference/troubleshooting/) |
 {.wide .expand}

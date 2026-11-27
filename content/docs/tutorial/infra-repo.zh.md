@@ -3,7 +3,7 @@ title: "演练构建 pigsty-infra 仓库"
 linkTitle: "构建 pigsty-infra"
 description: "把既有的双架构 RPM 与 DEB 包池组织成 infra 仓库，完成本地安装验收、滚动更新、Stable 晋升与月度快照。"
 categories: [Tutorial]
-tags: [yum, rpm, managed, publish]
+tags: [yum, rpm, standard-repository, publish]
 url: "/zh/docs/tutorial/infra-repo/"
 weight: 500
 icon: fa-solid fa-hammer
@@ -11,7 +11,8 @@ icon: fa-solid fa-hammer
 
 [`pgsty/infra-pkg`](https://github.com/pgsty/infra-pkg) 为 x86-64 与 ARM64 构建 Pigsty Infra 的 RPM 与 DEB 软件包。
 这些包的用户需要三类频道：随新版本滚动的 *latest*，只在你明确晋升版本时才变化的 *stable*，以及内容固定不变的 *月度快照*。
-本教程用已构建的软件包搭建这样一个 `infra` 仓库，让所有频道共用同一个包池，并在容器中用真实的 `dnf` 与 `apt` 客户端验证每个阶段。
+本教程用已构建的软件包把 `infra` 搭建成一个[标准仓库](/zh/docs/start/concepts/#plain-or-managed)。每个频道是一对 Dist，每种格式一个；Dist 是带有自己索引的软件包集合，
+所有 Dist 共用同一个包池。容器中真实的 `dnf` 与 `apt` 客户端会验证每个阶段。
 
 需要准备：
 
@@ -328,7 +329,7 @@ cd ~/repo
 )
 ```
 
-如需在将来删除快照 Dist 后仍保留这次构建，另外记录当前仓库构建快照：
+如需在将来删除快照 Dist 后仍保留这次构建，另外保留仓库当前的构建快照（Generation）：
 
 ```bash
 sow retain add "$(sow status -r infra --json | jq -r '.result.built_generation')" -r infra
@@ -362,5 +363,5 @@ docker network rm infra-lab
 
 ## 下一步 {#next}
 
-本实验通过只读挂载提供仓库。面向真实客户端时，按[服务与发布](/zh/docs/tutorial/serving/)把它发布到 filesystem 或 R2 目标，
+本实验通过只读挂载提供仓库。面向真实客户端时，按[服务与发布](/zh/docs/tutorial/serving/)把它发布到 filesystem 或 R2 类型的发布目标，
 这样在客户端仍缓存旧索引期间，旧文件会继续可用；再按[仓库签名](/zh/docs/tutorial/signing/)加上签名。

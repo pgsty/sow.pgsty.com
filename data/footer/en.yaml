@@ -6,8 +6,8 @@ columns:
   - title: Product
     links:
       - { label: Get Started, url: docs/start/ }
-      - { label: Plain mode, url: docs/feature/plain/ }
-      - { label: Managed mode, url: docs/feature/managed/ }
+      - { label: Simple repositories, url: docs/feature/plain/ }
+      - { label: Standard repositories, url: docs/feature/managed/ }
       - { label: Download, url: download/ }
   - title: Docs
     links:

@@ -114,7 +114,7 @@ sow help
 
 ## 存储与可选工具 {#storage-and-optional-tools}
 
-运行 SOW 的用户需要能读取输入软件包、能写入仓库目录。Managed 工作区要放在本地 POSIX 文件系统上（macOS 上用 APFS）：
+运行 SOW 的用户需要能读取输入软件包、能写入仓库目录。工作区要放在本地 POSIX 文件系统上（macOS 上用 APFS）：
 SOW 依赖文件锁、`fsync` 和原子重命名，而网络文件系统无法可靠地提供这些能力。
 
 签名是可选的。根据签名方式，可能需要主机上的工具：
@@ -126,7 +126,7 @@ SOW 依赖文件锁、`fsync` 和原子重命名，而网络文件系统无法�
 | RPM 软件包签名 | `rpm` 以及可用的 GPG 签名环境 |
 {.wide .expand}
 
-下一步：Plain 模式看[快速上手](/zh/docs/start/quickstart/)，Managed 模式看[第一个工作区](/zh/docs/start/workspace/)。
+下一步：简易仓库看[快速上手](/zh/docs/start/quickstart/)，标准仓库看[第一个标准仓库](/zh/docs/start/workspace/)。
 
 <span id="升级-03-managed-workspace" data-td-print-local></span>
 <span id="升级到-060" data-td-print-local></span>
@@ -176,7 +176,7 @@ sow check -r REPOSITORY -C /srv/sow
 `repo migrate` 更新数据库，随后的重建会应用当前的 RPM 验签与 APT 元数据规则。如果需要回到使用旧 schema 的版本，请恢复备份。
 详见 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 与 [0.9.0 发布注记](/zh/blog/release/sow-v0.9.0/)。
 
-## 升级 Plain 仓库 {#upgrade-a-plain-repository}
+## 升级简易仓库 {#upgrade-a-plain-repository}
 
-Plain 模式不保存数据库，升级只需安装新的二进制。如果要把一个现有 YUM 仓库从其他生成工具切换到 SOW，请按[迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)操作：
+简易仓库不保存数据库，升级只需安装新的二进制。如果要把一个现有 YUM 仓库从其他生成工具切换到 SOW，请按[迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)操作：
 `--metadata-timestamp` 的默认值仍是 `0`，而缓存了元数据的客户端需要一个依据仓库发布历史得出的时间戳。

@@ -118,7 +118,7 @@ the result. A page that is accurate but never says why it exists fails both of t
 - **Lead with the common path.** The body covers what most readers need. Rare failure modes,
   legacy behavior, and corner cases go to a closing *Details* section, the command page, or
   the reference. A reader should reach a working result before meeting an edge case.
-- **Explain choices.** Where the reader must choose (Plain or Managed, `fill` or `always`,
+- **Explain choices.** Where the reader must choose (simple or standard repository, `fill` or `always`,
   copy or hard link), say what each option costs and when to pick it.
 - **End procedures with a check:** the command to run and what success looks like.
 - **Describe the current release.** Version history lives in release notes and the upgrade
@@ -160,10 +160,24 @@ Other pages summarize in a sentence and link to the home instead of copying the 
 
 ### Terms
 
-Use one term per concept, and keep command and field names unchanged. A **Dist** is a named
-package set; **Desired** and **Built** name its selected and built states; a **Generation**
-is one completed build. In Chinese, use 工作区, 仓库, 包池, 架构视图, 期望成员, 构建快照（Generation）,
-发布目标, and 平面仓库. Keep local builds, HTTP serving, and target publication distinct.
+SOW builds two kinds of repository. Use these names, not "Plain" and "Managed" (those survive
+only in CLI error prefixes such as `managed:`, which stay verbatim in transcripts):
+
+| Concept | English | Chinese |
+|---|---|---|
+| A package directory that `sow create` indexes in place; no config, no database | simple repository | 简易仓库 |
+| A repository SOW maintains in a workspace: pool, Dists, builds, signing, publication | standard repository | 标准仓库 |
+| The directory with `sow.yml` and `.sow/` that holds standard repositories | workspace | 工作区 |
+| A named package set of one format | Dist | Dist |
+| One completed build | Generation | 构建快照（Generation） |
+| Selected vs. built package sets | desired state, built state | 期望状态、构建状态 |
+| Other terms | package pool, architecture view, publication target | 包池、架构视图、发布目标 |
+{.wide .expand}
+
+In English prose these are lowercase ("a standard repository"); only Dist and Generation are
+capitalized. "Flat" is only the APT format term (a flat APT repository, `deb URL ./`). Keep
+command and field names unchanged, and keep local builds, HTTP serving, and target
+publication distinct.
 
 ### Chinese pages
 

@@ -11,9 +11,9 @@ icon: fa-solid fa-file-code
 ---
 
 Run `sow config check` after every edit to `sow.yml` and before the next build: it catches typos,
-invalid names, unusable signing keys, and changes that existing Repository state cannot accept,
+invalid names, unusable signing keys, and changes that existing repository state cannot accept,
 without touching anything. Run `sow config show` when you need to know what SOW will actually
-apply to a Repository or Dist, with every default and inherited value filled in. Both commands
+apply to a repository or Dist, with every default and inherited value filled in. Both commands
 are read-only.
 
 ## Synopsis
@@ -47,7 +47,7 @@ diff -u /tmp/el9.yml /tmp/beta.yml
 
 `config check` parses and validates the whole `sow.yml`: schema version, names, path collisions,
 the architecture list, Dist formats, membership policy, and signing key references. It also checks
-the configuration against existing Repository state, and reports the workspace it found and how
+the configuration against existing repository state, and reports the workspace it found and how
 much it validated:
 
 ```console
@@ -99,7 +99,7 @@ How far the signing check goes depends on the signer:
   and verification of its output, is the final check.
 
 Removing an architecture from the workspace list fails while anything still uses it. Remove it
-from Dist configuration, membership, and Built state first.
+from Dist configuration, membership, and built state first.
 
 ## sow config show
 
@@ -164,7 +164,7 @@ the corresponding DEB names are `amd64` and `arm64`.
 
 | Flag | Description | Default |
 |---|---|---|
-| `--all` | Show every Repository and Dist in the Workspace; ignores `-r` and `-d` | off |
+| `--all` | Show every repository and Dist in the workspace; ignores `-r` and `-d` | off |
 | `-C, --workdir DIR` | Workspace discovery start directory | current directory |
 | `-r, --repo NAME` | Select a repository | selection rules |
 | `-d, --dist NAME` | Select a distribution; repeatable | selection rules |
@@ -200,9 +200,9 @@ repos:
         exclude: []
 ```
 
-Without `--all`, the normal [Repository selection](/docs/command/#repository-selection) applies,
-so a workspace with several Repositories needs `-r`. Inside a Dist directory SOW shows that Dist
-unless you pass `-d`; otherwise it shows every Dist of the selected Repository. `--all` shows the
+Without `--all`, the normal [repository selection](/docs/command/#repository-selection) applies,
+so a workspace with several repositories needs `-r`. Inside a Dist directory SOW shows that Dist
+unless you pass `-d`; otherwise it shows every Dist of the selected repository. `--all` shows the
 entire workspace and ignores `-r` and `-d`.
 
 ### Signing references {#secrets-are-never-printed}

@@ -1,16 +1,16 @@
 ---
-title: "第一个工作区"
-linkTitle: "第一个工作区"
-description: "搭建一个 Managed 仓库，用同一棵目录树服务 EL9 与 Debian 客户端，并完成校验。"
+title: "第一个标准仓库"
+linkTitle: "第一个标准仓库"
+description: "搭建一个标准仓库，用同一棵目录树服务 EL9 与 Debian 客户端，并完成校验。"
 categories: [Start]
-tags: [managed, repository, dist, generation]
+tags: [standard-repository, repository, dist, generation]
 url: "/zh/docs/start/workspace/"
 weight: 300
 icon: fa-solid fa-layer-group
 ---
 
-本文搭建一个 Managed 仓库，同时服务两类客户端：EL9 主机通过 YUM 索引访问，Debian 主机通过 APT 索引访问。
-过程中你会看到 Managed 模式比平面目录多出的三样东西：具名软件包集合（Dist）、共享包池，以及一份在任何人下载之前就能校验的构建记录。
+本文搭建一个[标准仓库](/zh/docs/start/concepts/#plain-or-managed)，同时服务两类客户端：EL9 主机通过 YUM 索引访问，Debian 主机通过 APT 索引访问。
+过程中你会看到标准仓库比简易仓库多出的三样东西：具名软件包集合（Dist）、共享包池，以及一份在任何人下载之前就能校验的构建记录。
 
 你需要 SOW、一些 RPM 或 DEB 文件（每种格式一个就够），以及一个可写的空目录。示例使用 `/srv/sow`；如果没有 `/srv` 的写权限，换成家目录下的路径即可。
 

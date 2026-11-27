@@ -3,7 +3,7 @@ title: "sow where"
 linkTitle: "where"
 description: "在整个工作区中查找某个软件包位于哪些仓库和 Dist。"
 categories: [Command]
-tags: [cli, managed]
+tags: [cli, standard-repository]
 url: "/zh/docs/command/where/"
 weight: 1000
 icon: fa-solid fa-location-dot

@@ -9,8 +9,8 @@ weight: 1300
 icon: fa-solid fa-list-check
 ---
 
-`sow check` 是复制或发布 Managed 仓库前的最后一道关口。它重新计算每个包文件的哈希，验证所有已声明的签名，
-确认每份索引与它声称的成员一致，并把构建快照清单与磁盘上的文件逐一比对。命令只读，只有仓库可交付时才返回
+`sow check` 是复制或发布[标准仓库](/zh/docs/start/concepts/#plain-or-managed)前的最后一道关口。它重新计算每个包文件的哈希，验证所有已声明的签名，
+确认每份索引与它声称的成员一致，并把构建快照（Generation）清单与磁盘上的文件逐一比对。命令只读，只有仓库可交付时才返回
 `0`，脚本可以直接拿它做放行判断。只想快速看状态、不读文件时，用 [`sow status`](/zh/docs/command/status/)。
 
 <span id="语法" data-td-print-local></span>

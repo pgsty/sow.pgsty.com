@@ -1,21 +1,21 @@
 ---
 title: "sow repo"
 linkTitle: "repo"
-description: "Create, list, inspect, migrate, and remove Repositories, the units that own a package pool, its indexes, and its history."
+description: "Create, list, inspect, migrate, and remove standard repositories, each with its own package pool, indexes, and build history."
 categories: [Command]
-tags: [cli, repository, managed]
+tags: [cli, repository, standard-repository]
 url: "/docs/command/repo/"
 aliases: ["/docs/reference/cli/repo/"]
 weight: 400
 icon: fa-solid fa-box-archive
 ---
 
-A Repository is one directory tree in the workspace with its own package pool (`pool/`),
-indexes (`dists/`), database, and build history. Its Dists share the pool, so a package used by
-several Dists is stored once. `sow repo` creates, lists, inspects, upgrades, and removes
-Repositories. Put packages in separate Repositories when they need separate signing, deletion
-protection, or publication targets; otherwise add Dists to one Repository with
-[`sow dist`](/docs/command/dist/).
+A [standard repository](/docs/start/concepts/#plain-or-managed) is one directory tree in the
+workspace with its own package pool (`pool/`), indexes (`dists/`), database, and build history.
+Its Dists share the pool, so a package used by several Dists is stored once. `sow repo` creates,
+lists, inspects, upgrades, and removes these repositories. Put packages in separate repositories
+when they need separate signing, deletion protection, or publication targets; otherwise add Dists
+to one repository with [`sow dist`](/docs/command/dist/).
 
 ## Synopsis
 
@@ -33,20 +33,20 @@ read password files.
 
 ## Examples
 
-Create the Repositories for a two-tier layout:
+Create the repositories for a two-tier layout:
 
 ```bash
 sow repo new infra
 sow repo new pgsql
 ```
 
-Create a Repository without waiting for a held lock:
+Create a repository without waiting for a held lock:
 
 ```bash
 sow repo new nightly -N
 ```
 
-Print each Repository's name, state, and Generation:
+Print each repository's name, state, and Generation:
 
 ```bash
 sow repo ls --json | jq -r '.result.repositories[] | "\(.name)\t\(.status)\tgen=\(.generation)"'
@@ -54,8 +54,8 @@ sow repo ls --json | jq -r '.result.repositories[] | "\(.name)\t\(.status)\tgen=
 
 ## Naming
 
-A Repository name must match `[a-z0-9][a-z0-9._-]*`. It may not be `.`, `..`, `.sow`, `pool`, or
-`dists`, or collide with a reserved workspace file. SOW creates the Repository at
+A repository name must match `[a-z0-9][a-z0-9._-]*`. It may not be `.`, `..`, `.sow`, `pool`, or
+`dists`, or collide with a reserved workspace file. SOW creates the repository at
 `<workspace>/<NAME>/`.
 
 ```console
@@ -65,7 +65,7 @@ operation rejected: managed: operation rejected: name ".sow" must match [a-z0-9]
 
 ## sow repo ls
 
-Lists every Repository in the workspace. Read-only.
+Lists every repository in the workspace. Read-only.
 
 ```console
 sow repo ls
@@ -85,8 +85,8 @@ pgsql	false	2	2	clean	0	0
 
 ## sow repo new
 
-Adds the Repository to `sow.yml`, then creates `<workspace>/<NAME>/{pool,dists}`, its SQLite
-database, and its private state. A new Repository starts at Generation 0, clean.
+Adds the repository to `sow.yml`, then creates `<workspace>/<NAME>/{pool,dists}`, its SQLite
+database, and its private state. A new repository starts at Generation 0, clean.
 
 ```console
 sow repo new pigsty
@@ -102,12 +102,12 @@ created pigsty: path=/srv/repo/pigsty protected=false dists=0 generation=0 statu
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-Running it again for an existing Repository prints the current state and creates nothing.
+Running it again for an existing repository prints the current state and creates nothing.
 
 ## sow repo show
 
-Shows one Repository in detail. Read-only. Without `NAME`, the usual
-[Repository selection](/docs/command/#repository-selection) applies.
+Shows one repository in detail. Read-only. Without `NAME`, the usual
+[repository selection](/docs/command/#repository-selection) applies.
 
 ```console
 sow repo show pigsty
@@ -132,7 +132,7 @@ repository pigsty:
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-If you pass both `NAME` and `-r`, they must name the same Repository:
+If you pass both `NAME` and `-r`, they must name the same repository:
 
 ```console
 sow repo show demo -r empty
@@ -141,9 +141,9 @@ operation rejected: repo show NAME "demo" and --repo "empty" select different re
 
 ## sow repo rm
 
-Removes a Repository completely: its `sow.yml` entry, database, package files in `pool/`, indexes
-in `dists/`, and private state. Without `-f`, only an empty Repository can be removed, one with no
-Dists, no Memberships, and no Package Objects:
+Removes a repository completely: its `sow.yml` entry, database, package files in `pool/`, indexes
+in `dists/`, and private state. Without `-f`, only an empty repository can be removed, one with no
+Dists, no memberships, and no package objects:
 
 ```console
 sow repo rm infra
@@ -174,15 +174,15 @@ removed repository pgsql
 
 ## protected
 
-`protected: true` in `sow.yml` blocks Repository deletion outright, `-f` included:
+`protected: true` in `sow.yml` blocks repository deletion outright, `-f` included:
 
 ```console
 sow repo rm alpha -f
 operation rejected: managed: operation rejected: repository "alpha" is protected
 ```
 
-To remove a protected Repository, set `protected: false` in `sow.yml`, run
-[`sow config check`](/docs/command/config/), and retry. Protection covers Repository deletion only;
+To remove a protected repository, set `protected: false` in `sow.yml`, run
+[`sow config check`](/docs/command/config/), and retry. Protection covers repository deletion only;
 `add`, `rm`, `build`, and `dist rm` keep working:
 
 ```console
@@ -192,15 +192,15 @@ removed dist el9 from alpha
 
 ## sow repo migrate
 
-`repo migrate` brings a Repository's database and layout up to the current schema (v13) and
+`repo migrate` brings a repository's database and layout up to the current schema (v13) and
 resumes or abandons an unfinished layout transition. Only workspaces from early releases need it;
 the [upgrade guide](/docs/start/install/#upgrade-to-090) says which. Write commands refuse an
 unmigrated database (exit `6`), while compatible read-only commands can still inspect it.
 
 1. Stop all workspace writers.
 2. Back up the whole workspace, preserving hard links.
-3. Migrate each configured Repository.
-4. Run `build` and `check` for each Repository.
+3. Migrate each configured repository.
+4. Run `build` and `check` for each repository.
 {.steps .td-steps-compact}
 
 ```bash
@@ -210,8 +210,8 @@ sow build -r pigsty -C /srv/sow
 sow check -r pigsty -C /srv/sow
 ```
 
-Repeat the last three commands for each Repository. The result reports the layout and schema
-before and after (`schema_from` and `schema_to` in JSON); on a Repository that is already current
+Repeat the last three commands for each repository. The result reports the layout and schema
+before and after (`schema_from` and `schema_to` in JSON); on a repository that is already current
 it is a no-op:
 
 ```console
@@ -246,7 +246,7 @@ and unblock local GC, and inspect the retained files before you delete them.
 recorded, only forward recovery is possible. It never undoes a completed schema migration, and
 the public tree stays unchanged. Without a resumable transition it fails with exit `6`.
 
-- For an earlier C2 transition, SOW checks the Repository identity and the journal and database
+- For an earlier C2 transition, SOW checks the repository identity and the journal and database
   control records that exist. Conflicting records stop the abort, and a journal-bound plan also
   needs its recorded base manifest.
 - An abort can complete before the first journal or base manifest was written, as long as the
@@ -256,7 +256,7 @@ the public tree stays unchanged. Without a resumable transition it fails with ex
   cleanup problems are printed to stderr and listed in JSON `warnings`; a cleanup warning does not
   prevent the abort. Inspect the reported paths before removing anything.
 
-A fresh development-era C2 Repository cannot start a migration. If a previous abort removed the
+A fresh development-era C2 repository cannot start a migration. If a previous abort removed the
 trusted marker, restore a complete matching backup or import the original packages into a new
 workspace.
 
@@ -264,18 +264,18 @@ workspace.
 
 | Code | Trigger |
 |---|---|
-| `0` | Listed, created, shown, migrated, abandoned a pre-commit transition, or removed; or `repo new` reported an existing Repository |
+| `0` | Listed, created, shown, migrated, abandoned a pre-commit transition, or removed; or `repo new` reported an existing repository |
 | `1` | Runtime I/O error creating or removing the tree |
-| `2` | Usage error (including `-r` on `repo ls`, `repo new`, or `repo rm`), Workspace not found, or an ambiguous Repository selection |
+| `2` | Usage error (including `-r` on `repo ls`, `repo new`, or `repo rm`), workspace not found, or an ambiguous repository selection |
 | `4` | Workspace lock held and `--no-wait` given or `--timeout` expired |
-| `5` | Integrity or recovery error in the Workspace journal |
-| `6` | Invalid or reserved name, unknown Repository, non-empty without `-f`, `protected`, `NAME` conflicting with `-r`, unmigrated database for a write, or `--abort` with nothing to abandon |
+| `5` | Integrity or recovery error in the workspace journal |
+| `6` | Invalid or reserved name, unknown repository, non-empty without `-f`, `protected`, `NAME` conflicting with `-r`, unmigrated database for a write, or `--abort` with nothing to abandon |
 {.wide .expand}
 
 ## See also
 
 - [sow dist](/docs/command/dist/) — the layer below
-- [Managed Workspaces](/docs/feature/managed/) — the three-layer model and discovery rules
+- [Standard Repositories](/docs/feature/managed/) — the three-layer model and discovery rules
 - [Transactions & Recovery](/docs/feature/transactions/) — lock scopes and the `recovering` state
-- [sow.yml Reference](/docs/reference/config/) — `protected` and per-Repository signing
+- [sow.yml Reference](/docs/reference/config/) — `protected` and per-repository signing
 - [Repository Layout](/docs/reference/layout/) — the fixed directory structure

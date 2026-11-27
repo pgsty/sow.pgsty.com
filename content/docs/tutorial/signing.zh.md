@@ -29,13 +29,13 @@ icon: fa-solid fa-key
 
 需要准备：
 
-- [YUM](/zh/docs/tutorial/yum-repo/) 或 [APT](/zh/docs/tutorial/apt-repo/) 教程中位于 `/srv/sow` 的 `pigsty` 仓库。只执行与你已创建的格式和 Dist 对应的命令。
+- [YUM](/zh/docs/tutorial/yum-repo/) 或 [APT](/zh/docs/tutorial/apt-repo/) 教程在工作区 `/srv/sow` 中建好的 `pigsty` 标准仓库。只执行与你已创建的格式和 Dist 对应的命令。
 - GPG；签署 RPM 软件包时还需要 `rpm`。
 - 一台客户端主机，以及把仓库发布给它的途径，见[服务与发布](/zh/docs/tutorial/serving/)。
 
 ## 1. 创建专用密钥 {#1-create-a-dedicated-key}
 
-下面的命令生成一把无口令的测试密钥，并导出到公共仓库之外的私有目录。带口令的密钥见第 2 步的口令说明。
+下面的命令生成一把无口令的测试密钥，并导出到公开仓库目录树之外的私有目录。带口令的密钥见第 2 步的口令说明。
 
 ```bash
 SIGNING_UID='SOW Repository <repo@example.com>'
@@ -197,9 +197,9 @@ Signed-By: /usr/share/keyrings/pigsty-archive-keyring.gpg
 
 ARM64 客户端把 `Architectures` 改为 `arm64`。执行 `sudo apt update` 并安装一个包。验签失败时，核对客户端密钥环的指纹与 `gpg --verify` 显示的签名者是否一致。
 
-## Plain 模式 RPM 签名 {#plain-mode-rpm-signing}
+## 简易仓库的 RPM 签名 {#plain-mode-rpm-signing}
 
-Plain 模式只签署 RPM 包体，不签署仓库元数据，也不生成 APT `Release`：
+在[简易仓库](/zh/docs/feature/plain/)中，`sow create` 可以签署 RPM 包体，但不签署元数据；简易仓库也没有可供签名的 APT `Release`：
 
 ```bash
 sow create /srv/flat --sign-with 0123456789ABCDEF

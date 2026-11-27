@@ -48,12 +48,12 @@ next:
     - title: Quick Start
       meta: Start
       icon: fa-solid fa-bolt
-      desc: Build a flat repository from a directory of RPM and DEB files.
+      desc: Turn a directory of RPM and DEB files into a simple repository.
       url: /docs/start/quickstart/
-    - title: First Workspace
+    - title: First Standard Repository
       meta: Start
       icon: fa-solid fa-folder-tree
-      desc: Create a Managed workspace to select packages and keep build history.
+      desc: Build a standard repository that selects packages and keeps build history.
       url: /docs/start/workspace/
     - title: CLI Reference
       meta: Reference

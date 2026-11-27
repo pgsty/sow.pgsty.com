@@ -3,7 +3,7 @@ title: "sow show"
 linkTitle: "show"
 description: "查看一个软件包：精确身份、包池路径，以及哪些 Dist 收录了它。"
 categories: [Command]
-tags: [cli, managed, signing]
+tags: [cli, standard-repository, signing]
 url: "/zh/docs/command/show/"
 weight: 900
 icon: fa-solid fa-file-lines
@@ -42,7 +42,7 @@ pool=pool/c/centos-release/centos-release-6-0.el6.centos.5.x86_64.rpm
 dists=el9 built_dists=el9
 ```
 
-三行依次是包身份、包池路径，以及期望状态中收录它的 Dist（`dists`）和当前构建快照中收录它的 Dist
+三行依次是包身份、包池路径，以及期望状态中收录它的 Dist（`dists`）和当前构建快照（Generation）中收录它的 Dist
 （`built_dists`）。即使用 `-d` 收窄了查找范围，这两个列表仍覆盖整个仓库。
 
 `--json` 在[标准信封](/zh/docs/reference/json/)的 `result.package` 中返回完整软件包记录。除包头字段外，
@@ -56,7 +56,7 @@ dists=el9 built_dists=el9
 | `payload_sha256` | 不含签名部分的 RPM 摘要，重新签名同一个包时据此保持幂等 |
 | `signature_key` | 包内签名的密钥 ID（如有）：RPM v6 原生 `RPMSIGTAG_OPENPGP`（标签 278）、标签 267 中的 RSA/DSA/ECDSA/EdDSA，或旧版 PGP 标签 |
 | `storage` | 尚未构建时为 `pending`；进入本地包池后为 `pool` |
-| `dists` / `built_dists` | 期望成员与当前已构建成员 |
+| `dists` / `built_dists` | 期望成员与当前构建中的成员 |
 {.wide .expand}
 
 ## 包引用 {#package-reference}

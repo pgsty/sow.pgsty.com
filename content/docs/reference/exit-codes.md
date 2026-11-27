@@ -45,7 +45,7 @@ sow check -r demo
 ```
 
 A dirty repository can have perfectly consistent old indexes and still fail `check` with
-`5`, because the Desired state has not been built. Build and check again. If the
+`5`, because the desired state has not been built. Build and check again. If the
 diagnostic instead reports corrupted bytes or conflicting recovery evidence, investigate
 that first; see [Troubleshooting](/docs/reference/troubleshooting/).
 
@@ -119,9 +119,9 @@ entry in the `errors` array has a `class` that maps to the exit code:
 | `130` | `interrupted` |
 {.wide .expand}
 
-Branch on the code or class, never on message text. Plain `create` and `prune` print
-their underlying error to stderr, and their JSON message can carry an extra CLI category
-prefix. When `ok` is `false`, diagnostic and partial results are still present. See
+Branch on the code or class, never on message text. `create` and `prune`, the commands
+for simple repositories, print their underlying error (starting with `plain:`) to stderr,
+and their JSON message can carry an extra CLI category prefix. When `ok` is `false`, diagnostic and partial results are still present. See
 [JSON output](/docs/reference/json/) for the envelope.
 
 <span id="see-also" data-td-print-local></span>

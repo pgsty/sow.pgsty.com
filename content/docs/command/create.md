@@ -3,18 +3,19 @@ title: "sow create"
 linkTitle: "create"
 description: "Turn a directory of RPM and DEB files into a YUM/APT repository: options, scan rules, Pigsty cleanup, RPM signing, and exit codes."
 categories: [Command]
-tags: [cli, plain, rpm, deb]
+tags: [cli, simple-repository, rpm, deb]
 url: "/docs/command/create/"
 aliases: ["/docs/reference/cli/create/"]
 weight: 100
 icon: fa-solid fa-folder-tree
 ---
 
-`sow create` writes YUM and APT indexes next to the packages in one directory, so `dnf` and `apt`
-can install from it directly. Reach for it when the directory itself is the repository: an offline
+`sow create` writes YUM and APT indexes next to the packages in one directory, which turns that
+directory into a [simple repository](/docs/start/concepts/#plain-or-managed) that `dnf` and `apt`
+can install from directly. Reach for it when the directory itself is the repository: an offline
 bundle, a mirror you fill by other means, or a replacement for a `createrepo_c` script. It indexes
 every valid version it finds and keeps no build history; use [`sow prune`](/docs/command/prune/) to
-drop superseded RPMs, and a [Managed workspace](/docs/command/init/) when you need several Dists,
+drop superseded RPMs, and a [standard repository](/docs/feature/managed/) when you need several Dists,
 version limits, build history, or publication.
 
 ## Synopsis
@@ -78,7 +79,7 @@ sow create /srv/flat --json
 {"schema":"sow.cli/v1","command":"create","ok":true,"repository":null,"operation":null,"result":{"dir":"/srv/flat","rpm":3,"deb":1,"kept":["centos-release-6-0.el6.centos.5.x86_64.rpm","centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm","epel-release-7-5.noarch.rpm","libpq5_18.3-1_amd64.deb"],"removed":[],"marker":false,"noop":true,"recovered":false},"errors":[]}
 ```
 
-Rebuild a Pigsty flat repository with eight workers and a publication time chosen from its history:
+Rebuild a Pigsty offline repository with eight workers and a publication time chosen from its history:
 
 ```bash
 sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set the verified publication time}"
@@ -93,7 +94,7 @@ see [Publication time](#publication-time-for-existing-yum-repositories).
 
 `create` reads only the top level of `DIR`: entries ending in `.rpm` or `.deb` whose target is a
 regular file. A symlink to a package file counts; subdirectories and `sow.yml` are ignored, and
-`create` refuses to run inside a Managed workspace. Format and architecture come from each
+`create` refuses to run inside a workspace. Format and architecture come from each
 package header, and every architecture found is indexed.
 
 | Packages found | Indexes written |
@@ -104,9 +105,10 @@ package header, and every architecture found is indexed.
 {.wide .expand}
 
 Indexes refer to packages by relative path, the file name for RPM and `./<filename>` for DEB, so
-the directory can be served over HTTP as is or used as a `file://` source. Package files stay
-untouched, except that `--pigsty` deletes matching packages and `--sign-with` replaces RPMs with
-signed copies.
+the directory can be served over HTTP as is or used as a `file://` source. The DEB side is a flat
+APT repository, with no `dists/` hierarchy and no `Release` file, so APT clients list it as
+`deb [trusted=yes] URL ./`. Package files stay untouched, except that `--pigsty` deletes matching
+packages and `--sign-with` replaces RPMs with signed copies.
 
 A bad input does not stop the run. Corrupt or unreadable files, source RPMs (`src`/`nosrc`), and
 coordinate conflicts, including Debian version-equivalent ones such as `1.0-1` and `1.00-1`, are
@@ -261,14 +263,14 @@ still replaces a larger or malformed index, only without the list.
 
 `create` locks the target directory while it updates the indexes. It releases the parent
 directory's lock as soon as it has bound the target, before waiting on a busy one, so runs on
-sibling flat directories do not block each other. `--timeout` and `--no-wait` control the wait.
+sibling directories do not block each other. `--timeout` and `--no-wait` control the wait.
 
 Keep the directory unchanged while `create` runs. After scanning, SOW checks the packages again
 before it replaces the indexes and stops with exit `5` if anything changed.
 
 An interruption can leave the index set partly updated. Rerun `sow create` with the same options:
-Plain mode always rebuilds from the current packages, so the result field `recovered` stays
-`false`. Use Managed mode when you need journaled recovery.
+a simple repository is always rebuilt from its current packages, so the result field `recovered`
+stays `false`. Use a standard repository when you need journaled recovery.
 
 ## Exit codes
 
@@ -279,7 +281,7 @@ Plain mode always rebuilds from the current packages, so the result field `recov
 | `2` | Usage error — invalid timestamp, `--overwrite` or `--passfile` without `--sign-with`, invalid/empty `--passfile`, malformed key, `--no-wait` with a non-zero `--timeout` |
 | `4` | Directory write lock held and `--no-wait` given or `--timeout` expired |
 | `5` | Input set/stat changed before publication, or a controlled output path failed an integrity check |
-| `6` | Managed `.sow` workspace ancestor, `repo_complete` / `.sow-prune-repo-complete` gate hit, symlinked or non-regular RPM that needs signing, or under `--strict`: empty directory, source RPM, coordinate conflict, or `--sign-with` with no retained RPM |
+| `6` | Directory inside a workspace (a `.sow` ancestor), `repo_complete` / `.sow-prune-repo-complete` gate hit, symlinked or non-regular RPM that needs signing, or under `--strict`: empty directory, source RPM, coordinate conflict, or `--sign-with` with no retained RPM |
 {.wide .expand}
 
 A failed run with `--json` still prints the envelope, with `ok` false and the error class:
@@ -291,8 +293,8 @@ sow create /srv/empty --strict --json
 
 ## See also
 
-- [Plain Flat Repositories](/docs/feature/plain/) — the design behind `create`
-- [Quick Start](/docs/start/quickstart/) — five-minute flat repository walkthrough
-- [Repository Layout](/docs/reference/layout/) — what the flat tree looks like
+- [Simple Repositories](/docs/feature/plain/) — the design behind `create`
+- [Quick Start](/docs/start/quickstart/) — a simple repository in five minutes
+- [Repository Layout](/docs/reference/layout/) — what a simple repository looks like on disk
 - [Sign Your Repository](/docs/tutorial/signing/) — generating and using a signing key
 - [Migrate an Existing YUM Repository](/docs/tutorial/yum-migration/) — replacing an existing metadata generator

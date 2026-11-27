@@ -3,7 +3,7 @@ title: "成员策略"
 linkTitle: "成员策略"
 description: "让调试包与 JIT 子包不进入索引，并限制每个 Dist 中每个软件包保留的版本数。"
 categories: [Feature]
-tags: [policy, managed]
+tags: [policy, standard-repository]
 url: "/zh/docs/feature/policy/"
 weight: 500
 icon: fa-solid fa-filter
@@ -11,7 +11,7 @@ icon: fa-solid fa-filter
 
 上游构建产物里通常有一些你并不想发布的包：`-debuginfo` 与 `-debugsource` RPM、PostgreSQL 的 `-llvmjit` 子包、
 Debian 的 `-dbgsym` 包。另一方面，一个持续加包的仓库会把收到过的每个版本都留着，客户端每次下载的索引也就随着每次发版越来越大。
-每个 Dist 都有两项设置解决这两个问题：`exclude` 剔除匹配规则的包，`limit` 让每个包只保留最新的几个版本。
+在[标准仓库](/zh/docs/start/concepts/#plain-or-managed)中，每个 Dist（`el9` 这样的具名软件包集合）都有两项设置解决这两个问题：`exclude` 剔除匹配规则的包，`limit` 让每个包只保留最新的几个版本。
 
 ```yaml
 repos:
@@ -141,7 +141,7 @@ epoch 为 6 的包比两个现有成员都新，因此被接受，`0:6` 退出�
 sow add ./archive/example-1.0-1.x86_64.rpm -r demo -d el9
 ```
 
-策略移除的是成员关系，不是包字节。如果某个已构建或已保留的构建快照仍需要这个文件，它就还在包池里，`add` 会将其报告为 `reused`。
+策略移除的是成员关系，不是包字节。如果某个已构建或已保留的构建快照（Generation）仍需要这个文件，它就还在包池里，`add` 会将其报告为 `reused`。
 [`sow gc`](/zh/docs/command/gc/) 回收没有任何引用的包文件；发布目标使用 `sow gc TARGET`。
 
 <span id="预览一次决策" data-td-print-local></span>

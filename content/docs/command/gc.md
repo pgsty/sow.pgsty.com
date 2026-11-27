@@ -27,7 +27,7 @@ sow gc TARGET [--delete] [-C|--workdir DIR]         [-T|--timeout DUR | -N|--no-
 | Flag | Meaning | Default |
 |---|---|---|
 | `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
-| `-r, --repo NAME` | Repository for local GC; a target already names its Repository | [selection rules](/docs/command/#repository-selection) |
+| `-r, --repo NAME` | Repository for local GC; a target already names its repository | [selection rules](/docs/command/#repository-selection) |
 | `--delete` | Delete eligible objects on an R2 target, or resume an interrupted R2 deletion | false |
 | `-T, --timeout DUR` | Maximum [lock](/docs/command/#locking) wait; `0` waits indefinitely | `0` |
 | `-N, --no-wait` | Fail immediately when the lock is held | false |
@@ -42,15 +42,15 @@ accepts `--dist`.
 
 Local GC deletes pool files that no record refers to. A package is kept while any of these needs it:
 
-- current Desired or Built membership, or the previous Built membership kept for clients that still
+- current desired or built membership, or the previous built membership kept for clients that still
   hold the old indexes;
 - an explicit [`retain`](/docs/command/retain/) record;
-- recovery records and unfinished Operations;
+- recovery records and unfinished operations;
 - publication records: attempts in progress and publications that target GC has not finished with;
 - active maintenance work.
 
-Run it on a clean Repository whose last build completed. A dirty Repository, packages waiting in the
-pending area, or an unfinished Operation make it exit `5`; run `sow build` first.
+Run it on a clean repository whose last build completed. A dirty repository, packages waiting in the
+pending area, or an unfinished operation make it exit `5`; run `sow build` first.
 
 ```console
 sow gc
@@ -60,7 +60,7 @@ local gc demo: no unreachable payloads (noop)
 ```
 
 `objects` and `bytes` count the package files removed. `pool/` is part of the served tree, so
-removing files from it advances the Repository to a new Generation. When nothing is eligible, the
+removing files from it advances the repository to a new Generation. When nothing is eligible, the
 command changes nothing.
 
 ## Target GC {#target-gc}
@@ -95,7 +95,7 @@ R2 deletion can follow a report you reviewed, or run directly. Before each `Dele
 the protected publications and the object's size, SHA-256 metadata, and ETag. It then confirms that
 the object is gone from storage and that the public URL returns HTTP 404 or 410, and records a
 deletion receipt tied to the publication that superseded the object. Use a target prefix that only
-this Workspace writes.
+this workspace writes.
 
 ```console
 sow gc local
@@ -134,7 +134,7 @@ When every recorded publication is still in grace, the text output also reads `n
 - Filesystem target paths are checked as for
   [`publish`](/docs/command/publish/#filesystem-target-paths): sibling targets that share a parent
   directory, such as `/srv/www/pgsql` and `/srv/www/pigsty`, do not block each other.
-- Both forms first finish any interrupted local operation in the Repository; pass `--passfile` if that
+- Both forms first finish any interrupted local operation in the repository; pass `--passfile` if that
   recovery must re-sign metadata. Collection itself signs nothing.
 
 ## Exit behavior
@@ -143,14 +143,14 @@ When every recorded publication is still in grace, the text output also reads `n
 |---|---|
 | `0` | GC completed, or nothing was eligible |
 | `1` | Filesystem, provider, network, or runtime failure |
-| `2` | Usage error, Workspace discovery error, invalid `sow.yml`, or implicit Repository ambiguity |
+| `2` | Usage error, workspace discovery error, invalid `sow.yml`, or implicit repository ambiguity |
 | `4` | Repository write lock unavailable |
 | `5` | Local GC preconditions not met, a publication or deletion must be finished first, or recovery, state, receipt, or manifest evidence is inconsistent |
-| `6` | Explicit Repository or target is not configured or not safe, or a safety precondition rejects the deletion |
+| `6` | Explicit repository or target is not configured or not safe, or a safety precondition rejects the deletion |
 {.wide .expand}
 
 ## See also
 
 - [`sow retain`](/docs/command/retain/) — protect a Generation's package files from local GC
 - [`sow publish`](/docs/command/publish/) — create target checkpoints and grace deadlines
-- [Publication Model](/blog/design/publication/) — provider guarantees and cache grace
+- [Publication & Recovery](/blog/design/publication/) — provider guarantees and cache grace

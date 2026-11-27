@@ -3,14 +3,14 @@ title: "sow rm"
 linkTitle: "rm"
 description: "Remove packages from Dists, preview the exact file changes first, or stage removals for one later build."
 categories: [Command]
-tags: [cli, managed, policy]
+tags: [cli, standard-repository, policy]
 url: "/docs/command/rm/"
 aliases: ["/docs/reference/cli/rm/"]
 weight: 700
 icon: fa-solid fa-minus
 ---
 
-`sow rm` takes packages out of the selected Dists' Desired membership and rebuilds those Dists'
+`sow rm` takes packages out of the selected Dists' desired membership and rebuilds those Dists'
 local indexes. Use it to withdraw a broken or unwanted package; preview the result with `--check`,
 or stage several removals with `--skip` and build once. The package files stay in `pool/`, because
 other Dists or retained Generations may still use them, until [`sow gc`](/docs/command/gc/) can
@@ -31,7 +31,7 @@ also accepts [`--passfile`](/docs/command/#passfile).
 | Flag | Description | Default |
 |---|---|---|
 | `-c, --check` | Preview only; compute and print the plan without writing anything | off |
-| `--skip` | Update Desired state only; do not build | off |
+| `--skip` | Update the desired state only; do not build | off |
 | `-j, --jobs N` | Parallel workers | logical CPU count |
 | `-C, --workdir DIR` | Workspace discovery start directory | current directory |
 | `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
@@ -110,7 +110,7 @@ operation rejected: managed: operation rejected: package reference not found: pa
 ## Preview with --check {#preview-with-check}
 
 `-c/--check` computes the removal and the local file changes it would make, without modifying the
-Repository or touching `.sow/<repo>/stage`. It validates the candidate configuration and the
+repository or touching `.sow/<repo>/stage`. It validates the candidate configuration and the
 existing state, and takes shared locks, so it waits for a running writer.
 
 ```console
@@ -136,7 +136,7 @@ result, their index changes appear among the `change` lines, and their count app
 `changes[]` arrays.
 
 The preview predicts membership removals, policy results, file paths, actions, Generation, and
-revision exactly, provided the references, selected Dists, Repository state, configuration, and
+revision exactly, provided the references, selected Dists, repository state, configuration, and
 signing keys do not change before the real run. Index and signature bytes, hashes, and sizes can
 still differ: the real build records its own publication time, and non-deterministic signature
 algorithms such as ECDSA and DSA produce new bytes on every signing. Crash recovery reuses the
@@ -144,7 +144,7 @@ metadata that the real run staged or installed, not the preview's.
 
 ## Default behavior: remove and rebuild
 
-Without `--check` or `--skip`, `rm` commits the Desired change and rebuilds every affected Dist
+Without `--check` or `--skip`, `rm` commits the change to the desired state and rebuilds every affected Dist
 before it returns:
 
 ```console
@@ -165,8 +165,9 @@ signing is configured, such as an empty `Packages` with a verifiable `InRelease`
 
 ## --skip
 
-`--skip` commits the Desired change and leaves the public tree untouched. The Repository becomes
-dirty when Desired now differs from Built; removing an addition that was never built can return it
+`--skip` commits the change to the desired state and leaves the public tree untouched. The
+repository becomes dirty when the desired state now differs from the built state; removing an
+addition that was never built can return it
 to clean without a build.
 
 ```console
@@ -192,9 +193,9 @@ excluded `18.2-1` stays excluded. Run `sow add` for it to restore it.
 
 | Code | Trigger |
 |---|---|
-| `0` | Memberships removed and rebuilt, or a `--check` preview printed |
+| `0` | Memberships removed and Dists rebuilt, or a `--check` preview printed |
 | `1` | Runtime I/O or renderer failure |
-| `2` | Usage error — `--check` with `--skip`, `--check` with lock flags, ambiguous selection, Workspace not found |
+| `2` | Usage error — `--check` with `--skip`, `--check` with lock flags, ambiguous selection, workspace not found |
 | `4` | Repository lock held and `--no-wait` given or `--timeout` expired |
 | `5` | Integrity or recovery error |
 | `6` | A reference matched nothing, or a non-bare reference was ambiguous; SOW rejects the whole batch and removes no memberships |

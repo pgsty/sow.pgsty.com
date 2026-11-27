@@ -3,16 +3,18 @@ title: "sow.yml Reference"
 linkTitle: "Configuration"
 description: "Every sow.yml field with its default and validation rule, plus key references, the password-file contract, and publication targets."
 categories: [Reference]
-tags: [config, managed]
+tags: [config, standard-repository]
 url: "/docs/reference/config/"
 weight: 200
 icon: fa-solid fa-file-code
 ---
 
-`sow.yml` declares a Managed workspace: which repositories it holds, which Dists each
-repository serves and with what package policy, how indexes and packages are signed, and
-where builds are published. Look here when you edit the file by hand or need the exact
-default or validation rule for a field. Plain `sow create` and `sow prune` do not read it.
+`sow.yml` is the configuration file of a workspace, the directory that holds your
+[standard repositories](/docs/start/concepts/#plain-or-managed). It declares which
+repositories exist, which Dists each one serves and with what package policy, how
+indexes and packages are signed, and where builds are published. Look here when you edit
+the file by hand or need the exact default or validation rule for a field. A simple
+repository has no configuration file: `sow create` and `sow prune` never read it.
 
 ## Complete example {#complete-example}
 
@@ -228,7 +230,7 @@ and SOW publishes unsigned indexes and stores package files exactly as they arri
 {.wide .expand}
 
 DEB package files are never re-signed; APT trusts them through the signed `Release`.
-[Signing](/docs/feature/signing/) explains key rotation, package reuse, and client setup.
+[Signing model](/docs/feature/signing/) explains key rotation, package reuse, and client setup.
 
 <span id="rpmpackages" data-td-print-local></span>
 
@@ -355,7 +357,7 @@ Without any source, an encrypted metadata key file still needs a password refere
 External GPG metadata signing can use a key the agent has already unlocked, but runs with
 pinentry disabled. RPM package signing keeps its usual agent and macro behavior. An
 unprotected key needs no password file. `SOW_GPG_PASSFILE` only supplies a password:
-Plain `create` still needs `--sign-with` to sign anything.
+`sow create` still needs `--sign-with` to sign anything.
 
 **Commands that accept `--passfile`.** `create` (with `--sign-with`), `init`,
 `config check`, `repo new`/`rm`/`migrate`, `dist new`/`rm`, `add`, `rm`, `build`, and
@@ -363,8 +365,8 @@ Plain `create` still needs `--sign-with` to sign anything.
 preview metadata. `publish`, local and target `gc`, and `log prune` accept it too, because
 finishing an interrupted operation can need a signer; recovery selects the source again
 from the current invocation and configuration. Query commands, `config show`, and `check`
-(which only verifies public signatures) never read password files. `retain` and Plain
-`prune` do not accept `--passfile`.
+(which only verifies public signatures) never read password files. `retain` and `prune`
+do not accept `--passfile`.
 
 **What SOW does with the password.** It never writes the value to logs, journals,
 configuration output, repository state, or public files. External GPG metadata signing
@@ -490,8 +492,8 @@ change until it completes.
 
 Some things have no field because SOW derives them. A repository always lives at
 `<workspace>/<name>`. APT indexes always use the component `main`. Architecture views
-follow from Dist configuration and package headers. Generation retention is managed
-with [`retain`](/docs/command/retain/), not with a count in the file.
+follow from Dist configuration and package headers. Generations are kept with
+[`retain`](/docs/command/retain/), not with a count in the file.
 
 See [Repository layout](/docs/reference/layout/) for where these paths land and
 [Exit codes](/docs/reference/exit-codes/) for scripting against `config check`.

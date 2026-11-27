@@ -3,17 +3,18 @@ title: "Quick Start"
 linkTitle: "Quick Start"
 description: "Turn a directory of RPM and DEB files into a repository, serve it, and install a package from it in about five minutes."
 categories: [Start]
-tags: [plain, rpm, deb, cli]
+tags: [simple-repository, rpm, deb, cli]
 url: "/docs/start/quickstart/"
 weight: 200
 icon: fa-solid fa-bolt
-search_keywords: [quick start, getting started, sow create, plain repository, rpm, deb]
+search_keywords: [quick start, getting started, sow create, simple repository, flat repository, rpm, deb]
 search_boost: 1.6
 ---
 
 In about five minutes you will turn a directory of package files into a repository, serve
-it over HTTP, and install a package from it with `dnf` or `apt`. This uses Plain mode: no
-workspace, no configuration file, no database. The directory is the repository.
+it over HTTP, and install a package from it with `dnf` or `apt`. The result is a
+[simple repository](/docs/start/concepts/#plain-or-managed): no workspace, no configuration
+file, no database. The directory is the repository.
 
 You need:
 
@@ -60,7 +61,7 @@ sow-quickstart/
 ```
 
 This is a complete repository. For DEBs it is a *flat* APT repository: `Packages` only, without
-the `Release` file that signed APT repositories need. Use a [Managed workspace](/docs/start/workspace/)
+the `Release` file that signed APT repositories need. Use a [standard repository](/docs/start/workspace/)
 when you want signed APT metadata.
 
 ## Start a local server {#3-serve-the-directory}
@@ -164,7 +165,7 @@ When you're done, stop the server with `Ctrl+C` and delete the source file you a
 
 ## Next {#next}
 
-Plain mode is enough as long as the directory is the whole story. When you need several
+A simple repository is enough as long as the directory is the whole story. When you need several
 distributions from one set of files, version limits, signed metadata, build history, or
-publication to a remote target, continue with [Your first workspace](/docs/start/workspace/).
-All Plain options are in [`sow create`](/docs/command/create/) and [`sow prune`](/docs/command/prune/).
+publication to a remote target, continue with [Your first standard repository](/docs/start/workspace/).
+All options for simple repositories are in [`sow create`](/docs/command/create/) and [`sow prune`](/docs/command/prune/).

@@ -1,7 +1,7 @@
 ---
 title: "包池与元数据视图"
 linkTitle: "包池与视图"
-description: "Managed 仓库如何让每个包只存一份，同时为每个 Dist、每种架构提供各自的索引，以及这对对外服务、复制和 dnf reposync 意味着什么。"
+description: "标准仓库如何让每个包只存一份，同时为每个 Dist、每种架构提供各自的索引，以及这对对外服务、复制和 dnf reposync 意味着什么。"
 categories: [Feature]
 tags: [pool, dist, rpm, deb]
 url: "/zh/docs/feature/views/"
@@ -14,7 +14,7 @@ icon: fa-solid fa-layer-group
 同一个包经常要出现在好几个地方。一个发给 el8 和 el9、同时覆盖 x86_64 与 aarch64 的 `noarch` 工具包，
 在传统目录结构里要放进四个架构目录。每处复制一份，存储和上传量都成倍增长；一旦只替换了其中一份，各份副本就开始走样。
 
-Managed 仓库把每个包只在 `pool/` 下存一份，以文件内容的 SHA-256 标识。Dist 和架构视图只包含元数据：索引条目全部指回包池。
+[标准仓库](/zh/docs/feature/managed/)把每个包只在 `pool/` 下存一份，以文件内容的 SHA-256 标识。Dist 和架构视图只包含元数据：索引条目全部指回包池。
 把一个包加入另一个 Dist，写入的只是索引条目，而不是又一份文件；所以包池只随不同的包增长，发布时每个包也只上传一次。
 
 ```mermaid
@@ -139,7 +139,7 @@ exported RPM leaf el9/x86_64 generation=00000000000000000005 method=copy package
 └── repodata/          # 位置形如 pool/e/epel-release/epel-release-7-5.noarch.rpm
 ```
 
-仓库必须处于干净状态，已有完成的构建快照，并且没有未完成的操作。某个 RPM Dist 的最近一次构建即使早于当前构建快照，也照样可以导出，
+仓库必须已有完成的构建快照（Generation），没有未完成的操作，也没有等待构建的成员变更；导出读取的始终是最近一次构建。某个 RPM Dist 的最近一次构建即使早于当前构建快照，也照样可以导出，
 因为 SOW 会把没有变化的视图沿用到每个新的构建快照中。目标目录必须不存在或为空，并且位于仓库、私有状态
 以及所有已配置 filesystem 目标的预期根目录（`endpoint + prefix`）之外。全部前提条件与退出码见 [`sow export`](/zh/docs/command/export/)。
 

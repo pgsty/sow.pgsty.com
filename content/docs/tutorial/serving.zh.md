@@ -1,9 +1,9 @@
 ---
 title: "服务与发布仓库"
 linkTitle: "对外服务"
-description: "按客户端安全的顺序把 Managed 仓库发布到 filesystem 目标，用 Nginx 对外提供服务，并交付更新或离线副本。"
+description: "按客户端安全的顺序把标准仓库发布到 filesystem 发布目标，用 Nginx 对外提供服务，并交付更新或离线副本。"
 categories: [Tutorial]
-tags: [publish, filesystem, managed]
+tags: [publish, filesystem, standard-repository]
 url: "/zh/docs/tutorial/serving/"
 weight: 400
 icon: fa-solid fa-server
@@ -13,11 +13,11 @@ icon: fa-solid fa-server
 也可能还在用缓存的旧索引，而你已经删掉了它引用的软件包。两种情况在 `dnf` 和 `apt` 里都表现为 404 或校验和错误。
 手写的复制脚本也没法续传上传了一半的内容，更说不清服务器上实际有什么。
 
-`sow publish` 替你处理这些问题：
+对于[标准仓库](/zh/docs/start/concepts/#plain-or-managed)，`sow publish` 替你处理这些问题：
 
 - **按客户端安全的顺序发布。** 先复制软件包文件，再复制以内容命名的元数据，最后才替换客户端最先读取的入口文件 `repomd.xml` 与 `Release`。
 - **可以续传。** 它记录进度，中断后重新执行同一条命令即可完成发布；成功之后再执行则是空操作。
-- **删除前留出缓存宽限期。** 新构建不再需要的文件，会在目标上保留你声明的缓存时长，持有旧索引的客户端仍能下载其中引用的文件，
+- **删除前留出缓存宽限期。** 新构建不再需要的文件，会在发布目标上保留你声明的缓存时长，持有旧索引的客户端仍能下载其中引用的文件，
   之后才允许 `sow gc` 删除。
 - **验证交付结果。** 记录发布之前，它会通过公共地址把已发布的文件读回来核对。
 
@@ -25,7 +25,7 @@ icon: fa-solid fa-server
 
 需要准备：
 
-- [第一个工作区](/zh/docs/start/workspace/)中位于 `/srv/sow` 的工作区，包含 `local` 仓库及其 `el9` 与 `bookworm` 两个 Dist。
+- [第一个标准仓库](/zh/docs/start/workspace/)中建好的 `local` 仓库及其 `el9` 与 `bookworm` 两个 Dist，位于工作区 `/srv/sow`。
 - 服务主机上的 Nginx，以及创建 `/srv/repo-public` 所需的 `sudo` 权限。
 - 一台能访问该服务器的 `dnf` 或 `apt` 客户端。
 
@@ -48,7 +48,7 @@ sow check -r local
 
 <span id="2-配置-filesystem-target" data-td-print-local></span>
 
-## 2. 添加 filesystem 目标 {#2-add-a-filesystem-target}
+## 2. 添加 filesystem 发布目标 {#2-add-a-filesystem-target}
 
 创建目标的父目录，并让执行 `sow publish` 的账户（这里就是你自己）拥有写权限：
 
@@ -86,14 +86,14 @@ SOW 根据 `endpoint` 与 `prefix` 创建 `/srv/repo-public/local`。最后三�
 sow publish public
 ```
 
-在示例工作区上，第一次执行与重复执行分别输出：
+对示例仓库而言，第一次执行与重复执行分别输出：
 
 ```console
 published local generation=00000000000000000004 to public (filesystem): phase=grace objects=28
 publication local generation=00000000000000000004 to public is already current (noop)
 ```
 
-构建快照编号与对象数量取决于你的工作区。退出码为 `0` 表示目标上已经是当前构建。
+构建快照（Generation）编号与对象数量取决于你的仓库。退出码为 `0` 表示目标上已经是当前构建。
 
 <span id="3-用-nginx-服务-target" data-td-print-local></span>
 
@@ -171,7 +171,7 @@ sow gc public
 ## 交付到隔离主机 {#deliver-to-an-isolated-host}
 
 SOW 连不到目标时，`publish` 平时负责的发布顺序就要由你来保证。不要在在线目录上直接覆盖：先准备一个完整的新发布目录，再一步切换过去。
-创建并检查副本期间，暂停对源工作区的写入。
+创建并检查副本期间，暂停对源仓库的一切写入。
 
 1. 在源端执行 `sow check`。
 2. 把完整仓库复制到目标主机上的一个新发布目录，保留硬链接，例如使用 `rsync -aH` 或 `tar`。
@@ -185,10 +185,10 @@ SOW 连不到目标时，`publish` 平时负责的发布顺序就要由你来保
 > [!WARNING]
 > 直接覆盖在线目录，可能在软件包到达之前就暴露新索引。先准备好新目录，再整体切换。
 
-## 提供 Plain 仓库 {#serve-a-plain-repository}
+## 提供简易仓库 {#serve-a-plain-repository}
 
-Plain 模式直接提供传给 `sow create` 的目录，并沿用同样的隐藏文件规则，让临时文件无法被访问。`sow publish` 需要 Managed 工作区，
-所以 Plain 仓库的更新也要按上面的方式整体切换。
+[简易仓库](/zh/docs/feature/plain/)直接提供传给 `sow create` 的目录，并沿用同样的隐藏文件规则，让临时文件无法被访问。
+`sow publish` 只适用于标准仓库，所以简易仓库的更新也要按上面的方式整体切换。
 
 <span id="r2-target" data-td-print-local></span>
 <span id="r2-targets" data-td-print-local></span>
@@ -205,4 +205,4 @@ Cloudflare R2 使用 `provider: r2`，需要配置 endpoint、bucket、凭据引
 
 - [仓库签名](/zh/docs/tutorial/signing/)：在其他主机依赖这个仓库之前完成签名。
 - [构建 pigsty-infra 仓库](/zh/docs/tutorial/infra-repo/)：用同一个包池支撑多个频道。
-- [`sow publish`](/zh/docs/command/publish/) 与[发布模型](/zh/blog/design/publication/)：恢复机制的细节。
+- [`sow publish`](/zh/docs/command/publish/) 与[发布与恢复](/zh/blog/design/publication/)：恢复机制的细节。

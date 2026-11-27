@@ -47,12 +47,12 @@ next:
     - title: 快速上手
       meta: 上手
       icon: fa-solid fa-bolt
-      desc: 用装有 RPM 与 DEB 文件的目录构建平面仓库。
+      desc: 把装有 RPM 与 DEB 文件的目录变成简易仓库。
       url: /zh/docs/start/quickstart/
-    - title: 第一个工作区
+    - title: 第一个标准仓库
       meta: 上手
       icon: fa-solid fa-folder-tree
-      desc: 创建托管工作区，选择软件包并记录构建历史。
+      desc: 搭建标准仓库，选择软件包并记录构建历史。
       url: /zh/docs/start/workspace/
     - title: CLI 命令参考
       meta: 参考

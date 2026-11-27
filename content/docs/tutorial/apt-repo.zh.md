@@ -1,16 +1,16 @@
 ---
 title: "搭建 APT 仓库"
 linkTitle: "搭建 APT 仓库"
-description: "创建带 by-hash 索引的 Managed DEB 仓库，用 apt 从中安装软件包，并持续更新。"
+description: "构建带 by-hash 索引的 APT 标准仓库，用 apt 从中安装软件包，并持续更新。"
 categories: [Tutorial]
-tags: [apt, deb, managed, dist]
+tags: [apt, deb, standard-repository, dist]
 url: "/zh/docs/tutorial/apt-repo/"
 weight: 200
 icon: fa-solid fa-cube
 ---
 
 你手上有给 Debian 或 Ubuntu 主机用的 DEB，希望 `apt install` 能从自己的仓库安装，更新时的表现也和公共软件源一样可靠。
-本教程创建一个 Managed APT 仓库：一个名为 `trixie` 的 suite，带 `amd64` 与 `arm64` 两套索引，共用同一个包池；
+本教程构建一个 APT [标准仓库](/zh/docs/start/concepts/#plain-or-managed)，由 SOW 在工作区中维护：一个名为 `trixie` 的 suite，带 `amd64` 与 `arm64` 两套索引，共用同一个包池；
 以及一个从中安装软件包的 `apt` 客户端。
 
 需要准备：
@@ -34,7 +34,8 @@ sow repo new pigsty
 sow dist new trixie --format deb -r pigsty
 ```
 
-`pigsty` 是仓库，也就是之后要对外提供的那棵目录树。Dist 名称 `trixie` 会成为客户端源配置中的 `Suites` 值。
+`sow init` 把 `/srv/sow` 变成工作区，里面放着 `sow.yml` 与私有状态。`pigsty` 是其中的标准仓库，也就是之后要对外提供的那棵目录树。
+`trixie` 是一个 Dist，即一个有名字的软件包集合；它的名称会成为客户端源配置中的 `Suites` 值。
 
 <span id="2-配置成员策略" data-td-print-local></span>
 
@@ -137,7 +138,7 @@ apt-cache policy
 
 ## 发布仓库 {#6-publish-the-repository}
 
-要让其他主机访问，用 [`sow publish`](/zh/docs/tutorial/serving/) 发布到 filesystem 或 R2 目标。它先上传软件包与索引，最后才更新 `Release` 及其签名。
+要让其他主机访问，用 [`sow publish`](/zh/docs/tutorial/serving/) 发布到 filesystem 或 R2 类型的发布目标。它先上传软件包与索引，最后才更新 `Release` 及其签名。
 向隔离主机手工交付的步骤也在该教程中。
 
 {{% /steps %}}

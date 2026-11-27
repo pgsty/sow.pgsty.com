@@ -49,7 +49,7 @@ languages:
               description: Build and serve a repository in five steps
               url: /docs/start/quickstart/
               icon: fa-solid fa-bolt
-              keywords: [start, create, prune, plain, repository]
+              keywords: [start, create, prune, simple repository, standard repository]
             - id: cli_reference
               title: CLI Reference
               description: Look up every SOW command and option
@@ -151,7 +151,7 @@ languages:
               title: 快速上手
               description: 五步构建并对外服务软件仓库
               icon: fa-solid fa-bolt
-              keywords: [上手, 创建, 裁剪, 平面仓库, 软件源]
+              keywords: [上手, 创建, 裁剪, 简易仓库, 标准仓库, 软件源]
             - id: cli_reference
               title: CLI 命令参考
               description: 查询每一条 SOW 命令与参数

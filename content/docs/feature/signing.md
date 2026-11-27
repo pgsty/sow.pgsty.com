@@ -15,7 +15,7 @@ package with its checksum, so a mirror, proxy, or CDN that alters an index or a 
 caught before anything is installed. With DNF `gpgcheck=1`, it verifies the signature inside
 each RPM file, which stays with the package wherever the file is copied. The two checks use
 different mechanisms and tools and can use different keys, so SOW configures them separately
-for each repository.
+for each [standard repository](/docs/start/concepts/#plain-or-managed).
 
 <span id="two-independent-trust-chains" data-td-print-local></span>
 <span id="what-the-client-verifies" data-td-print-local></span>
@@ -55,7 +55,8 @@ repos:
         format: deb
 ```
 
-RPM and DEB can share one key or use different keys. If the private key is protected, add
+This repository has two Dists, or package sets: `el9` for RPM and `trixie` for DEB. They can
+share one key or use different keys. If the private key is protected, add
 `passfile: /run/secrets/gpg-password` next to `key`; see [Key references](#key-and-passphrase-references)
 for other password sources. Then validate, build, and verify:
 
@@ -130,7 +131,7 @@ set `mode` or delete that line.
 
 Signing happens when a package enters the pool, during `add`. SOW signs a private copy, so
 your input file stays unchanged, and accepts the result only if it carries a valid signature
-from `key` and the package identity and signature-neutral payload are unchanged. From then on
+from `key` and the package identity and contents, apart from the signature, are unchanged. From then on
 the pool object is immutable. A build checks stored RPMs against the current policy but never
 re-signs them, because a published package URL must keep serving the same bytes: clients and
 caches that hold the previous index expect the previous checksum. So configure package signing
@@ -157,7 +158,7 @@ package key in stages:
 4. Remove the old key from `trusted_keys` after you withdraw or replace the old packages.
 {.steps .td-steps-compact}
 
-Switching straight to `always` with a new key works only if every Desired RPM already
+Switching straight to `always` with a new key works only if every RPM already in a Dist
 verifies with that key; otherwise the build is rejected. If a new signature would put
 different bytes behind an existing package URL, publish a new release with a new filename.
 
@@ -167,10 +168,11 @@ self-signatures and subkey bindings when you export the renewed public key.
 
 <span id="plain-mode" data-td-print-local></span>
 
-## Plain signing {#plain-signing}
+## Sign a simple repository {#plain-signing}
 
-Plain mode signs RPM files only; it does not sign metadata. `KEY_ID` is a 16-, 40-, or
-64-hex-digit key ID or fingerprint, with an optional `0x` prefix:
+`sow create` can sign the RPM files of a [simple repository](/docs/feature/plain/), but it does
+not sign metadata. `KEY_ID` is a 16-, 40-, or 64-hex-digit key ID or fingerprint, with an
+optional `0x` prefix:
 
 ```bash
 sow create /srv/offline --sign-with KEY_ID --passfile /run/secrets/gpg-password
@@ -211,8 +213,8 @@ needs a `build` before its next publication; an existing publication attempt res
 recorded files. Signed empty Dists receive the same signature files as populated ones, and the
 signed body of `InRelease` matches `Release`.
 
-**Package reuse.** When an import matches an existing package object in coordinate and
-signature-neutral payload digest, and that object satisfies the current policy, SOW reuses
+**Package reuse.** When an import matches an existing package object in coordinate and in the
+digest of its contents without the signature, and that object satisfies the current policy, SOW reuses
 the stored signed bytes. In `never` mode, reuse requires an exact byte match.
 
 **RPM signature formats.** SOW signs with `rpm --addsign`, or `rpm --resign` for a package that

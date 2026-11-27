@@ -121,7 +121,7 @@ shows one command's options as implemented by the binary you have.
 ## Storage and optional tools {#storage-and-optional-tools}
 
 The user running SOW needs read access to the input packages and write access to the
-repository. Put a Managed workspace on a local POSIX filesystem (APFS on macOS); SOW relies on
+repository. Put a workspace on a local POSIX filesystem (APFS on macOS); SOW relies on
 file locks, `fsync`, and atomic rename, which network filesystems do not reliably provide.
 
 Signing is optional. Depending on how you sign, you may need host tools:
@@ -133,8 +133,8 @@ Signing is optional. Depending on how you sign, you may need host tools:
 | RPM package signing | `rpm` with a working GPG signing setup |
 {.wide .expand}
 
-Next: the [Quick start](/docs/start/quickstart/) for Plain mode, or
-[Your first workspace](/docs/start/workspace/) for Managed mode.
+Next: the [Quick start](/docs/start/quickstart/) for a simple repository, or
+[Your first standard repository](/docs/start/workspace/).
 
 <span id="upgrade-a-03-managed-workspace" data-td-print-local></span>
 <span id="upgrade-to-060" data-td-print-local></span>
@@ -193,9 +193,9 @@ metadata rules. To go back to a version that uses the older schema, restore the 
 See [`sow repo migrate`](/docs/command/repo/#sow-repo-migrate) and the
 [0.9.0 release notes](/blog/release/sow-v0.9.0/).
 
-## Upgrade a Plain repository {#upgrade-a-plain-repository}
+## Upgrade a simple repository {#upgrade-a-plain-repository}
 
-Plain mode keeps no database, so upgrading is just installing the new binary. If you are
+A simple repository keeps no database, so upgrading is just installing the new binary. If you are
 switching an existing YUM repository from another generator to SOW, follow
 [Migrate an existing YUM repository](/docs/tutorial/yum-migration/): `--metadata-timestamp`
 still defaults to `0`, and clients with cached metadata need a timestamp derived from the

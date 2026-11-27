@@ -105,7 +105,7 @@ SOW 处理 Ctrl-C 或 SIGTERM 时返回 `130`。内部超时（例如上传长�
 | `130` | `interrupted` |
 {.wide .expand}
 
-按退出码或分类判断，不要解析消息文本。Plain `create` 与 `prune` 会把底层错误打印到 stderr，它们的 JSON 消息可能多带一个 CLI 分类前缀。
+按退出码或分类判断，不要解析消息文本。简易仓库命令 `create` 与 `prune` 会把底层错误（以 `plain:` 开头）打印到 stderr，它们的 JSON 消息可能多带一个 CLI 分类前缀。
 `ok` 为 `false` 时，诊断信息和部分结果仍然保留。封装结构见 [JSON 输出](/zh/docs/reference/json/)。
 
 <span id="延伸阅读" data-td-print-local></span>

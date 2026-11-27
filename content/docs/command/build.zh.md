@@ -3,13 +3,13 @@ title: "sow build"
 linkTitle: "build"
 description: "把期望状态与当前配置构建成新的构建快照，或完成被中断的操作。"
 categories: [Command]
-tags: [cli, managed, generation]
+tags: [cli, standard-repository, generation]
 url: "/zh/docs/command/build/"
 weight: 1200
 icon: fa-solid fa-hammer
 ---
 
-`sow build` 把期望状态变成新的构建快照：重新应用当前的 `limit` 与 `exclude` 策略，为每个受影响的 Dist
+`sow build` 把期望状态变成新的构建快照（Generation）：重新应用当前的 `limit` 与 `exclude` 策略，为每个受影响的 Dist
 渲染并签名索引，最后再更新客户端入口文件。`add` 和 `rm` 会自动构建，所以需要你手动运行 `build` 的场合是：
 `add --skip` 或 `rm --skip` 之后、修改 `sow.yml` 之后，以及完成被中断的操作。构建完成后，交付前先运行
 [`sow check`](/zh/docs/command/check/)。

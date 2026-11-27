@@ -1,20 +1,21 @@
 ---
 title: "sow prune"
 linkTitle: "prune"
-description: "Drop superseded RPM versions from a flat repository and rebuild its index: options, safety checks, and exit codes."
+description: "Drop superseded RPM versions from a simple repository and rebuild its index: options, safety checks, and exit codes."
 categories: [Command]
-tags: [cli, plain, rpm]
+tags: [cli, simple-repository, rpm]
 url: "/docs/command/prune/"
 weight: 110
 icon: fa-solid fa-scissors
 ---
 
-`sow prune` keeps the newest RPM for each package name and architecture in a flat directory,
-rebuilds the index, and then deletes the older files. Use it on a directory that collects every
-release over time, such as a mirror or a Pigsty offline repository, when only the latest
-versions should ship. "Newest" follows RPM's Epoch/Version/Release rules, including caret
-snapshot versions such as `2.0^20250611 < 2.0.1`. In a Managed workspace, set a Dist's
-[`limit`](/docs/feature/policy/) instead; `prune` refuses to run there.
+`sow prune` keeps the newest RPM for each package name and architecture in a
+[simple repository](/docs/start/concepts/#plain-or-managed), rebuilds the index, and then deletes
+the older files. Use it on a directory that collects every release over time, such as a mirror or
+a Pigsty offline repository, when only the latest versions should ship. "Newest" follows RPM's
+Epoch/Version/Release rules, including caret snapshot versions such as `2.0^20250611 < 2.0.1`. In
+a standard repository, set a Dist's [`limit`](/docs/feature/policy/) instead; `prune` refuses to
+run inside a workspace.
 
 ## Synopsis
 
@@ -104,7 +105,7 @@ exist and never applies the `create --pigsty` cleanup rules.
 
 ## Supported repositories
 
-`prune` refuses Managed workspaces. On a live run it also refuses a directory with
+`prune` refuses directories inside a workspace. On a live run it also refuses a directory with
 `repodata/repomd.xml.asc`, an existing `repomd.xml` that registers metadata SOW does not generate
 (groups, updateinfo, modules, or an unknown type), and a previous `repomd.xml` larger than 16 MiB.
 The error names the file to remove, `repodata/repomd.xml.asc` or `repodata/repomd.xml`, if you
@@ -123,7 +124,7 @@ descriptor, so a harmless hard link passes while an in-place rewrite that restor
 modification time still stops further deletion.
 
 `prune` locks only the target directory (it releases the parent lock right after binding), so
-sibling flat directories can be pruned in parallel. It publishes the filtered index before it
+sibling directories can be pruned in parallel. It publishes the filtered index before it
 deletes any package. If something fails after the index is published or after some files are
 deleted, the result reports exactly what changed and the command exits `3`; an interruption exits
 `130`. Deleted packages are not restored. Fix the reported problem and rerun the same command.
@@ -137,12 +138,12 @@ deleted, the result reports exactly what changed and the command exits `3`; an i
 | `2` | Invalid flags, missing `DIR` argument, or (under `--strict`) unmatched `--protect` package name |
 | `3` | Partial completion: failure after publishing the filtered index or removing at least one RPM |
 | `4` | Directory lock is held by another process |
-| `6` | Unsupported repository state (Managed workspace, signed `repomd.xml`, foreign metadata, previous `repomd.xml` over 16 MiB), or under `--strict`: a source RPM, equal EVRs with different content, or no packages at all |
+| `6` | Unsupported repository state (directory inside a workspace, signed `repomd.xml`, foreign metadata, previous `repomd.xml` over 16 MiB), or under `--strict`: a source RPM, equal EVRs with different content, or no packages at all |
 | `130` | Interrupted by SIGINT or SIGTERM |
 {.wide .expand}
 
 ## See also
 
 - [`sow create`](/docs/command/create/) for rebuilding a candidate without additional metadata and for metadata timestamp rules
-- [Plain Mode](/docs/feature/plain/) for flat repository behavior
-- [Migrate an Existing YUM Repository](/docs/tutorial/yum-migration/) for replacing `createrepo_c` and pruning flat RPM directories
+- [Simple Repositories](/docs/feature/plain/) for how a simple repository behaves
+- [Migrate an Existing YUM Repository](/docs/tutorial/yum-migration/) for replacing `createrepo_c` and pruning simple RPM repositories

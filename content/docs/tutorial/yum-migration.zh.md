@@ -1,9 +1,9 @@
 ---
 title: "迁移已有 YUM 仓库"
 linkTitle: "迁移 YUM 仓库"
-description: "把 createrepo_c 维护的平面仓库切换到 SOW，同时不让缓存了旧索引或会验证签名的客户端出错。"
+description: "把 createrepo_c 维护的仓库切换为 SOW 简易仓库，同时不让缓存了旧索引或会验证签名的客户端出错。"
 categories: [Tutorial]
-tags: [yum, plain, migration, signing]
+tags: [yum, simple-repository, migration, signing]
 url: "/zh/docs/tutorial/yum-migration/"
 weight: 150
 icon: fa-solid fa-arrows-rotate
@@ -13,9 +13,9 @@ icon: fa-solid fa-arrows-rotate
 缓存了旧索引，可能会验证索引签名，还通过固定的 URL 和仓库 ID 访问它。新工具如果不管这些状态，
 在全新的测试机上一切正常，到了每一台老客户端上都会出错。
 
-本教程把一个平面 RPM 仓库（RPM 与 `repodata/` 放在同一目录，也就是 `createrepo_c` 生成的形态）
-切换到 Plain 模式的 [`sow create`](/zh/docs/command/create/)，不需要 Managed 工作区。
-做法是：选一个比客户端见过的都新的发布时间戳，构建并签署一份候选副本，用带着旧缓存的客户端测试，然后再切换。
+本教程面向这样的仓库：RPM 与 `repodata/` 放在同一个目录，也就是 `createrepo_c` 生成的形态。
+[`sow create`](/zh/docs/command/create/) 原地为这个目录生成索引，使它成为一个[简易仓库](/zh/docs/start/concepts/#plain-or-managed)：
+没有工作区，没有配置文件，也没有数据库。做法是：选一个比客户端见过的都新的发布时间戳，构建并签署一份候选副本，用带着旧缓存的客户端测试，然后再切换。
 
 需要准备：
 
@@ -34,7 +34,7 @@ icon: fa-solid fa-arrows-rotate
 | 固定的 URL 与仓库 ID | 改动任何一个，都会丢掉需要拿来测试的旧缓存 | 用原来的 URL 和 ID 测试候选仓库 |
 {.wide .expand}
 
-Plain 模式在几个地方覆盖的范围比 `createrepo_c` 小，开始之前先确认：
+`sow create` 在几个地方生成的内容比 `createrepo_c` 少，开始之前先确认：
 
 - 只索引顶层的普通 RPM 文件。嵌套目录布局需要单独规划。
 - 生成 primary、filelists 与 other XML，不生成 SQLite 数据库，也不生成模块流或 profile。
@@ -144,5 +144,5 @@ SOW 保留当前与紧邻上一轮这两套以校验和命名的 RPM 元数据�
 它会拒绝仍带有外部元数据类型的索引；实际执行（非预览）时，`repodata/` 中存在 `repomd.xml.asc` 也会被拒绝。
 所以先在候选副本里删掉旧签名，执行 prune，再重新签名。
 
-Plain 仓库依靠上面的客户端检查验收；`sow check` 只适用于 Managed 仓库。接下来可以看 [`sow create`](/zh/docs/command/create/) 的完整选项，
-以及[仓库签名](/zh/docs/tutorial/signing/)中元数据签名与包签名如何配合。平面目录变得难以管理时，[第一个工作区](/zh/docs/start/workspace/)介绍了 Managed 模式。
+简易仓库依靠上面的客户端检查验收；`sow check` 只适用于标准仓库。接下来可以看 [`sow create`](/zh/docs/command/create/) 的完整选项，
+以及[仓库签名](/zh/docs/tutorial/signing/)中元数据签名与包签名如何配合。单个目录变得难以管理时，可以看看[第一个标准仓库](/zh/docs/start/workspace/)介绍的另一种做法。

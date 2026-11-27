@@ -29,14 +29,14 @@ independent checks, and you enable each one on its own:
 {.wide .expand}
 
 In this tutorial you create a dedicated signing key, sign the metadata of the `pigsty`
-Repository, optionally sign its RPMs, and turn on verification in `dnf` and `apt`. Start
+repository, optionally sign its RPMs, and turn on verification in `dnf` and `apt`. Start
 with metadata signing, which covers both formats; add package signing when clients
 require `gpgcheck=1`. [Signing model](/docs/feature/signing/) explains the mechanism.
 
 You need:
 
-- The `pigsty` Repository in `/srv/sow` from the [YUM](/docs/tutorial/yum-repo/) or
-  [APT](/docs/tutorial/apt-repo/) tutorial. Run only the commands for the formats and Dists
+- The `pigsty` standard repository in the `/srv/sow` workspace, from the
+  [YUM](/docs/tutorial/yum-repo/) or [APT](/docs/tutorial/apt-repo/) tutorial. Run only the commands for the formats and Dists
   you created.
 - GPG, plus `rpm` if you sign RPM packages.
 - A client host and a way to publish the repository to it; see [Serve and publish](/docs/tutorial/serving/).
@@ -44,7 +44,7 @@ You need:
 ## 1. Create a dedicated key
 
 These commands create an unencrypted test key and export it to a private directory outside
-the public Repository. For a protected key, see the password note in step 2.
+the public repository tree. For a protected key, see the password note in step 2.
 
 ```bash
 SIGNING_UID='SOW Repository <repo@example.com>'
@@ -69,7 +69,7 @@ distribute to clients.
 
 ## 2. Configure metadata signing
 
-In `/srv/sow/sow.yml`, merge these entries into the Repository's existing `signing` block.
+In `/srv/sow/sow.yml`, merge these entries into the repository's existing `signing` block.
 Keep its package policy and Dist definitions, and include only the formats you use:
 
 ```yaml
@@ -176,7 +176,7 @@ To inspect a signed package independently, run `rpmkeys --checksig` on its file 
 
 ## 5. Enable DNF verification {#5-enable-dnf-verification}
 
-First [publish the signed Repository](/docs/tutorial/serving/). Then transfer the public
+First [publish the signed repository](/docs/tutorial/serving/). Then transfer the public
 key to the client through a trusted channel and import it:
 
 ```bash
@@ -203,7 +203,7 @@ the signatures verify.
 
 ## 6. Enable APT verification
 
-After [publishing the signed Repository](/docs/tutorial/serving/), install its public key
+After [publishing the signed repository](/docs/tutorial/serving/), install its public key
 on the client as a dedicated keyring:
 
 ```bash
@@ -227,10 +227,10 @@ On ARM64 clients, set `Architectures` to `arm64`. Run `sudo apt update` and inst
 package. If verification fails, compare the fingerprint of the client keyring with the
 signer `gpg --verify` reports.
 
-## Plain-mode RPM signing
+## RPM signing in a simple repository {#plain-mode-rpm-signing}
 
-Plain mode signs RPM package bodies only. It does not sign repository metadata or create
-an APT `Release`:
+In a [simple repository](/docs/feature/plain/), `sow create` can sign the RPM package
+bodies, but not the metadata, and a simple repository has no APT `Release` to sign:
 
 ```bash
 sow create /srv/flat --sign-with 0123456789ABCDEF

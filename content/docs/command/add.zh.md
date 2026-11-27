@@ -3,17 +3,17 @@ title: "sow add"
 linkTitle: "add"
 description: "把 RPM 与 DEB 软件包加入 Dist：参数、逐项结果、策略结果、部分成功的批次与退出码。"
 categories: [Command]
-tags: [cli, managed, policy]
+tags: [cli, standard-repository, policy]
 url: "/zh/docs/command/add/"
 aliases: ["/docs/reference/cli/add/"]
 weight: 600
 icon: fa-solid fa-plus
 ---
 
-软件包通过 `sow add` 进入 Managed 工作区。它从包头读取每个文件的格式和架构，把文件在仓库包池中只存一份，
+软件包通过 `sow add` 进入[标准仓库](/zh/docs/start/concepts/#plain-or-managed)。它从包头读取每个文件的格式和架构，把文件在仓库包池中只存一份，
 加入所选 Dist 的期望成员，应用各 Dist 的 `exclude` 与 `limit` 策略，然后构建这些 Dist 的本地索引。
 要分几批导入、最后统一构建，使用 `--skip`；之后运行 [`sow publish`](/zh/docs/command/publish/) 更新远程目标。
-没有工作区、只是一个普通的软件包目录时，改用 [`sow create`](/zh/docs/command/create/)。
+只想就地给一个软件包目录建索引、不需要工作区时，改用 [`sow create`](/zh/docs/command/create/)。
 
 <span id="语法" data-td-print-local></span>
 
@@ -123,8 +123,8 @@ item input="/srv/pkg/debs/pg-sample_1.17-1_all.deb" status=reused format=deb coo
 
 ## --skip {#skip}
 
-`--skip` 只提交期望状态的变更，`pool/`、`dists/` 和已构建的构建快照都保持不动。新的包文件放在私有的待构建存储里，等构建需要时再取用。
-期望状态与已构建状态不同时，仓库变为 dirty；重新添加一个没有变化的成员，仓库可能仍是 clean。
+`--skip` 只提交期望状态的变更，`pool/`、`dists/` 和当前构建快照都保持不动。新的包文件放在私有的待构建存储里，等构建需要时再取用。
+期望状态与构建状态不同时，仓库变为 dirty；重新添加一个没有变化的成员，仓库可能仍是 clean。
 
 ```console
 sow add /srv/pkg/tree -R --skip -r pgsql -d trixie
@@ -188,7 +188,7 @@ SOW 先检查软件包，按配置为新 RPM 签名，再执行 `exclude` 与 `l
 
 ## RPM 签名模式 {#rpm-signing-modes}
 
-Managed 模式的 RPM 包签名在 `sow.yml` 的 `signing.rpm.packages.mode` 中配置，命令行没有覆盖开关。
+标准仓库的 RPM 包签名在 `sow.yml` 的 `signing.rpm.packages.mode` 中配置，命令行没有覆盖开关。
 
 | 模式 | 行为 |
 |---|---|

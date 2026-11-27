@@ -13,9 +13,10 @@ A repository update rewrites many files: package files, per-architecture indexes
 and the pointer files (`repomd.xml`, `InRelease`) that clients read first. If an update stops
 halfway, through Ctrl-C, a crash, or a full disk, or if two writers run at once, a copy-and-index
 script can leave indexes that name packages that are not there, and nobody knows what state the
-repository is in. SOW records each change in a journal before applying it, installs files in an
-order that clients cannot observe half-done, and lets one writer at a time change a
-repository. After an interruption, recovery is usually a single command.
+repository is in. In a [standard repository](/docs/start/concepts/#plain-or-managed), SOW
+records each change in a journal before applying it, installs files in an order that clients
+cannot observe half-done, and lets one writer at a time change the repository. After an
+interruption, recovery is usually a single command.
 
 <span id="crash-recovery" data-td-print-local></span>
 
@@ -30,7 +31,7 @@ sow log -r demo
 
 | `status` | Meaning | Next step |
 |---|---|---|
-| `clean` | Desired and built state agree; nothing is pending | Run `sow check` before delivery |
+| `clean` | The built state matches the desired state; nothing is pending | Run `sow check` before delivery |
 | `dirty` | Committed membership or configuration changes wait for a build | Run `sow build` |
 | `recovering` | An operation stopped before it finished | Run the recovery command for that operation, listed below |
 | `error` | Recorded state or files need attention | Read the diagnostic, then inspect `sow check` and `sow log` |
@@ -38,12 +39,12 @@ sow log -r demo
 
 | Interrupted operation | Recovery command |
 |---|---|
-| `add`, `rm`, Dist change, or build | `sow build -r demo` |
+| `add`, `rm`, `dist new`, `dist rm`, or `build` | `sow build -r demo` |
 | `init`, `repo new`, or `repo rm` | Rerun the same lifecycle command |
 | Publication | `sow publish TARGET` |
 | Local or target garbage collection | `sow gc -r demo` or `sow gc TARGET`; an interrupted R2 conditional delete resumes with `sow gc TARGET --delete` |
-| Retained generation removal | `sow retain rm GENERATION -r demo` |
-| Plain index generation or RPM pruning | Rerun `sow create` or `sow prune` with the original options |
+| Retained Generation removal | `sow retain rm GENERATION -r demo` |
+| `sow create` or `sow prune` on a simple repository | Rerun it with the original options |
 {.wide .expand}
 
 Repository writers such as `add`, `rm`, `build`, and `gc` first settle whatever the journal
@@ -109,8 +110,9 @@ The build also keeps the previous build's immutable RPM metadata and APT by-hash
 client that fetched the old pointer just before the switch can finish reading. Keeping older
 builds is a separate, explicit feature; see [`retain`](/docs/command/retain/).
 
-A dirty repository keeps serving its last built generation, and in a multi-Dist operation each
-Dist's view can switch at a different moment. This order protects the local tree. Remote HTTP
+A dirty repository keeps serving its last built Generation, the most recent completed build.
+When an operation touches several Dists (package sets such as `el9`), each Dist's view can
+switch at a different moment. This order protects the local tree. Remote HTTP
 requests and caches have their own lifetimes, so use `sow publish` to update a live target;
 `sow changes` only lists the local file changes.
 
@@ -166,10 +168,10 @@ planned → staged → applied → built → done
 |---|---|
 | `planned` | SOW recorded the operation and its intended scope |
 | `staged` | SOW prepared the inputs for the next stage |
-| `applied` | SOW committed the Desired state; the previous public generation can still be active |
+| `applied` | SOW committed the desired state; the previous Generation can still be the public one |
 | `built` | SOW installed the generated public tree |
 | `done` | The operation is complete |
-| `done_dirty` | SOW committed the Desired state and left a build pending |
+| `done_dirty` | SOW committed the desired state and left a build pending |
 {.wide .expand}
 
 Other outcomes are `rolled_back` and `failed`, and an operation that recovery is finishing shows
@@ -198,8 +200,9 @@ change back or finishes it. A digest that matches neither is an integrity error.
 
 Workspace lifecycle commands use `.sow/workspace.lock`, and repository writes use
 `.sow/repo-locks/<repo>.lock`. A command that needs both acquires the workspace lock first.
-Plain `create` and `prune` lock their target directory and release the parent lock right after
-binding it, so sibling flat directories do not block each other.
+`sow create` and `sow prune` lock the simple repository's directory and release the parent
+directory's lock as soon as that lock is held, so simple repositories in sibling directories
+do not block each other.
 
 <span id="fail-closed-path-safety" data-td-print-local></span>
 

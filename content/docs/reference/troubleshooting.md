@@ -16,7 +16,10 @@ yours.
 
 Collect the state before changing anything. `status` says whether the repository is
 `clean`, `dirty`, `recovering`, or in `error`; `log` shows recent operations and which
-one failed.
+one failed. Error messages keep SOW's internal names: most errors from workspace commands
+(those that work on standard repositories) carry `managed:` after the error category, as
+in `operation rejected: managed: operation rejected: …`, and errors from `create` and
+`prune`, which work on simple repositories, start with `plain:`.
 
 ```bash
 sow version
@@ -42,7 +45,7 @@ sow log -C /srv/sow -r pgsql
 
 ## The configuration is rejected {#the-configuration-is-rejected}
 
-Every Managed command reads `sow.yml` first, so one mistake there stops all of them. Run
+Every workspace command reads `sow.yml` first, so one mistake there stops all of them. Run
 the check alone to see the first problem and the field it names:
 
 ```bash
@@ -61,7 +64,7 @@ lists every field's rule.
 ## Status shows pending changes
 
 `status` reports `dirty` and lists `dirty_dists`, and `check` exits `5` although nothing is
-damaged. `add --skip`, `rm --skip`, or a configuration edit committed a Desired state that
+damaged. `add --skip`, `rm --skip`, or a configuration edit committed a desired state that
 has not been built yet. Clients still get the last built indexes, which are consistent but
 are not what you declared. Build and check:
 
@@ -76,16 +79,16 @@ A local build updates the workspace only. To update a configured target as well,
 ## A command was interrupted
 
 A command exited `130`, was killed, or lost power, and `status` may show `recovering`.
-Managed mode journals each change before applying it, so an interrupted operation stays
+A standard repository journals each change before applying it, so an interrupted operation stays
 pending until a later command finishes it or rolls it back. First fix whatever the
 diagnostic reports (a full disk, a missing input, unreachable storage), then run the
 command that recovers that operation:
 
 | Interrupted | Run |
 |---|---|
-| Plain `sow create` | The same command, with the same `--pigsty`, `--metadata-timestamp`, and signing options |
-| Plain `sow prune` | The same command, with the same `--protect` and `--metadata-timestamp` options |
-| `add`, `rm`, a Dist change, or `build` | `sow build -C /srv/sow -r pgsql`; committed Desired changes stay part of the pending build |
+| `sow create` (simple repository) | The same command, with the same `--pigsty`, `--metadata-timestamp`, and signing options |
+| `sow prune` (simple repository) | The same command, with the same `--protect` and `--metadata-timestamp` options |
+| `add`, `rm`, a Dist change, or `build` | `sow build -C /srv/sow -r pgsql`; committed desired-state changes stay part of the pending build |
 | `init`, `repo new`, or `repo rm` | The same lifecycle command again |
 | Local `gc` or `retain rm` | `sow gc` or `sow retain rm GENERATION` again |
 | R2 target deletion | `sow gc prod --delete` |
@@ -210,8 +213,8 @@ check the source that actually applies:
 - **No fallback.** A broken selected source fails without trying another one or
   prompting. External GPG needs an agent that allows loopback mode, and a hardware key can
   still ask for its own confirmation.
-- **Plain mode.** `create` signs only with `--sign-with`; the environment variable alone
-  does not enable signing.
+- **Simple repositories.** `sow create` signs only with `--sign-with`; the environment
+  variable alone does not enable signing.
 
 `config check` unlocks metadata keys and probes external GPG metadata signing, so it
 catches a wrong metadata password. For RPM package keys it checks only format, tools,
@@ -241,7 +244,7 @@ shows which files belong to the pool, the generated indexes, and private state.
 | What the client does | Cause and fix |
 |---|---|
 | Gets old content or 404s from the public URL | Check the HTTP root, URL prefix, cache settings, and `max_cache_ttl`, then publish again. |
-| `dnf reposync` refuses the package locations | Managed RPM views point to `../../../pool/`, outside the directory `reposync` allows. Generate a self-contained copy with [`sow export rpm-leaf`](/docs/command/export/). |
+| `dnf reposync` refuses the package locations | A standard repository's RPM views point to `../../../pool/`, outside the directory `reposync` allows. Generate a self-contained copy with [`sow export rpm-leaf`](/docs/command/export/). |
 | EL7 `yum` keeps the old package list after you switch generators | EL7 compares metadata timestamps with its cache. Use a new repository ID or clear its cache; see [Existing EL7 caches](/docs/reference/compatibility/#existing-el7-caches). |
 | Modular packages are filtered, or `dnf module install` fails | SOW writes no module metadata. Set `module_hotfixes=1` for ordinary installs, or keep a tool that provides modules; see [XML and SQLite RPM metadata](/docs/reference/compatibility/#xml-and-sqlite-rpm-metadata). |
 | A tool requires `primary_db` | SOW writes XML metadata only. YUM falls back to XML; other tools need an XML input or a conversion. |

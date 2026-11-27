@@ -1,9 +1,9 @@
 ---
 title: "Features"
 linkTitle: "Features"
-description: "The repository-maintenance problems SOW solves, what Plain and Managed mode each provide, and which page explains each mechanism."
+description: "The repository-maintenance problems SOW solves, what simple and standard repositories each provide, and which page explains each mechanism."
 categories: [Feature]
-tags: [plain, managed, policy, signing]
+tags: [simple-repository, standard-repository, policy, signing]
 url: "/docs/feature/"
 aliases:
   - "/docs/feature/overview/"
@@ -23,8 +23,8 @@ section takes one of those problems, explains how SOW handles it, and why it is 
 
 | Problem | Read |
 |---|---|
-| You have a directory of packages and need `dnf` or `apt` to install from it, with no configuration or database | [Plain repositories](/docs/feature/plain/) |
-| You need to decide what each distribution gets, remove packages safely, and know what clients currently see | [Managed workspaces](/docs/feature/managed/) |
+| You have a directory of packages and need `dnf` or `apt` to install from it, with no configuration or database | [Simple repositories](/docs/feature/plain/) |
+| You need to decide what each distribution gets, remove packages safely, and know what clients currently see | [Standard repositories](/docs/feature/managed/) |
 | The same package is needed by several Dists and architectures, and copies waste space and drift apart | [Pool and views](/docs/feature/views/) |
 | Old versions, debug packages, and unwanted builds accumulate | [Membership policy](/docs/feature/policy/) |
 | Clients must verify packages and indexes, and keys change over time | [Signing](/docs/feature/signing/) |
@@ -34,16 +34,20 @@ section takes one of those problems, explains how SOW handles it, and why it is 
 
 <span id="capability-matrix" data-td-print-local></span>
 
-## Plain and Managed compared {#capabilities}
+## Simple and standard repositories compared {#capabilities}
 
-Most features depend on the mode. Read the matrix by row: a dash means that mode does not
-provide the capability at all, so if you need a row that shows a dash under Plain, use
-Managed. [Core concepts](/docs/start/concepts/#plain-or-managed) explains how to choose.
+SOW builds two kinds of repository. A **simple repository** is a directory of packages that
+`sow create` indexes in place, with no configuration or database. A **standard repository**
+is one SOW maintains inside a workspace, with named Dists, recorded builds, signing, and
+publication. Read the matrix by row: a dash means that kind of repository does not provide
+the capability at all, so if you need a row that has a dash under **Simple repository**, use
+a standard repository. [Core concepts](/docs/start/concepts/#plain-or-managed) explains how
+to choose.
 
-| Capability | Plain | Managed |
+| Capability | Simple repository | Standard repository |
 |---|---|---|
 | RPM and DEB indexes | One directory, either or both formats | One repository, separate Dists |
-| Stored membership and generations | — | Yes |
+| Stored membership and Generations | — | Yes |
 | Per-architecture views | — | Yes, including neutral packages |
 | Package exclusions | Fixed cleanup with `--pigsty` | Configurable per Dist |
 | Version limits | `sow prune` removes superseded RPMs | Configurable per Dist |
@@ -63,13 +67,14 @@ reference resolves to a GPG key identifier.
 
 ## Generated formats
 
-The Plain column lists the index files `sow create` writes into a directory. Managed mode
-writes the same index files for every architecture view, plus the additions in the last column.
+The **Simple repository** column lists the index files `sow create` writes into the directory. A
+standard repository writes the same index files for every architecture view, plus the
+additions in the last column.
 
-| Format | Plain | Managed additions |
+| Format | Simple repository | Standard repository adds |
 |---|---|---|
 | RPM | `primary`, `filelists`, `other` XML and `repomd.xml` | Architecture views; optional `repomd.xml.asc` |
-| DEB | `Packages`, `Packages.gz` | `Release`, by-hash indexes; optional `InRelease` and `Release.gpg` |
+| DEB | `Packages`, `Packages.gz` (flat APT repository) | `Release`, by-hash indexes; optional `InRelease` and `Release.gpg` |
 {.wide .expand}
 
 RPM XML is gzip-compressed. SOW does not generate SQLite rpm-md, zchunk, modulemd, or

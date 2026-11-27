@@ -1,9 +1,9 @@
 ---
 title: "Migrate an Existing YUM Repository"
 linkTitle: "Migrate YUM"
-description: "Switch a flat createrepo_c repository to SOW without breaking clients that cached the old index or verify its signature."
+description: "Move a createrepo_c repository to SOW as a simple repository without breaking clients that cached the old index or verify its signature."
 categories: [Tutorial]
-tags: [yum, plain, migration, signing]
+tags: [yum, simple-repository, migration, signing]
 url: "/docs/tutorial/yum-migration/"
 weight: 150
 icon: fa-solid fa-arrows-rotate
@@ -14,11 +14,12 @@ already hold state from the old repository. They have cached its index, they may
 its signature, and they reach it through a fixed URL and repository ID. A new generator
 that ignores that state works on a fresh test host and fails on every existing one.
 
-This tutorial moves a flat RPM repository, with RPMs and `repodata/` in one directory as
-`createrepo_c` builds it, to Plain [`sow create`](/docs/command/create/). It needs no
-Managed workspace. You choose a publication timestamp newer than anything clients have
-seen, build and sign a candidate copy, test it against an existing client cache, and then
-switch over.
+This tutorial covers a repository that is one directory of RPMs plus `repodata/`, as
+`createrepo_c` builds it. [`sow create`](/docs/command/create/) indexes that directory in
+place, which makes it a [simple repository](/docs/start/concepts/#plain-or-managed): no
+workspace, no configuration file, no database. You choose a publication timestamp newer
+than anything clients have seen, build and sign a candidate copy, test it against an
+existing client cache, and then switch over.
 
 You need:
 
@@ -37,7 +38,7 @@ You need:
 | A fixed URL and repository ID | Changing either discards the cache you need to test against | Test the candidate through the original URL and ID |
 {.wide .expand}
 
-Plain mode also covers less than `createrepo_c` in a few places. Check these before you start:
+`sow create` also writes less than `createrepo_c` in a few places. Check these before you start:
 
 - It indexes top-level regular RPM files only. Plan nested package layouts separately.
 - It writes primary, filelists, and other XML, with no SQLite databases and no module
@@ -177,8 +178,8 @@ To remove superseded RPM versions, run [`sow prune`](/docs/command/prune/) with 
 metadata types, and a live run refuses `repodata/` that contains `repomd.xml.asc`. Delete
 the old signature in the candidate copy, prune, then sign again.
 
-Plain repositories rely on the client checks above; `sow check` applies to Managed
-repositories only. Next, see [`sow create`](/docs/command/create/) for every option and
+A simple repository relies on the client checks above; `sow check` works only for
+standard repositories. Next, see [`sow create`](/docs/command/create/) for every option and
 [Sign your repository](/docs/tutorial/signing/) for how metadata and package signatures fit
-together. When the flat directory becomes hard to manage, [Your first workspace](/docs/start/workspace/)
-introduces Managed mode.
+together. When one directory becomes hard to manage, [Your first standard repository](/docs/start/workspace/)
+shows the alternative.

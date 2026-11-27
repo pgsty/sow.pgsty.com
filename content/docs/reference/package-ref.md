@@ -9,8 +9,8 @@ weight: 300
 icon: fa-solid fa-fingerprint
 ---
 
-`rm`, `show`, and `where` take a package reference: a string that names one stored
-package, or every version of a package at once. Look here when a command reports that a
+`rm`, `show`, and `where` take a package reference: a string that names one package
+stored in a standard repository, or every version of a package at once. Look here when a command reports that a
 reference is ambiguous or matches nothing, or when a script needs a reference that always
 picks exactly one object. `add` is different: it takes file or directory paths.
 
@@ -44,7 +44,7 @@ guaranteed to be unique; a bare name deliberately matches several versions. Refe
 do not accept paths, globs, regular expressions, or version ranges.
 
 **SHA-256.** Write all 64 digits in lowercase; an abbreviated or uppercase digest is
-rejected with exit `6`. The digest is of the stored bytes, which Managed RPM signing can
+rejected with exit `6`. The digest is of the stored bytes, which RPM package signing can
 make different from the input file's digest.
 
 **Coordinates.** Every component is required, because SOW matches the complete stored
@@ -84,8 +84,8 @@ repositories hold different versions or bytes, narrow it with `-r` or a more spe
 reference. Every other form must identify one object within a repository. A reference
 that matches nothing or is ambiguous returns exit `6`.
 
-Plain `sow prune --protect NAME` also takes only an exact binary RPM package name, not a
-coordinate, digest, or file name.
+`sow prune --protect NAME`, used on simple repositories, also takes only an exact binary
+RPM package name, not a coordinate, digest, or file name.
 
 <span id="scope" data-td-print-local></span>
 
@@ -94,7 +94,7 @@ coordinate, digest, or file name.
 | Command | Searches | Selection |
 |---|---|---|
 | `rm` | Desired membership of the selected Dists in one repository | `-r`; repeatable `-d`, or an inferred Dist |
-| `show` | Every recorded package object in one repository, including ones no longer in any Dist | `-r`; `-d` narrows to Desired membership of those Dists |
+| `show` | Every recorded package object in one repository, including ones no longer in any Dist | `-r`; `-d` narrows to desired membership of those Dists |
 | `where` | Desired membership in every repository of the workspace | Optional `-r` and `-d` |
 {.wide .expand}
 
@@ -112,7 +112,7 @@ of silently replacing it, and a changed signature alone counts as different byte
 
 With active RPM signing, SOW can reuse an existing signed object when its coordinate,
 signature-neutral payload, and signing policy all match. Otherwise, publish changed bytes
-as a new release with a new file name. See [Signing](/docs/feature/signing/).
+as a new release with a new file name. See [Signing model](/docs/feature/signing/).
 
 Command options are on the [`rm`](/docs/command/rm/), [`show`](/docs/command/show/), and
 [`where`](/docs/command/where/) pages.

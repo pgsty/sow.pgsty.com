@@ -9,15 +9,15 @@ weight: 400
 icon: fa-solid fa-folder-tree
 ---
 
-Every path SOW reads or writes, for Plain directories and Managed workspaces. Look here
-when you configure a web server, write backup or sync rules, or need to find a file that
-a diagnostic names. The rule that matters most: serve the repository directory
-`<workspace>/<repo>/`, which holds `pool/` and `dists/`, and keep `sow.yml` and `.sow/`
-outside the web server's document root.
+Every path SOW reads or writes, in a [simple repository](/docs/start/concepts/#plain-or-managed)
+and in a workspace of standard repositories. Look here when you configure a web server,
+write backup or sync rules, or need to find a file that a diagnostic names. For a standard
+repository, the rule that matters most: serve `<workspace>/<repo>/`, which holds `pool/`
+and `dists/`, and keep `sow.yml` and `.sow/` outside the web server's document root.
 
 <span id="plain-mode" data-td-print-local></span>
 
-## Plain directory
+## Simple repository {#plain-directory}
 
 ```filetree
 /srv/offline/
@@ -39,7 +39,7 @@ name for RPM, `./<file name>` for DEB), so the directory works at any URL.
 [`sow prune`](/docs/command/prune/) removes older RPMs from the same directory and
 rewrites only the RPM index.
 
-SOW also keeps a few private files in the directory:
+SOW also keeps a few private files in a simple repository:
 
 | Path | Purpose | Serve or copy |
 |---|---|---|
@@ -50,7 +50,7 @@ SOW also keeps a few private files in the directory:
 
 The history file is not part of any client index and is not a recovery journal.
 
-## Managed workspace
+## Workspace and standard repositories {#managed-workspace}
 
 ```filetree
 <workspace>/
@@ -181,7 +181,7 @@ Both target providers receive the same public layout under the target's prefix:
 
 An export is different: it has its own package files, metadata, manifest, and a
 `.sow-export.json` completion marker. It is a separate delivery artifact, not another
-Managed repository.
+standard repository.
 
 <span id="names-and-serving-boundary" data-td-print-local></span>
 
@@ -197,7 +197,7 @@ identical bytes. On a case-insensitive filesystem, source directories that diffe
 in case also conflict. On a case-sensitive filesystem they can coexist, so check for them
 before you move a repository to a case-insensitive volume.
 
-See [Views](/docs/feature/views/), [Serve and publish](/docs/tutorial/serving/), and
-[Platforms](/docs/reference/compatibility/).
+See [Pool and metadata views](/docs/feature/views/), [Serve and publish](/docs/tutorial/serving/), and
+[Platforms and integrations](/docs/reference/compatibility/).
 
 <span id="see-also" data-td-print-local></span>

@@ -1,7 +1,7 @@
 ---
 title: "Pool & Metadata Views"
 linkTitle: "Pool & Views"
-description: "How a Managed repository stores each package once and still gives every Dist and architecture its own index, and what that means for serving, copying, and dnf reposync."
+description: "How a standard repository stores each package once and still gives every Dist and architecture its own index, and what that means for serving, copying, and dnf reposync."
 categories: [Feature]
 tags: [pool, dist, rpm, deb]
 url: "/docs/feature/views/"
@@ -16,8 +16,8 @@ on both x86_64 and aarch64 sits in four architecture directories of a convention
 Copying it into each one multiplies storage and upload size, and the copies drift apart as
 soon as one is replaced and the others are not.
 
-A Managed repository stores each package once, under `pool/`, identified by the SHA-256 of
-its contents. Dists and architecture views contain only metadata: indexes whose entries point
+A [standard repository](/docs/feature/managed/) stores each package once, under `pool/`,
+identified by the SHA-256 of its contents. Dists and architecture views contain only metadata: indexes whose entries point
 back into the pool. Adding a package to another Dist writes index entries, not another file,
 so the pool grows only with distinct packages and a publication uploads each one once.
 
@@ -155,7 +155,8 @@ exported RPM leaf el9/x86_64 generation=00000000000000000005 method=copy package
 └── repodata/          # locations such as pool/e/epel-release/epel-release-7-5.noarch.rpm
 ```
 
-The repository must be clean, with a completed Built Generation and no unfinished operation.
+The repository needs a completed Generation, no unfinished operation, and no membership
+changes waiting for a build; the export always reads the last build.
 An RPM Dist whose last build is older than the current Generation still exports, because SOW
 carries an unchanged view forward into each new Generation. The destination must be absent
 or empty, and it must lie outside the repository, the private state, and the prospective root

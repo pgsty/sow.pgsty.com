@@ -9,7 +9,7 @@ weight: 1500
 icon: fa-solid fa-cloud-arrow-up
 ---
 
-`sow publish` 把当前构建快照交付到 `sow.yml` 的 `targets:` 中配置的发布目标：Web 服务器背后的目录，或一个
+`sow publish` 把当前构建快照（Generation）交付到 `sow.yml` 的 `targets:` 中配置的发布目标：Web 服务器背后的目录，或一个
 R2 存储桶。它只发送自该目标上次发布以来变化的文件，发送顺序保证任何索引都不会指向尚未到位的文件；随后通过
 公开 URL 读回结果并记录检查点。旧文件会留在目标上，直到客户端缓存过期；运行中断后，再次运行即可从中断处继续。
 每次更新已配置的目标都用它；如果要把仓库复制到隔离主机，见[服务与发布](/zh/docs/tutorial/serving/)。
@@ -62,7 +62,7 @@ sow publish TARGET [--abort | --rebind] [-C|--workdir DIR] [-T|--timeout DUR | -
    文件开始计算缓存宽限期。
 
 第 5 步进行期间，不同视图可能短暂提供来自不同构建的索引，独立签名文件与其索引也分两次写入，因此客户端可能
-需要重试一次刷新。各格式的具体顺序见[发布模型](/zh/blog/design/publication/)。
+需要重试一次刷新。各格式的具体顺序见设计记录[发布与恢复](/zh/blog/design/publication/)。
 
 ```console
 sow publish local
@@ -166,7 +166,7 @@ HEAD 请求核对，每页最多并发八个。上传有实际进展时会重置
 
 ### 其他前置条件 {#other-preconditions}
 
-- `publish` 会先完成仓库中被中断的本地操作。如果恢复需要重新签名元数据，传入 `--passfile`；发布已构建的
+- `publish` 会先完成仓库中被中断的本地操作。如果恢复需要重新签名元数据，传入 `--passfile`；发布已有的
   构建快照本身不签名任何文件。
 - 之前的 `sow gc TARGET` 在生成报告的过程中停止时，`publish` 返回 `5`，并提示先继续完成那次 GC。
 - 从未构建过、或正处于布局迁移中的仓库不能发布（返回 `5`）。
@@ -188,4 +188,4 @@ HEAD 请求核对，每页最多并发八个。上传有实际进展时会重置
 - [`sow status`](/zh/docs/command/status/) 与 [`sow check`](/zh/docs/command/check/) —— 确认当前构建快照就是要交付的版本
 - [`sow gc`](/zh/docs/command/gc/) —— 缓存宽限期过后删除目标上被替换的文件
 - [`sow.yml` 发布目标](/zh/docs/reference/config/#publication-targets) —— 存储类型配置
-- [发布模型](/zh/blog/design/publication/) —— 阶段、恢复与缓存宽限期的完整说明
+- [发布与恢复](/zh/blog/design/publication/) —— 阶段、恢复与缓存宽限期的完整说明

@@ -17,7 +17,7 @@ of each command.
 <span id="stdout-and-stderr" data-td-print-local></span>
 
 The document is a single newline-terminated line on stdout; diagnostics go to stderr.
-Successful Plain `create` and `prune` runs put their warnings and skipped entries inside
+Successful `create` and `prune` runs put their warnings and skipped entries inside
 the JSON result and leave stderr empty. `log export` is the exception: it writes JSON
 Lines and does not accept `--json`.
 
@@ -86,7 +86,7 @@ decimal strings, so they also sort correctly as text:
 ```
 
 This applies to `generation`, `built_generation`, `base_generation`, and `base` when it
-names a Generation. Desired revisions and counts are JSON numbers.
+names a Generation. Desired-state revisions and counts are JSON numbers.
 
 The top-level `operation` field holds:
 
@@ -107,7 +107,7 @@ in `result.locations` names its own `repository` either way.
 <span id="create" data-td-print-local></span>
 <span id="prune" data-td-print-local></span>
 
-## Plain `create` and `prune`
+## Simple repositories: `create` and `prune` {#plain-create-and-prune}
 
 `sow create` returns:
 
@@ -122,7 +122,7 @@ in `result.locations` names its own `repository` either way.
 | `marker` | Whether the completion marker was produced |
 | `marker_sha256` | Marker digest, present with the marker |
 | `noop` | No public file needed to change |
-| `recovered` | Always `false`; Plain mode has no journal to recover |
+| `recovered` | Always `false`; a simple repository has no journal to recover |
 | `signed`, `signer` | Signed file names and signer identity, when available |
 | `dropped_metadata` | Unsupported `repomd.xml` data types (such as `group`, `updateinfo`, or `modules`) that `create` replaced, when present |
 {.wide .expand}
@@ -168,7 +168,7 @@ index. See [Check signing settings](/docs/reference/config/#check-signing-settin
 repository object directly. Its fields are `name`, `path`, `protected`, `dists`,
 `generation`, `desired_revision`, `status`, `packages`, `memberships`, and `config`, plus
 `dirty_reasons` and `recent_operation` when available. `packages` counts stored package
-objects and `memberships` counts Desired Dist memberships, so one object in two Dists
+objects and `memberships` counts desired Dist memberships, so one object in two Dists
 counts as one package and two memberships.
 
 An operation summary has `id`, `kind`, `state`, `created_at`, and `updated_at`, plus an
@@ -285,7 +285,7 @@ A package object has `sha256`, `format`, `coordinate`, `architecture`, `canonica
   `canonical_arch` is `x86_64`, `aarch64`, or `neutral`.
 - `storage` is `pool` or `pending`. It describes the local workspace, not remote
   publication.
-- `dists` is the Desired membership; `built_dists` is the membership of the last build.
+- `dists` is the desired membership; `built_dists` is the membership of the last build.
 - A package object's `coordinate` has no format prefix: prepend `format` and `:` to get a
   CLI reference. Coordinates in `where` locations already include it.
 

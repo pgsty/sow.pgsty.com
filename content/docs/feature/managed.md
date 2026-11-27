@@ -1,32 +1,37 @@
 ---
-title: "Managed Workspaces"
-linkTitle: "Managed Workspaces"
-description: "Why Managed mode records what each Dist should contain separately from what clients see, how workspaces, repositories, and Dists fit together, and the add, rm, and build workflow."
+title: "Standard Repositories"
+linkTitle: "Standard Repositories"
+description: "A standard repository is one that SOW maintains inside a workspace: why it records what each Dist should contain separately from what clients see, how workspaces, repositories, and Dists fit together, and the add, rm, and build workflow."
 categories: [Feature]
-tags: [managed, repository, dist, generation]
+tags: [standard-repository, repository, dist, generation]
 url: "/docs/feature/managed/"
 weight: 300
 icon: fa-solid fa-sitemap
 ---
 
-In a Plain directory, whatever files are present is the only truth. That works while
+In a simple repository, whatever files are present is the only truth. That works while
 something else decides what belongs there, but it cannot express intent. You cannot say
 "el9 gets these packages and keeps the two newest versions." You cannot remove a package
 without deleting a file that clients with a cached index may still request. And after a
 change, nothing tells you whether what clients see is what you meant to publish.
 
-Managed mode keeps that intent as data. For each repository, SOW records two states:
+A **standard repository** keeps that intent as data. It is a repository that SOW maintains
+inside a workspace: one shared package pool, named package sets called Dists (such as `el9`
+or `trixie`), recorded builds, signing, and publication. You create one with `sow repo new`.
+For each standard repository, SOW records two states:
 
-- **Desired** state is what each Dist should contain: the packages you added, after the
+- The **desired state** is what each Dist should contain: the packages you added, after the
   Dist's exclusion rules and version limit.
-- **Built** state is what clients see: the last completed build, recorded as a
+- The **built state** is what clients see: the last completed build, recorded as a
   **Generation** with a manifest of every file it wrote.
 
-`sow add` and `sow rm` change Desired state, and a build turns it into a new Generation.
+`sow add` and `sow rm` change the desired state, and a build turns it into a new Generation.
 Because clients only read built output, a half-finished change never reaches them. Removing
 a package drops it from the next build's indexes, while its file stays in the pool until no
 built, retained, recovery, or publication record needs it. And because both states are
 recorded, `sow status` can tell you at any time whether the repository needs a build.
+[Core concepts](/docs/start/concepts/#plain-or-managed) compares it with a
+[simple repository](/docs/feature/plain/).
 
 <span id="the-three-tiers" data-td-print-local></span>
 
@@ -39,7 +44,8 @@ Workspace
         └── Architecture view
 ```
 
-Each level is the boundary for one concern:
+A **workspace** is the directory that `sow init` creates; it can hold several standard
+repositories. Each level is the boundary for one concern:
 
 | Level | Boundary for | Holds |
 |---|---|---|
@@ -49,7 +55,7 @@ Each level is the boundary for one concern:
 | Architecture view | What one client reads | The index for one architecture of a Dist |
 {.wide .expand}
 
-The **repository** is the unit you serve and the unit of history. Everything clients read,
+The **standard repository** is the unit you serve and the unit of history. Everything clients read,
 `pool/` plus `dists/`, sits under one repository directory, and a build of any of its Dists
 advances that repository's Generation. Separate repositories never share package files,
 history, or cleanup, so content with a different lifecycle, such as infrastructure tools
@@ -130,8 +136,8 @@ sow config show --all -C /srv/repo
 
 `config check` rejects unknown fields, compares the file with the initialized state, and
 resolves signing references. `config show` prints the effective settings with defaults
-expanded, and `--all` extends it to the whole workspace. You may write `amd64` and `arm64` for `x86_64` and `aarch64`; DEB indexes still use
-the Debian names. The [`sow.yml` reference](/docs/reference/config/) lists every field.
+expanded, and `--all` extends it to the whole workspace. You may write `amd64` and `arm64`
+for `x86_64` and `aarch64`; DEB indexes still use the Debian names. The [`sow.yml` reference](/docs/reference/config/) lists every field.
 
 To guard a repository against deletion, set `protected: true` on it. That blocks
 `sow repo rm`, even with `-f`, but leaves package and Dist changes available.
@@ -140,7 +146,7 @@ To guard a repository against deletion, set `protected: true` on it. That blocks
 
 ## Desired state and built state
 
-`add` and `rm` normally update Desired state and build the affected Dists in one command.
+`add` and `rm` normally update the desired state and build the affected Dists in one command.
 For a batch, pass `--skip` to record the changes only, then build once:
 
 ```bash
@@ -184,10 +190,10 @@ none of them refers to it.
 
 ## Find the workspace
 
-Managed commands find their workspace the way Git finds a repository: they search upward
-from the current directory for `sow.yml` (or `sow.yaml`) and, if that finds nothing, from
-`$SOW_DIR`.
-`-C DIR` replaces both starting points with `DIR`. It changes only where SOW looks, not the
+Workspace commands other than `sow init` find the workspace the way Git finds a repository:
+they search upward from the current directory for `sow.yml` (or `sow.yaml`) and, if that
+finds nothing, from `$SOW_DIR`. `-C DIR` replaces both starting
+points with `DIR`. It changes only where SOW looks, not the
 process directory, so relative package paths still resolve from where you are:
 
 ```bash
@@ -200,8 +206,8 @@ is still ambiguous, the command stops with exit code `2` and lists the candidate
 of guessing. `build`, `check`, and `status` cover every Dist of the repository unless `-d`
 narrows them. The full rules are in [Workspace discovery](/docs/command/#workspace-discovery),
 [Repository selection](/docs/command/#repository-selection), and
-[Dist selection](/docs/command/#dist-selection). Plain `sow create` and `sow prune` never
-search for a workspace.
+[Dist selection](/docs/command/#dist-selection). The simple-repository commands,
+`sow create` and `sow prune`, never search for a workspace.
 
 <span id="state-database-and-package-facts" data-td-print-local></span>
 <span id="init-converges-it-does-not-reset" data-td-print-local></span>

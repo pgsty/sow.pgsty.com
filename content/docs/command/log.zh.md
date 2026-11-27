@@ -68,7 +68,7 @@ ID	KIND	STATE	CREATED	UPDATED
 }
 ```
 
-`payload_json` 记录意图，包括当时生效配置的摘要 `config_sha256`，以及生成的构建快照的 `manifest_sha256`。
+`payload_json` 记录意图，包括当时生效配置的摘要 `config_sha256`，以及生成的构建快照（Generation）的 `manifest_sha256`。
 构建元数据的操作还会记录 `publication_time`，这是精确到秒的 UTC 时间戳，恢复时用它生成相同时间的元数据与签名；
 旧日志与布局迁移可能没有这个字段。`result_json` 记录结果。失败的操作还带有 `error_class` 与 `error_message`：
 
@@ -86,7 +86,7 @@ ID	KIND	STATE	CREATED	UPDATED
 发布、目标 GC 和 `retain` 有各自的记录，不出现在这里。工作区操作 `init`、`repo new`、`repo rm` 使用独立的恢复记录，
 同样不出现在这里。
 
-### 查看单条 Operation {#one-operation-in-detail}
+### 查看单条操作记录 {#one-operation-in-detail}
 
 传入操作记录 ID 查看摘要：
 

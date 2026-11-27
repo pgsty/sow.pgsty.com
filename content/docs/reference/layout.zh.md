@@ -9,13 +9,13 @@ weight: 400
 icon: fa-solid fa-folder-tree
 ---
 
-这一页列出 SOW 在 Plain 目录和 Managed 工作区中读写的所有路径。配置 Web 服务器、编写备份或同步规则，
-或者要找诊断信息里提到的某个文件时，查这一页。最重要的一条规则：对外服务仓库目录 `<workspace>/<repo>/`（其中是 `pool/` 和 `dists/`），
-`sow.yml` 和 `.sow/` 放在 Web 服务器的文档根目录之外。
+这一页列出 SOW 在[简易仓库](/zh/docs/start/concepts/#plain-or-managed)和标准仓库所在工作区中读写的所有路径。配置 Web 服务器、
+编写备份或同步规则，或者要找诊断信息里提到的某个文件时，查这一页。对标准仓库来说，最重要的一条规则是：对外服务 `<workspace>/<repo>/`
+（其中是 `pool/` 和 `dists/`），`sow.yml` 和 `.sow/` 放在 Web 服务器的文档根目录之外。
 
 <span id="plain-模式" data-td-print-local></span>
 
-## Plain 目录 {#plain-directory}
+## 简易仓库 {#plain-directory}
 
 ```filetree
 /srv/offline/
@@ -35,7 +35,7 @@ icon: fa-solid fa-folder-tree
 索引条目使用相对路径（RPM 为文件名，DEB 为 `./<文件名>`），所以目录放在任何 URL 下都能用。
 [`sow prune`](/zh/docs/command/prune/) 从同一目录中删除较旧的 RPM，并且只重写 RPM 索引。
 
-SOW 还会在目录中保留几个私有文件：
+SOW 还会在简易仓库中保留几个私有文件：
 
 | 路径 | 用途 | 对外服务或复制时 |
 |---|---|---|
@@ -46,7 +46,7 @@ SOW 还会在目录中保留几个私有文件：
 
 历史文件不属于任何客户端索引，也不是恢复日志。
 
-## Managed 工作区 {#managed-workspace}
+## 工作区与标准仓库 {#managed-workspace}
 
 ```filetree
 <workspace>/
@@ -164,7 +164,7 @@ dists/trixie/
   dists/
 ```
 
-导出则不同：它有自己的包文件、元数据、清单和 `.sow-export.json` 完成标记，是独立的交付制品，不是另一个 Managed 仓库。
+导出则不同：它有自己的包文件、元数据、清单和 `.sow-export.json` 完成标记，是独立的交付制品，不是另一个标准仓库。
 
 <span id="名称与服务边界" data-td-print-local></span>
 
@@ -176,6 +176,6 @@ dists/trixie/
 SOW 拒绝与已有路径仅大小写不同的新包池路径，即使字节相同也不例外。在大小写不敏感的文件系统上，仅大小写不同的源码目录也会冲突；
 在大小写敏感的文件系统上它们可以共存，因此把仓库迁到大小写不敏感的卷之前，应先检查。
 
-继续阅读[视图](/zh/docs/feature/views/)、[服务与发布](/zh/docs/tutorial/serving/)和[平台](/zh/docs/reference/compatibility/)。
+继续阅读[包池与元数据视图](/zh/docs/feature/views/)、[服务与发布](/zh/docs/tutorial/serving/)和[平台与集成](/zh/docs/reference/compatibility/)。
 
 <span id="延伸阅读" data-td-print-local></span>

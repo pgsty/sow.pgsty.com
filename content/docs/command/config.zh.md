@@ -89,7 +89,7 @@ configuration error: load config "/srv/repo/sow.yml": config schema must be "sow
 - 对于启用中的 RPM 包签名，SOW 检查所选口令文件的格式、`rpm`/GPG，以及私钥是否可用。它不会真的签一个包，
   所以无法证明口令正确；RPM 宏也可能影响认证方式。第一次实际签包并验证输出，才是最终的检验。
 
-只要还有东西在使用某个架构，就不能把它从工作区架构列表中移除。先从 Dist 配置、成员和已构建状态中去掉它。
+只要还有东西在使用某个架构，就不能把它从工作区架构列表中移除。先从 Dist 配置、成员和构建状态中去掉它。
 
 ## sow config show {#sow-config-show}
 

@@ -3,7 +3,7 @@ title: "Membership Policy"
 linkTitle: "Membership Policy"
 description: "Keep debug and JIT subpackages out of your indexes and cap how many versions of each package a Dist keeps."
 categories: [Feature]
-tags: [policy, managed]
+tags: [policy, standard-repository]
 url: "/docs/feature/policy/"
 weight: 500
 icon: fa-solid fa-filter
@@ -12,7 +12,8 @@ icon: fa-solid fa-filter
 Upstream build output usually contains packages you do not want to ship: `-debuginfo` and
 `-debugsource` RPMs, PostgreSQL `-llvmjit` subpackages, Debian `-dbgsym` packages. And a
 repository you keep adding to keeps every version it ever received, so the index every client
-downloads grows with each release. Each Dist has two settings for this: `exclude` drops
+downloads grows with each release. In a [standard repository](/docs/start/concepts/#plain-or-managed),
+each Dist, a named package set such as `el9`, has two settings for this: `exclude` drops
 packages that match a rule, and `limit` keeps only the newest versions of each package.
 
 ```yaml
@@ -156,7 +157,7 @@ To restore a version, add its package file again:
 sow add ./archive/example-1.0-1.x86_64.rpm -r demo -d el9
 ```
 
-Policy removes membership, not package bytes. If a built or retained generation still needs
+Policy removes membership, not package bytes. If a built or retained Generation still needs
 the file, it is still in the pool, and `add` reports it as `reused`. [`sow gc`](/docs/command/gc/)
 reclaims package files that nothing references; use `sow gc TARGET` for a publication target.
 

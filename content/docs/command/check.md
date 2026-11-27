@@ -1,7 +1,7 @@
 ---
 title: "sow check"
 linkTitle: "check"
-description: "Verify package bytes, indexes, signatures, and state before you deliver a Repository."
+description: "Verify package bytes, indexes, signatures, and state before you deliver a repository."
 categories: [Command]
 tags: [cli, audit, signing]
 url: "/docs/command/check/"
@@ -9,10 +9,11 @@ weight: 1300
 icon: fa-solid fa-list-check
 ---
 
-`sow check` is the gate before you copy or publish a managed Repository. It hashes every package
+`sow check` is the gate before you copy or publish a
+[standard repository](/docs/start/concepts/#plain-or-managed). It hashes every package
 file again, verifies every declared signature, confirms that each index matches the membership it
-claims, and compares the Built Generation's manifest with the files on disk. It is read-only and
-exits `0` only when the Repository is deliverable, so a script can use it as a go/no-go test. For a
+claims, and compares the current Generation's manifest with the files on disk. It is read-only and
+exits `0` only when the repository is deliverable, so a script can use it as a go/no-go test. For a
 quick state query that reads no files, use [`sow status`](/docs/command/status/).
 
 ## Synopsis
@@ -25,14 +26,14 @@ sow check [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 |---|---|---|
 | `-j, --jobs N` | Parallel verification workers; at least `1` | logical CPU count |
 | `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
-| `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
+| `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
 | `-d, --dist NAME` | Verify only these Dists; repeatable | all Dists |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
 ## Output
 
-The first line summarizes the Repository state as [`status`](/docs/command/status/) does; each
+The first line summarizes the repository state as [`status`](/docs/command/status/) does; each
 further line is one verification layer:
 
 ```console
@@ -53,7 +54,7 @@ generation-manifest	ok=true	checked=1
 
 | Layer | Verification | `checked` counts |
 |---|---|---|
-| `config` | `sow.yml` parses and validates for the Repository | configuration objects |
+| `config` | `sow.yml` parses and validates for the repository | configuration objects |
 | `state` | SQLite `quick_check`, foreign keys, journal, and recovery evidence | one state database |
 | `public-modes` | File and directory permissions across the served tree | inspected paths |
 | `retained` | Retained records and their saved Generation manifests | retained records |
@@ -61,7 +62,7 @@ generation-manifest	ok=true	checked=1
 | `desired-membership` | Membership rows resolve under current policy | memberships |
 | `index` | Rendered indexes match the membership they claim | Dists |
 | `signature` | Every declared metadata and package signature verifies | signatures |
-| `generation-manifest` | Built Generation manifest matches files on disk | one manifest |
+| `generation-manifest` | The current Generation manifest matches the files on disk | one manifest |
 {.wide .expand}
 
 If a retained record is damaged, the `retained` layer names the Generation; see
@@ -69,9 +70,9 @@ If a retained record is damaged, the `retained` layer names the Generation; see
 
 ## Dirty is not deliverable
 
-A dirty Repository fails `check` even when every file is intact. This includes one whose
-`limit` or `exclude` policy in `sow.yml` changed since the last build. The old Built Generation and
-the new Desired state can each be internally consistent, but they differ, so the tree on disk is not
+A dirty repository fails `check` even when every file is intact. This includes one whose
+`limit` or `exclude` policy in `sow.yml` changed since the last build. The last Generation and
+the new desired state can each be internally consistent, but they differ, so the tree on disk is not
 what you asked for:
 
 ```console
@@ -105,16 +106,16 @@ migration.
 
 | Code | Trigger |
 |---|---|
-| `0` | Every layer passes and the Repository is ready to copy |
+| `0` | Every layer passes and the repository is ready to copy |
 | `1` | I/O failure during verification |
-| `2` | Usage error, Workspace not found, or implicit Repository selection is ambiguous |
-| `5` | A verification layer failed, or the Repository is not deliverable |
-| `6` | Explicit Repository or Dist is not configured |
+| `2` | Usage error, workspace not found, or implicit repository selection is ambiguous |
+| `5` | A verification layer failed, or the repository is not deliverable |
+| `6` | Explicit repository or Dist is not configured |
 {.wide .expand}
 
 ## See also
 
 - [`sow status`](/docs/command/status/) — cheap state query
-- [`sow build`](/docs/command/build/) — build indexes from Desired state
-- [Exit Codes](/docs/reference/exit-codes/) — why a dirty Repository maps to `5`
+- [`sow build`](/docs/command/build/) — build indexes from desired state
+- [Exit Codes](/docs/reference/exit-codes/) — why a dirty repository maps to `5`
 - [Observability & Audit](/docs/feature/audit/) — using checks and the log together

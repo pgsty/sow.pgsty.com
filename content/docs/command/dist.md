@@ -3,7 +3,7 @@ title: "sow dist"
 linkTitle: "dist"
 description: "Create, list, inspect, and remove Dists, the RPM or DEB package sets that clients install from."
 categories: [Command]
-tags: [cli, dist, managed]
+tags: [cli, dist, standard-repository]
 url: "/docs/command/dist/"
 aliases: ["/docs/reference/cli/dist/"]
 weight: 500
@@ -12,7 +12,8 @@ icon: fa-solid fa-layer-group
 
 A Dist is the package set that clients see as one distribution, such as `el9` or `trixie`. It is
 either RPM or DEB, has its own architecture views, policy (`limit`, `exclude`), and indexes under
-`dists/`, and shares its Repository's `pool/` with the other Dists. `sow dist` creates, lists,
+`dists/`, and shares the `pool/` of its [standard repository](/docs/feature/managed/) with the
+other Dists. `sow dist` creates, lists,
 inspects, and removes Dists. To change a Dist's architectures or policy, edit `sow.yml`, then run
 [`sow config check`](/docs/command/config/) and [`sow build`](/docs/command/build/).
 
@@ -30,7 +31,7 @@ signing, or recovery of an interrupted operation. `dist ls` and `dist show` do n
 
 ## Examples
 
-Create an RPM Dist and a DEB Dist in one Repository:
+Create an RPM Dist and a DEB Dist in one repository:
 
 ```bash
 sow dist new el9 --format rpm -r pgsql
@@ -54,13 +55,13 @@ sow dist ls -r pgsql --json | jq -r '.result.dists[] | select(.dirty) | .name'
 
 ## Naming
 
-Dist names follow the Repository rule: `[a-z0-9][a-z0-9._-]*`, excluding `.`, `..`, `.sow`, `pool`,
+Dist names follow the repository rule: `[a-z0-9][a-z0-9._-]*`, excluding `.`, `..`, `.sow`, `pool`,
 and `dists`. Choose names that identify your distributions or channels, such as `el9`, `trixie`, or
 `el9-beta`; SOW infers neither format nor policy from the name.
 
 ## sow dist ls
 
-Lists the selected Repository's Dists. Read-only.
+Lists the selected repository's Dists. Read-only.
 
 ```console
 sow dist ls -r pigsty
@@ -69,7 +70,7 @@ el9	rpm	x86_64,aarch64	0	0	1	false	[]
 trixie	deb	x86_64,aarch64	0	0	2	false	[]
 ```
 
-`DESIRED` and `BUILT` count memberships. When the Desired state has moved ahead of the last build,
+`DESIRED` and `BUILT` count memberships. When the desired state has moved ahead of the last build,
 `DIRTY_REASONS` says why:
 
 ```console
@@ -78,7 +79,7 @@ NAME	FORMAT	ARCHITECTURES	DESIRED	BUILT	GENERATION	DIRTY	DIRTY_REASONS
 el9	rpm	x86_64,aarch64	2	1	4	true	["Desired and Built membership sets differ"]
 ```
 
-Pending Repository maintenance can also make a Dist dirty while the counts match, so read
+Pending repository maintenance can also make a Dist dirty while the counts match, so read
 `dirty_reasons` and [`sow status`](/docs/command/status/) before treating a Dist as ready to deliver.
 
 | Flag | Description | Default |
@@ -217,8 +218,8 @@ removed dist el9 from pgsql
 {.wide .expand}
 
 If a configured target has published this Dist, the removal is rejected; see
-[Removing a published view](/docs/command/publish/#removing-a-published-view). A Repository's
-`protected: true` blocks only Repository deletion, so `dist rm` works on protected Repositories.
+[Removing a published view](/docs/command/publish/#removing-a-published-view). A repository's
+`protected: true` blocks only repository deletion, so `dist rm` works on protected repositories.
 
 ### Dist removal does not delete Pool bytes
 
@@ -241,16 +242,16 @@ Run [`sow gc`](/docs/command/gc/) to reclaim package files once no current or re
 |---|---|
 | `0` | Listed, created, shown or removed; or `dist new` reported an existing Dist |
 | `1` | Runtime I/O or renderer error creating the empty indexes |
-| `2` | Usage error — missing or invalid `--format`, Workspace not found, ambiguous Repository |
-| `4` | Workspace or Repository lock held and `--no-wait` given or `--timeout` expired |
-| `5` | Integrity or recovery error in the Operation Journal |
+| `2` | Usage error — missing or invalid `--format`, workspace not found, ambiguous repository |
+| `4` | Workspace or repository lock held and `--no-wait` given or `--timeout` expired |
+| `5` | Integrity or recovery error in the operation journal |
 | `6` | Invalid name, unknown Dist, format conflict with an existing name, non-empty without `-f`, or a Dist that a configured target has published |
 {.wide .expand}
 
 ## See also
 
 - [sow repo](/docs/command/repo/) — the layer above
-- [Pool & Architecture Views](/docs/feature/views/) — how one Dist becomes several client-visible views
+- [Pool & Metadata Views](/docs/feature/views/) — how one Dist becomes several client-visible views
 - [Membership Policy](/docs/feature/policy/) — configuring `limit` and `exclude`
 - [sow build](/docs/command/build/) — rebuild after a policy edit
 - [Repository Layout](/docs/reference/layout/) — the RPM and DEB `dists/` structures

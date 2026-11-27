@@ -1,15 +1,15 @@
 ---
 title: "sow build"
 linkTitle: "build"
-description: "Turn Desired state and current configuration into a new Built Generation, or finish an interrupted operation."
+description: "Turn desired state and current configuration into a new Generation, or finish an interrupted operation."
 categories: [Command]
-tags: [cli, managed, generation]
+tags: [cli, standard-repository, generation]
 url: "/docs/command/build/"
 weight: 1200
 icon: fa-solid fa-hammer
 ---
 
-`sow build` turns Desired state into a new Built Generation: it re-applies the current `limit` and
+`sow build` turns desired state into a new Generation: it re-applies the current `limit` and
 `exclude` policy, renders and signs the indexes of every affected Dist, and updates the client entry
 points last. `add` and `rm` build on their own, so you run `build` yourself after `add --skip` or
 `rm --skip`, after editing `sow.yml`, or to finish an interrupted operation. Run
@@ -25,7 +25,7 @@ sow build [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 |---|---|---|
 | `-j, --jobs N` | Parallel package inspection and render workers; at least `1` | logical CPU count |
 | `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
-| `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
+| `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
 | `-d, --dist NAME` | Build only these Dists; repeatable | all affected Dists |
 | `-T, --timeout DUR` | Maximum [lock](/docs/command/#locking) wait; `0` waits indefinitely | `0` |
 | `-N, --no-wait` | Fail immediately when the lock is held | false |
@@ -33,7 +33,7 @@ sow build [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-Without `-d`, SOW builds every affected Dist in the Repository. With `-d`, it builds only the named
+Without `-d`, SOW builds every affected Dist in the repository. With `-d`, it builds only the named
 Dists, and changes to the others stay dirty.
 
 ## Result
@@ -48,7 +48,7 @@ built repository=demo operation=2769214987359113555 dists=el9 revision=4 generat
 <span id="no-op-builds" data-td-print-local></span>
 
 When membership, relevant policy, renderer settings, and signing configuration already match the
-Built Generation, `build` is a no-op and keeps the current Generation:
+current Generation, `build` is a no-op and keeps it:
 
 ```console
 sow build -r demo -d el9
@@ -57,7 +57,7 @@ build repository=demo dists=el9 already current (noop) revision=4 generation=000
 
 ## Apply policy changes {#policy-convergence}
 
-`build` re-evaluates the current `exclude` and `limit` policy against Desired membership. Tightening
+`build` re-evaluates the current `exclude` and `limit` policy against desired membership. Tightening
 policy can remove members. Loosening it does not bring back earlier members from leftover pool files;
 run [`sow add`](/docs/command/add/) again for the packages you want to restore.
 
@@ -95,7 +95,7 @@ signing key; a key that is not usable yet makes the build fail. Keep the host cl
 
 ## Progress events
 
-Long builds append structured `build_progress` records to the Operation log. Each record has
+Long builds append structured `build_progress` records to the operation log. Each record has
 `phase`, `completed`, `total`, and `jobs`; the phases are `rendering`, `promoting_payload`,
 `publishing_dists`, `normalizing_public_tree`, and `finalizing`. Read them with
 [`sow log OPERATION`](/docs/command/log/#one-operation-in-detail).
@@ -113,9 +113,9 @@ Long builds append structured `build_progress` records to the Operation log. Eac
 |---|---|
 | `0` | Build completed, or nothing to do |
 | `1` | Renderer, signing, or filesystem failure |
-| `2` | Usage error, Workspace not found, or implicit Repository selection is ambiguous |
+| `2` | Usage error, workspace not found, or implicit repository selection is ambiguous |
 | `4` | Repository write lock unavailable |
-| `5` | Recovery cannot complete safely, or the Repository is in `error` |
+| `5` | Recovery cannot complete safely, or the repository is in `error` |
 | `6` | Explicit scope is not configured, the current configuration rejects existing state, or the build would withdraw a published entry point |
 {.wide .expand}
 

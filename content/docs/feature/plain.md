@@ -1,9 +1,9 @@
 ---
-title: "Plain Flat Repositories"
-linkTitle: "Plain Flat Repositories"
-description: "Turn an existing directory of RPM and DEB files into a YUM and APT repository with no configuration or database, keep it current by rerunning one command, and prune or sign RPMs."
+title: "Simple Repositories"
+linkTitle: "Simple Repositories"
+description: "A simple repository is a directory of RPM and DEB files that sow create indexes in place, with no configuration or database: create it, keep it current by rerunning one command, and prune or sign RPMs."
 categories: [Feature]
-tags: [plain, rpm, deb]
+tags: [simple-repository, rpm, deb]
 url: "/docs/feature/plain/"
 weight: 200
 icon: fa-solid fa-folder-open
@@ -14,12 +14,14 @@ for hosts without Internet access, or a repository that `createrepo_c` has maint
 years. What you need is for `dnf` and `apt` to install from it, without adopting a
 configuration file, a database, or a new directory layout.
 
-`sow create DIR` does that. It reads each package once, writes YUM and APT indexes beside
-the packages, and keeps no other state: the files in the directory are the repository.
-Because the indexes depend only on the package bytes and the options you pass, running the
-command again is always the right move. On an unchanged directory it changes nothing; after
-you add or remove files it brings the indexes up to date; after an interruption it rebuilds
-whatever was left incomplete.
+A **simple repository** gives you exactly that. It is a directory of RPM and DEB files that
+`sow create` indexes in place: SOW reads each package once, writes YUM and APT indexes beside the
+packages, and keeps no other state, so the directory is the whole repository. Because the
+indexes depend only on the package bytes and the options you pass, running the command
+again is always the right move. On an unchanged directory it changes nothing; after you add
+or remove files it brings the indexes up to date; after an interruption it rebuilds whatever
+was left incomplete. [Core concepts](/docs/start/concepts/#plain-or-managed) compares it with
+a standard repository.
 
 <span id="the-one-pass-pipeline" data-td-print-local></span>
 <span id="what-the-final-stat-check-proves" data-td-print-local></span>
@@ -108,11 +110,13 @@ indexed; use `sow prune` to keep only the newest.
 
 Index entries point at packages by relative path: an RPM location is the bare file name and
 a DEB `Filename` is `./<file name>`. The directory therefore works at any URL, as long as
-indexes and packages stay together.
+indexes and packages stay together. A YUM `baseurl` names the directory itself; on the APT
+side it is a flat APT repository with no `dists/` hierarchy, so the source line has the form
+`deb URL ./`.
 
 When the last package of a format leaves the directory, SOW deletes that format's indexes.
-A plain `sow create` never touches package files or unrelated files; only `--pigsty` deletes
-packages and only `--sign-with` replaces RPMs. Generated directories get mode `0755` and
+Without options, `sow create` never touches package files or unrelated files; only `--pigsty`
+deletes packages and only `--sign-with` replaces RPMs. Generated directories get mode `0755` and
 generated files `0644`.
 
 ## Publication time for EL7 clients {#publication-time}
@@ -136,7 +140,7 @@ choose the starting value.
 
 ## Pigsty cleanup and completion marker
 
-`--pigsty` builds the flat repositories that Pigsty uses. It adds a fixed cleanup and a
+`--pigsty` builds the simple repositories that Pigsty uses. It adds a fixed cleanup and a
 completion marker that consumers can wait for:
 
 ```bash
@@ -178,10 +182,10 @@ For a protected key, pass `--passfile PATH` or set `SOW_GPG_PASSFILE`; neither e
 signing without `--sign-with`. See [Password files](/docs/reference/config/#passfile) for
 the file format.
 
-Plain mode does not sign repository metadata, and it leaves an existing
+A simple repository has no metadata signing, and `sow create` leaves an existing
 `repodata/repomd.xml.asc` untouched. If clients verify that signature, sign the new
 `repomd.xml` yourself after each run. For signed metadata and a package-signing policy, use
-Managed mode; see [Signing](/docs/feature/signing/).
+a standard repository; see [Signing model](/docs/feature/signing/).
 
 <span id="publication-and-interruption-semantics" data-td-print-local></span>
 
@@ -195,8 +199,8 @@ Recovery is the same command: rerun it, and SOW removes its stale temporary file
 rebuilds from the packages currently in the directory. There is no journal, so the
 `recovered` result field is always `false`. If clients read the directory while you
 rebuild, build in a separate directory and switch the finished directory into service. When
-you need journaled recovery, recorded membership, and build history, use
-[Managed mode](/docs/feature/managed/).
+you need journaled recovery, recorded membership, and build history, use a
+[standard repository](/docs/feature/managed/).
 
 ## Details {#details}
 
@@ -236,8 +240,8 @@ clients with older cached indexes is up to you. See
 
 Both cases exit with code `6`:
 
-- The directory is inside a Managed workspace, that is, it or an ancestor holds `.sow/`
-  together with `sow.yml` or `sow.yaml`.
+- The directory is inside a workspace, that is, it or an ancestor holds `.sow/` together
+  with `sow.yml` or `sow.yaml`.
 - The directory contains `repo_complete`, or the `.sow-prune-repo-complete` marker that an
   interrupted `sow prune` leaves, and `--pigsty` is not set.
 

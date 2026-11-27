@@ -9,7 +9,7 @@ weight: 1700
 icon: fa-solid fa-recycle
 ---
 
-SOW 不会在文件刚失去“当前”身份时就删除它。只要还有构建、保留的构建快照、发布记录或恢复记录需要，旧包就留在
+SOW 不会在文件刚失去“当前”身份时就删除它。只要还有构建、保留的构建快照（Generation）、发布记录或恢复记录需要，旧包就留在
 本地包池中；被替换的文件也会留在发布目标上，直到客户端缓存过期。`sow gc` 负责删除已经没有任何东西需要的文件：
 不带参数时回收本地包池，带 `TARGET` 时清理该发布目标。
 
@@ -39,7 +39,7 @@ sow gc TARGET [--delete] [-C|--workdir DIR]         [-T|--timeout DUR | -N|--no-
 
 本地 GC 删除没有任何记录引用的包池文件。只要以下任意一项还需要某个包，它就会保留：
 
-- 当前的期望成员或已构建成员，以及为仍持有旧索引的客户端保留的上一次已构建成员；
+- 当前的期望成员或构建成员，以及为仍持有旧索引的客户端保留的上一次构建成员；
 - 显式的 [`retain`](/zh/docs/command/retain/) 记录；
 - 恢复记录与未结束的操作；
 - 发布记录：进行中的发布尝试，以及目标 GC 尚未处理完的发布；
@@ -137,4 +137,4 @@ target gc demo/local: no due maintenance (noop)
 
 - [`sow retain`](/zh/docs/command/retain/) —— 保护某个构建快照的包文件不被本地 GC 回收
 - [`sow publish`](/zh/docs/command/publish/) —— 创建目标检查点与宽限截止时间
-- [发布模型](/zh/blog/design/publication/) —— 存储类型保证与缓存宽限期
+- [发布与恢复](/zh/blog/design/publication/) —— 存储类型保证与缓存宽限期

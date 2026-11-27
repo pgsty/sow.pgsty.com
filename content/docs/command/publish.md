@@ -1,7 +1,7 @@
 ---
 title: "sow publish"
 linkTitle: "publish"
-description: "Deliver the current Built Generation to a filesystem or R2 target in an order that keeps clients working, with resume and abort."
+description: "Deliver the current Generation to a filesystem or R2 target in an order that keeps clients working, with resume and abort."
 categories: [Command]
 tags: [cli, publish, object-storage, filesystem]
 url: "/docs/command/publish/"
@@ -9,13 +9,13 @@ weight: 1500
 icon: fa-solid fa-cloud-arrow-up
 ---
 
-`sow publish` delivers the current Built Generation to a target configured under `targets:` in
+`sow publish` delivers the current Generation to a target configured under `targets:` in
 `sow.yml`: a directory behind a web server, or an R2 bucket. It sends only what changed since the
 target's last publication, in an order that never leaves an index pointing at a file that is not
 there yet, then reads the result back through the public URL and records a checkpoint. Old files stay
 on the target until client caches have expired, and an interrupted run resumes where it stopped. Use
-it for every update to a configured target; to copy a Repository to an isolated host instead, see
-[Serve and publish](/docs/tutorial/serving/).
+it for every update to a configured target; to copy a repository to an isolated host instead, see
+[Serve and Publish Repositories](/docs/tutorial/serving/).
 
 ## Synopsis
 
@@ -23,7 +23,7 @@ it for every update to a configured target; to copy a Repository to an isolated 
 sow publish TARGET [--abort | --rebind] [-C|--workdir DIR] [-T|--timeout DUR | -N|--no-wait] [--json] [--passfile PATH]
 ```
 
-`TARGET` names a configured `filesystem` or `r2` target. The target already names its Repository, so
+`TARGET` names a configured `filesystem` or `r2` target. The target already names its repository, so
 `publish` takes no `-r`.
 
 | Flag | Meaning | Default |
@@ -49,7 +49,7 @@ sow publish TARGET [--abort | --rebind] [-C|--workdir DIR] [-T|--timeout DUR | -
 2. Make `public_endpoint` serve the published files (a web server root or bucket access), because
    SOW verifies every publication through it.
 3. Run `sow build` and [`sow check`](/docs/command/check/). `publish` always sends the latest
-   completed Built Generation, so a dirty Repository publishes its last build without the unbuilt
+   completed Generation, so a dirty repository publishes its last build without the unbuilt
    changes.
 
 ## Publication protocol
@@ -70,7 +70,7 @@ changes those last. Each run:
 
 While step 5 runs, different views can briefly serve indexes from different builds, and a detached
 signature changes in a separate write from its index, so a client may need to retry one refresh.
-The [Publication Model](/blog/design/publication/) has the per-format order.
+The design record [Publication & Recovery](/blog/design/publication/) gives the per-format order.
 
 ```console
 sow publish local
@@ -106,7 +106,7 @@ removes only private staging files. Without an attempt in progress, `--abort` ex
 
 ## Change target settings {#rebind-mutable-target-settings}
 
-The first publication binds the target to its Repository and storage location. If you later change
+The first publication binds the target to its repository and storage location. If you later change
 the target's name, `public_endpoint`, or `max_cache_ttl` in `sow.yml`, `publish` stops with exit
 `1` until you confirm the change:
 
@@ -151,7 +151,7 @@ To remove the view anyway, retire the target first:
 2. Run `sow config check`.
 3. Remove the view locally, for example with `sow dist rm el8`.
 
-The old remote files and the publication history stay untouched. To publish the reduced Repository,
+The old remote files and the publication history stay untouched. To publish the reduced repository,
 configure a new target with a different storage prefix and move clients to it.
 
 ## Details
@@ -178,7 +178,7 @@ still moving data does not time out.
 
 ### Filesystem target paths
 
-SOW rejects a filesystem target that overlaps the Repository or the private `.sow/` directory. It
+SOW rejects a filesystem target that overlaps the repository or the private `.sow/` directory. It
 checks only the selected target's prospective path, so sibling targets that share a parent
 directory, such as `/srv/www/pgsql` and `/srv/www/pigsty`, do not block each other.
 
@@ -190,11 +190,11 @@ see [Troubleshooting](/docs/reference/troubleshooting/).
 
 ### Other preconditions
 
-- `publish` first finishes any interrupted local operation in the Repository. If that recovery must
-  re-sign metadata, pass `--passfile`; publishing an already built Generation signs nothing.
+- `publish` first finishes any interrupted local operation in the repository. If that recovery must
+  re-sign metadata, pass `--passfile`; publishing an existing Generation signs nothing.
 - If an earlier `sow gc TARGET` stopped with a report in progress, `publish` exits `5` and asks you
   to resume that GC first.
-- A Repository that was never built, or that is in the middle of a layout migration, cannot be
+- A repository that was never built, or that is in the middle of a layout migration, cannot be
   published (exit `5`).
 
 ## Exit behavior
@@ -203,7 +203,7 @@ see [Troubleshooting](/docs/reference/troubleshooting/).
 |---|---|
 | `0` | Publication completed, or the target was already current |
 | `1` | Filesystem, provider, network, or verification failure, or a target binding conflict (including a change that needs `--rebind`) |
-| `2` | Usage error, Workspace discovery error, or invalid `sow.yml` |
+| `2` | Usage error, workspace discovery error, or invalid `sow.yml` |
 | `4` | Repository write lock unavailable |
 | `5` | Source is not deliverable, recovery evidence is inconsistent, or an unfinished target GC must be resumed first |
 | `6` | Target is missing or unsafe, `--abort` has no eligible attempt, or another safety precondition rejects the request |
@@ -211,7 +211,7 @@ see [Troubleshooting](/docs/reference/troubleshooting/).
 
 ## See also
 
-- [`sow status`](/docs/command/status/) and [`sow check`](/docs/command/check/) — confirm the Built Generation is the one you mean to deliver
+- [`sow status`](/docs/command/status/) and [`sow check`](/docs/command/check/) — confirm the current Generation is the one you mean to deliver
 - [`sow gc`](/docs/command/gc/) — remove superseded files from the target after cache grace
 - [`sow.yml` targets](/docs/reference/config/#publication-targets) — provider configuration
-- [Publication Model](/blog/design/publication/) — phases, recovery, and cache grace in depth
+- [Publication & Recovery](/blog/design/publication/) — phases, recovery, and cache grace in depth

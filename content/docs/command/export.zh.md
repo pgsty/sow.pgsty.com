@@ -9,8 +9,9 @@ weight: 1800
 icon: fa-solid fa-file-export
 ---
 
-`sow export rpm-leaf` 把一个 RPM Dist 的某个架构写到单独的目录里：软件包复制到该目录下，元数据中的包路径改写为
-本地 `pool/...` 路径。Managed RPM 视图通过上级相对路径引用共享包池中的包，有些工具不接受这种写法，例如默认的
+`sow export rpm-leaf` 把[标准仓库](/zh/docs/start/concepts/#plain-or-managed)中一个 RPM Dist 的某个架构写到单独的目录里：
+软件包复制到该目录下，元数据中的包路径改写为本地 `pool/...` 路径。在仓库内部，架构视图通过上级相对路径引用共享
+包池中的包，有些工具不接受这种写法，例如默认的
 `dnf reposync` 不允许写到单个仓库目录之外。工具需要自包含目录时，就用导出。要对外提供仓库本身，用
 [`sow publish`](/zh/docs/command/publish/)。
 
@@ -62,7 +63,7 @@ exported RPM leaf el9/x86_64 generation=00000000000000000012 method=copy package
 
 ## 源仓库要求 {#source-requirements}
 
-源仓库必须为 clean、有已完成的构建快照，且没有未完成的操作，否则导出返回 `5`。所请求的视图必须属于该构建快照。
+源仓库必须有已完成的构建快照（Generation），没有未完成的操作，也没有等待构建的成员变更（例如 `add --skip` 之后），否则导出返回 `5`。只改了 `sow.yml`、等待重新构建时不受影响：`sow status` 显示 `dirty`，导出使用的是上一次构建。所请求的视图必须属于该构建快照。
 
 后续构建没有改动的 Dist 无需重新构建也能导出，因为它未变化的视图会沿用到当前构建快照。导出物记录当前仓库的
 构建快照编号；已签名的视图使用该构建快照记录的签名身份签名，元数据签名采用该 Dist 记录的构建发布时间。
@@ -88,7 +89,7 @@ exported RPM leaf el9/x86_64 generation=00000000000000000012 method=copy package
 | `0` | 独立 RPM 仓库导出完成 |
 | `1` | 文件系统、复制、硬链接或元数据写入错误 |
 | `2` | 语法错误、Dist 或架构格式无效、工作区发现错误或隐式仓库选择有歧义 |
-| `5` | 源仓库不是 clean 或有未完成的操作，或其构建快照、状态不一致 |
+| `5` | 源仓库有未构建的成员变更或未完成的操作，或其构建快照、状态不一致 |
 | `6` | 显式仓库未配置、Dist 不是 RPM、视图或签名者不可用，或 `DIR` 不安全、非空、重叠、父目录不存在 |
 {.wide .expand}
 
@@ -96,4 +97,4 @@ exported RPM leaf el9/x86_64 generation=00000000000000000012 method=copy package
 
 - [平台与集成](/zh/docs/reference/compatibility/) —— 客户端与工具兼容性
 - [仓库布局](/zh/docs/reference/layout/) —— 源目录与导出边界
-- [`sow publish`](/zh/docs/command/publish/) —— 向已配置目标交付
+- [`sow publish`](/zh/docs/command/publish/) —— 把整个仓库交付到已配置的目标

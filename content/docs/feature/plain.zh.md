@@ -1,9 +1,9 @@
 ---
-title: "Plain 平面仓库"
-linkTitle: "Plain 平面仓库"
-description: "不要配置文件、不要数据库，把现成的 RPM 与 DEB 目录变成 YUM 与 APT 仓库；重跑一条命令即可保持更新，还能清理旧版 RPM、为 RPM 签名。"
+title: "简易仓库"
+linkTitle: "简易仓库"
+description: "简易仓库就是一个由 sow create 原地生成索引的 RPM 与 DEB 目录，不要配置文件、不要数据库：如何创建，如何重跑一条命令保持更新，以及清理旧版 RPM、为 RPM 签名。"
 categories: [Feature]
-tags: [plain, rpm, deb]
+tags: [simple-repository, rpm, deb]
 url: "/zh/docs/feature/plain/"
 weight: 200
 icon: fa-solid fa-folder-open
@@ -12,8 +12,10 @@ icon: fa-solid fa-folder-open
 很多时候软件包早就放在一个目录里了：CI 任务的产物、给断网主机准备的离线包，或者一个用 `createrepo_c` 维护了好几年的仓库。
 你要的只是让 `dnf` 和 `apt` 能从这里安装，而不想为此引入配置文件、数据库或新的目录结构。
 
-`sow create DIR` 做的就是这件事。它把每个包读一遍，在包旁边写出 YUM 与 APT 索引，除此之外不保存任何状态：目录里的文件就是仓库本身。
-索引只取决于包的内容和你传入的选项，所以再跑一遍永远是对的：目录没变，它什么也不改；增删了文件，它把索引更新到位；中途被打断，它把没写完的部分重建出来。
+**简易仓库** 正是为此而设：它就是一个由 `sow create` 原地生成索引的 RPM 与 DEB 目录。SOW 把每个包读一遍，在包旁边写出 YUM 与 APT 索引，
+除此之外不保存任何状态，所以目录就是仓库的全部。索引只取决于包的内容和你传入的选项，所以再跑一遍永远是对的：
+目录没变，它什么也不改；增删了文件，它把索引更新到位；中途被打断，它把没写完的部分重建出来。
+它与标准仓库的对比见[核心概念](/zh/docs/start/concepts/#plain-or-managed)。
 
 <span id="单遍流水线" data-td-print-local></span>
 <span id="最终-stat-校验保证什么" data-td-print-local></span>
@@ -89,10 +91,11 @@ SOW 只读取目录顶层以 `.rpm` 或 `.deb` 结尾的文件（指向包文件
 {.wide .expand}
 
 索引用相对路径指向包文件：RPM 的 location 就是文件名，DEB 的 `Filename` 是 `./<文件名>`。
-因此只要索引和包放在一起，目录挂在哪个 URL 下都能用。
+因此只要索引和包放在一起，目录挂在哪个 URL 下都能用。YUM 的 `baseurl` 直接指向这个目录；
+APT 这边则是 flat 格式的 APT 仓库，即没有 `dists/` 层级的扁平布局，源配置写成 `deb URL ./` 的形式。
 
 某种格式的最后一个包离开目录后，SOW 会删除该格式的索引。
-普通的 `sow create` 从不改动包文件和无关文件；只有 `--pigsty` 会删除包，只有 `--sign-with` 会替换 RPM。
+不带选项的 `sow create` 从不改动包文件和无关文件；只有 `--pigsty` 会删除包，只有 `--sign-with` 会替换 RPM。
 生成的目录权限为 `0755`，生成的文件为 `0644`。
 
 ## 面向 EL7 客户端的发布时间 {#publication-time}
@@ -112,7 +115,7 @@ sow create /srv/offline --metadata-timestamp 1791849600
 
 ## Pigsty 清理与完成标记 {#pigsty-cleanup-and-completion-marker}
 
-`--pigsty` 用于构建 Pigsty 使用的平面仓库。它在普通构建之外增加一套固定的清理规则，以及一个可供使用方等待的完成标记：
+`--pigsty` 用于构建 Pigsty 使用的简易仓库。它在普通构建之外增加一套固定的清理规则，以及一个可供使用方等待的完成标记：
 
 ```bash
 sow create /srv/offline --pigsty
@@ -144,8 +147,8 @@ sow create /srv/offline --sign-with 6D5C5A26C36B1F73
 密钥有口令时，传入 `--passfile PATH` 或设置 `SOW_GPG_PASSFILE`；两者都不会自行开启签名，仍需 `--sign-with`。
 文件格式见[口令文件](/zh/docs/reference/config/#passfile)。
 
-Plain 模式不签仓库元数据，也不会动已有的 `repodata/repomd.xml.asc`。如果客户端校验这个签名，每次运行后要自己为新的 `repomd.xml` 签名。
-需要元数据签名和包签名策略时，使用 Managed 模式，见[签名](/zh/docs/feature/signing/)。
+简易仓库没有元数据签名，`sow create` 也不会动已有的 `repodata/repomd.xml.asc`。如果客户端校验这个签名，每次运行后要自己为新的 `repomd.xml` 签名。
+需要元数据签名和包签名策略时，使用标准仓库，见[签名模型](/zh/docs/feature/signing/)。
 
 <span id="发布与中断语义" data-td-print-local></span>
 <span id="构建中断" data-td-print-local></span>
@@ -156,8 +159,8 @@ SOW 会先在暂存目录里生成并检查全部索引，然后才动公开文�
 中途被打断，索引可能新旧混杂或者不完整。
 
 恢复办法就是同一条命令：重跑一遍，SOW 会清掉自己留下的临时文件，按目录里当前的包重建索引。
-Plain 模式没有操作日志，结果字段 `recovered` 始终为 `false`。如果重建期间有客户端在读这个目录，
-就在另一个目录里构建，完成后把整个目录切换上线。需要日志式恢复、成员记录和构建历史时，使用 [Managed 模式](/zh/docs/feature/managed/)。
+简易仓库没有操作日志，结果字段 `recovered` 始终为 `false`。如果重建期间有客户端在读这个目录，
+就在另一个目录里构建，完成后把整个目录切换上线。需要日志式恢复、成员记录和构建历史时，使用[标准仓库](/zh/docs/feature/managed/)。
 
 ## 细节 {#details}
 
@@ -187,7 +190,7 @@ SOW 保留当前与紧邻上一份 `repomd.xml` 所引用的、以校验和命�
 
 以下两种情况都以退出码 `6` 结束：
 
-- 目录位于 Managed 工作区内，即它本身或某个上级目录同时含有 `.sow/` 和 `sow.yml`（或 `sow.yaml`）。
+- 目录位于工作区内，即它本身或某个上级目录同时含有 `.sow/` 和 `sow.yml`（或 `sow.yaml`）。
 - 目录里有 `repo_complete`，或者被中断的 `sow prune` 留下的 `.sow-prune-repo-complete` 标记，而命令没有带 `--pigsty`。
 
 <span id="锁与适用范围" data-td-print-local></span>
@@ -195,7 +198,7 @@ SOW 保留当前与紧邻上一份 `repomd.xml` 所引用的、以校验和命�
 
 ### 并发命令 {#concurrent-commands}
 
-`sow create` 与 `sow prune` 会锁定目标目录，父目录的锁只在绑定目标时短暂持有，所以相邻的平面目录可以同时构建，互不阻塞。
+`sow create` 与 `sow prune` 会锁定目标目录，父目录的锁只在绑定目标时短暂持有，所以相邻的目录可以同时构建，互不阻塞。
 同一目录上后来的命令默认会一直等锁；`-N` 立即失败，`-T 30s` 最多等 30 秒，拿不到锁时都返回退出码 `4`。
 
 <span id="继续阅读" data-td-print-local></span>

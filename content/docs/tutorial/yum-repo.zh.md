@@ -1,17 +1,17 @@
 ---
 title: "搭建 YUM 仓库"
 linkTitle: "搭建 YUM 仓库"
-description: "创建带版本策略的 Managed RPM 仓库，用 dnf 从中安装软件包，并持续更新。"
+description: "构建带版本策略的 YUM 标准仓库，用 dnf 从中安装软件包，并持续更新。"
 categories: [Tutorial]
-tags: [yum, rpm, managed, dist]
+tags: [yum, rpm, standard-repository, dist]
 url: "/zh/docs/tutorial/yum-repo/"
 weight: 100
 icon: fa-solid fa-box-open
 ---
 
 你为 EL 主机构建或收集了一批 RPM，希望 `dnf install` 能从自己的仓库安装，并且以后每次更新之后也照样能用。
-本教程创建一个 Managed YUM 仓库：一个名为 `el9` 的软件包集合，带 `x86_64` 与 `aarch64` 两套索引，共用同一个包池；
-一条只保留最新版本、剔除调试包的策略；以及一个从中安装软件包的 `dnf` 客户端。
+本教程构建一个 YUM [标准仓库](/zh/docs/start/concepts/#plain-or-managed)，由 SOW 在工作区中维护：一个名为 `el9` 的软件包集合，
+带 `x86_64` 与 `aarch64` 两套索引，共用同一个包池；一条只保留最新版本、剔除调试包的策略；以及一个从中安装软件包的 `dnf` 客户端。
 
 需要准备：
 
@@ -34,7 +34,8 @@ sow repo new pigsty
 sow dist new el9 --format rpm -r pigsty
 ```
 
-`pigsty` 是仓库，也就是之后要对外提供的那棵目录树。`el9` 是一个 Dist：一组 RPM 软件包，每个架构各有一套索引。
+`sow init` 把 `/srv/sow` 变成工作区，里面放着 `sow.yml` 与私有状态。`pigsty` 是其中的标准仓库，也就是之后要对外提供的那棵目录树。
+`el9` 是一个 Dist：一组 RPM 软件包，每个架构各有一套索引。
 
 <span id="2-配置成员策略" data-td-print-local></span>
 
@@ -133,7 +134,7 @@ dnf --disablerepo='*' --enablerepo=pigsty-el9 list available
 
 ## 发布或导出 {#6-publish-or-export}
 
-要让其他主机访问，用 [`sow publish`](/zh/docs/tutorial/serving/) 发布到 filesystem 或 R2 目标。它按客户端需要的顺序上传软件包与元数据。
+要让其他主机访问，用 [`sow publish`](/zh/docs/tutorial/serving/) 发布到 filesystem 或 R2 类型的发布目标。它按客户端需要的顺序上传软件包与元数据。
 向隔离主机手工交付的步骤也在该教程中。
 
 部分镜像工具（包括默认的 `dnf reposync`）会拒绝向上跳到共享包池的 rpm-md 包路径。遇到这类使用方时，
@@ -144,7 +145,8 @@ mkdir -p /srv/export
 sow export rpm-leaf el9 x86_64 /srv/export/pigsty-el9-x86_64 -r pigsty
 ```
 
-目标目录必须不存在或为空，其父目录必须已经存在。该 RPM Dist 必须属于当前构建快照；混合仓库先检查[导出前提](/zh/docs/command/export/)。
+目标目录必须不存在或为空，其父目录必须已经存在。导出读取的是最近一次构建，所以有待构建的成员变更时先执行 `sow build`，否则会以退出码 `5` 失败。
+完整要求见 [`sow export`](/zh/docs/command/export/)。
 导出默认复制软件包文件。`--hardlink` 只能在同一文件系统内使用，此时导出文件与包池共享存储，应保持只读。
 
 {{% /steps %}}

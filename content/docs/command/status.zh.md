@@ -3,7 +3,7 @@ title: "sow status"
 linkTitle: "status"
 description: "根据已记录状态判断仓库是否需要构建、有多少待构建数据、是否被锁定。"
 categories: [Command]
-tags: [cli, managed, audit]
+tags: [cli, standard-repository, audit]
 url: "/zh/docs/command/status/"
 weight: 1100
 icon: fa-solid fa-gauge-high
@@ -41,8 +41,8 @@ repository=demo status=dirty ready_to_copy=false revision=2 generation=3 dirty_d
 | `status` | 仓库状态，见[仓库状态](#repository-states) |
 | `ready_to_copy` | 已记录状态可交付时为 `true`；文件本身仍需 `check` 校验 |
 | `revision` | 期望状态修订号，期望状态每变化一次就增加 |
-| `generation` | 当前构建快照 |
-| `dirty_dists` | 期望状态与已构建状态不一致的 Dist；clean 时为空 |
+| `generation` | 当前构建快照（Generation） |
+| `dirty_dists` | 期望状态与构建状态不一致的 Dist；clean 时为空 |
 | `pending` | 待构建区中软件包的数量与字节数 |
 | `locked` | 是否有写操作持有仓库锁 |
 {.wide .expand}
@@ -82,7 +82,7 @@ SOW 把你要求的软件包集合记为期望状态，把上一次构建的结�
 
 | 状态 | 含义 | 下一步 |
 |---|---|---|
-| `clean` | 期望状态与已构建状态一致 | 复制仓库前运行 `check` |
+| `clean` | 期望状态与构建状态一致 | 复制仓库前运行 `check` |
 | `dirty` | 两者不一致，常见于 `--skip` 或修改配置之后 | 运行 `build` 应用变更 |
 | `recovering` | 本地仓库操作被中断 | 运行 `build` 完成恢复 |
 | `error` | 状态、文件或恢复记录需要处理 | 查看 `dirty_reasons`，再运行 `check` 与 `log` |
@@ -106,7 +106,7 @@ SOW 把你要求的软件包集合记为期望状态，把上一次构建的结�
 
 ### 未完成的操作 {#unfinished-operations}
 
-存在未完成的维护操作时，即使期望成员与已构建成员相同，受影响的 Dist 也会显示为 dirty；`dist ls` 和
+存在未完成的维护操作时，即使期望成员与构建成员相同，受影响的 Dist 也会显示为 dirty；`dist ls` 和
 `dist show` 报告同样的状态。查看 `dirty_reasons` 和待处理的操作，再运行它给出的恢复命令。SOW 按待处理
 状态而不是时间戳顺序找出未完成的操作，因此系统时钟回拨也不会把它藏在更早完成的记录后面。
 

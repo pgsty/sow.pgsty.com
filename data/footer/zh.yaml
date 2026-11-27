@@ -6,8 +6,8 @@ columns:
   - title: 产品
     links:
       - { label: 上手, url: docs/start/ }
-      - { label: 平面模式, url: docs/feature/plain/ }
-      - { label: 托管模式, url: docs/feature/managed/ }
+      - { label: 简易仓库, url: docs/feature/plain/ }
+      - { label: 标准仓库, url: docs/feature/managed/ }
       - { label: 下载, url: download/ }
   - title: 文档
     links:
