@@ -1,7 +1,7 @@
 ---
 title: "sow create"
 linkTitle: "create"
-description: "Generate RPM and DEB indexes beside package files."
+description: "Turn a directory of RPM and DEB files into a YUM/APT repository: options, scan rules, Pigsty cleanup, RPM signing, and exit codes."
 categories: [Command]
 tags: [cli, plain, rpm, deb]
 url: "/docs/command/create/"
@@ -10,7 +10,12 @@ weight: 100
 icon: fa-solid fa-folder-tree
 ---
 
-`sow create` writes RPM and DEB indexes beside the package files in a directory. Use it for a flat repository that does not need a managed Workspace. `DIR` defaults to the current directory.
+`sow create` writes YUM and APT indexes next to the packages in one directory, so `dnf` and `apt`
+can install from it directly. Reach for it when the directory itself is the repository: an offline
+bundle, a mirror you fill by other means, or a replacement for a `createrepo_c` script. It indexes
+every valid version it finds and keeps no build history; use [`sow prune`](/docs/command/prune/) to
+drop superseded RPMs, and a [Managed workspace](/docs/command/init/) when you need several Dists,
+version limits, build history, or publication.
 
 ## Synopsis
 
@@ -18,21 +23,9 @@ icon: fa-solid fa-folder-tree
 sow create [DIR] [-j N] [--metadata-timestamp SECONDS] [--pigsty] [--strict] [-S KEY [--overwrite] [--passfile PATH]] [-T DUR | -N] [--json]
 ```
 
-`--passfile PATH` requires `--sign-with`; `SOW_GPG_PASSFILE` supplies a default password-file path but does not enable signing by itself. Use one nonempty line: SOW strips an optional UTF-8 BOM and one final LF or CRLF without trimming whitespace. Regular files, symlinks, and named pipes (2-second writer deadline) are supported. Relative paths start at the current directory, and SOW searches no default location. See [Password files](/docs/reference/config/#passfile).
-
-`sow create` replaces an existing `repomd.xml`. SOW does not carry independent metadata such as groups (`comps`), updateinfo, or modules into the new index. From SOW 0.7.0, `create` reports those data types as a warning on standard error in human output, or in the `dropped_metadata` result field with `--json`. It does not report alternate package-index encodings (`*_db`, `*_zck`). This keeps existing repositories rebuildable, including EL8/9 repositories that Pigsty v4.4.0 built with legacy module metadata. If clients still need the dropped records, keep maintaining that repository with the tool that produced them. [`sow prune`](/docs/command/prune/) rejects such an index instead.
-
-Type reporting requires a readable, valid prior index within the 16 MiB inspection limit. Create can still replace an oversized or malformed index without listing its data types; prune rejects an oversized prior index.
-
-Use [`sow prune`](/docs/command/prune/) to keep only the latest version per package name and architecture in a flat RPM repository.
-
-## Description
-
-`create` reads the top-level regular package files in `DIR`. For RPMs, it generates `repodata/`. For DEBs, it generates `Packages` and `Packages.gz`. A mixed directory gets both formats. Architectures come from the package headers; Plain mode accepts all architectures found in the packages.
-
-Indexes use relative package paths: the filename for RPM, and `./<filename>` for DEB. Serve the package directory through HTTP or use it as a local `file://` source.
-
-By default, `create` updates its indexes and preserves the package files. `--pigsty` can delete matching packages, and `--sign-with` can replace RPMs with signed copies.
+`DIR` defaults to the current directory. `--passfile` requires `--sign-with`, and
+`SOW_GPG_PASSFILE` alone does not turn signing on; see [Password files](/docs/reference/config/#passfile)
+for the file format.
 
 ## Options
 
@@ -51,82 +44,165 @@ By default, `create` updates its indexes and preserves the package files. `--pig
 | `-h, --help` | Show help | — |
 {.wide .expand}
 
-## Scan rules
+## Examples
 
-- SOW considers only top-level regular files ending in `.rpm` or `.deb`.
-- No recursion, no symlink following, no Workspace config. `create` rejects running inside a managed `.sow` workspace ancestor.
-- By default, corrupt or unreadable packages, source RPMs (`src`/`nosrc`), and coordinate conflicts (including Debian version-equivalent conflicts such as `1.0-1` vs `1.00-1`) are skipped with a warning so remaining valid packages still enter the index. With `--pigsty`, exclusion filtering runs before duplicate-filename checks.
-- If every candidate of one format fails, SOW preserves that format's previous index, history, and completion state while still publishing valid packages of the other format (including in fresh `--pigsty` directories).
-- Human output prints warnings to stderr. Successful `--json` output includes `warnings` and `skipped` in the stdout envelope and leaves stderr empty.
-- Pass `--strict` to fail before writing on any skipped package, coordinate conflict, or empty directory (without `--pigsty`).
-
-```console
-sow create /srv/empty --strict
-plain: scan /srv/empty: no supported top-level regular RPM or DEB packages
-```
-
-## Package I/O and final validation
-
-Keep the input directory unchanged while `create` runs. SOW scans the packages, then checks for file changes before replacing the indexes. A detected change returns exit code `5`. Use `--jobs` to set the number of parallel package-processing workers.
-
-## Deterministic output and idempotence
-
-Without forced package re-signing, the rendered metadata is byte-stable for a given input set
-and timestamp: gzip output is deterministic.
-`repomd.xml` carries `<revision>0</revision>` and data timestamps defaulting to `0`;
-`--metadata-timestamp` overrides the latter. Repeating the same options on an unchanged directory
-rewrites nothing and reports `noop=true`:
+Index a directory that holds both RPMs and DEBs:
 
 ```console
 sow create /srv/flat
 created /srv/flat: rpm=3 deb=1 signed=0 removed=0 marker=false noop=false recovered=false
+```
 
+```console
+ls /srv/flat
+centos-release-6-0.el6.centos.5.x86_64.rpm
+centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm
+epel-release-7-5.noarch.rpm
+libpq5_18.3-1_amd64.deb
+Packages
+Packages.gz
+repodata
+```
+
+Run it again whenever packages change. On an unchanged directory it writes nothing:
+
+```console
 sow create /srv/flat
 created /srv/flat: rpm=3 deb=1 signed=0 removed=0 marker=false noop=true recovered=false
 ```
 
-## Keep the previous RPM indexes
-
-SOW keeps the checksum-named RPM metadata referenced by the current and immediately previous `repomd.xml`.
-A client that fetched the previous index can still retrieve those metadata files after an update.
-An unchanged run does not advance this retention window.
-
-The hidden `.sow-plain-rpm-history.json` file records these references. Keep it with the directory when rebuilding a working copy.
-It is a retention record, not a recovery journal. Plain mode still recovers by rebuilding.
-
-This window does not retain removed package files or every older index.
-If client caches span several updates, keep the required packages and metadata in your publication layer.
-
-## The repo_complete gate
-
-If the directory contains `repo_complete` (or an interrupted `.sow-prune-repo-complete` marker left by `sow prune`), use `--pigsty` to refresh it with the indexes. Running without `--pigsty` returns an error:
+The same result for a script:
 
 ```console
-sow create /srv/pigsty
-plain: marker gate /srv/pigsty/repo_complete: repo_complete exists; use --pigsty or remove it explicitly before rebuilding
+sow create /srv/flat --json
+{"schema":"sow.cli/v1","command":"create","ok":true,"repository":null,"operation":null,"result":{"dir":"/srv/flat","rpm":3,"deb":1,"kept":["centos-release-6-0.el6.centos.5.x86_64.rpm","centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm","epel-release-7-5.noarch.rpm","libpq5_18.3-1_amd64.deb"],"removed":[],"marker":false,"noop":true,"recovered":false},"errors":[]}
 ```
 
-To keep using the completion marker, rerun with `--pigsty`. If you no longer use it, move the marker out of the directory first.
+Rebuild a Pigsty flat repository with eight workers and a publication time chosen from its history:
+
+```bash
+sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set the verified publication time}"
+```
+
+You record `PUBLISH_TIME` yourself, and sign the resulting `repomd.xml` if clients require it;
+see [Publication time](#publication-time-for-existing-yum-repositories).
+
+<span id="description" data-td-print-local></span>
+
+## Inputs and outputs {#scan-rules}
+
+`create` reads only the top level of `DIR`: entries ending in `.rpm` or `.deb` whose target is a
+regular file. A symlink to a package file counts; subdirectories and `sow.yml` are ignored, and
+`create` refuses to run inside a Managed workspace. Format and architecture come from each
+package header, and every architecture found is indexed.
+
+| Packages found | Indexes written |
+|---|---|
+| RPM | `repodata/` |
+| DEB | `Packages` and `Packages.gz` |
+| Both | Both sets |
+{.wide .expand}
+
+Indexes refer to packages by relative path, the file name for RPM and `./<filename>` for DEB, so
+the directory can be served over HTTP as is or used as a `file://` source. Package files stay
+untouched, except that `--pigsty` deletes matching packages and `--sign-with` replaces RPMs with
+signed copies.
+
+A bad input does not stop the run. Corrupt or unreadable files, source RPMs (`src`/`nosrc`), and
+coordinate conflicts, including Debian version-equivalent ones such as `1.0-1` and `1.00-1`, are
+skipped with a warning so the valid packages are still indexed. With `--pigsty`, the cleanup rules
+run before the duplicate-filename check. If every package of one format fails, SOW keeps that
+format's previous index, history, and completion state and still publishes the other format,
+including in a fresh `--pigsty` directory. A directory with no packages at all succeeds with a
+warning and writes nothing; with `--pigsty` it gets an empty `repo_complete`.
+
+Text output sends warnings to stderr. A successful `--json` run puts `warnings` and `skipped` in
+the stdout envelope and leaves stderr empty.
+
+Pass `--strict` to make any skipped package, coordinate conflict, or empty directory (without
+`--pigsty`) fail before anything is written. A corrupt or unreadable package then exits `1`; a
+source RPM, a coordinate conflict, or an empty directory exits `6`:
+
+```console
+sow create /srv/empty --strict
+plain: scan /srv/empty: no supported top-level RPM or DEB packages
+```
+
+## Deterministic output and idempotence
+
+For the same packages and timestamp, `create` renders byte-identical metadata, unless
+`--overwrite` re-signs the packages. Gzip output is deterministic, and `repomd.xml` carries
+`<revision>0</revision>` and data timestamps of `0` unless `--metadata-timestamp` sets them. That
+is why a repeated run on an unchanged directory rewrites nothing and reports `noop=true`.
+
+## Keep the previous RPM indexes
+
+A client that fetched `repomd.xml` just before an update still needs the checksum-named metadata
+files it points to. SOW therefore keeps the RPM metadata referenced by the current and the
+immediately previous `repomd.xml`; an unchanged run does not advance this window. The hidden file
+`.sow-plain-rpm-history.json` records those references, so keep it with the directory when you
+copy it elsewhere and rebuild. It is a retention record, not a recovery journal.
+
+The window covers one previous index only, and it never keeps removed package files. If client
+caches span several updates, keep the packages and metadata they need in your publication layer.
 
 ## Publication time for existing YUM repositories
 
-`--metadata-timestamp` sets the RPM repomd data timestamps. It does not change package files, compressed XML streams, or DEB indexes. The default is `0`, and the accepted range is `0..253402300799` Unix seconds. This option was added in SOW 0.5.0.
+`--metadata-timestamp` sets the data timestamps in `repomd.xml`, and nothing else: package files,
+compressed XML, and DEB indexes are unchanged. The default is `0`; the accepted range is
+`0..253402300799` Unix seconds.
 
-EL7 YUM rejects metadata whose maximum data timestamp is older than its cached copy. When replacing an existing metadata generator, choose a timestamp at least as large as the highest value previously published. For changed content, advance it by at least one second to distinguish updates.
+The value matters when SOW takes over an existing YUM repository, because EL7 YUM rejects
+metadata whose newest data timestamp is older than its cached copy. Choose a timestamp at least as
+high as the highest value already published, and advance it by at least one second whenever
+content changes:
 
 ```bash
 sow create /srv/flat --metadata-timestamp "${PUBLISH_TIME:?Set the publication time}"
 ```
 
-Record the publication time and pass it on every update. Omitting the option resets it to `0`. Restoring older package content is a new publication, so keep the timestamp increasing. Use seconds, not milliseconds, and avoid future dates.
+Record the time and pass it on every update; omitting the option resets it to `0`. Restoring older
+package content is still a new publication, so keep the value increasing. Use seconds, not
+milliseconds, and no future dates. `create` neither signs `repomd.xml` nor updates or removes an
+old `repomd.xml.asc`; if clients verify that signature, regenerate it after each change.
+[Migrate an Existing YUM Repository](/docs/tutorial/yum-migration/) walks through the full procedure.
 
-If clients verify `repomd.xml.asc`, regenerate that signature after repomd changes. `create` neither signs repomd nor updates or removes its old detached signature.
+## Signing RPMs
 
-See [Migrating an Existing YUM Repository](/docs/tutorial/yum-migration/) for the complete procedure.
+`-S/--sign-with KEY` signs RPMs through the local RPM/GPG setup. `KEY` is a 16-hex-digit key ID
+or a 40- or 64-hex-digit fingerprint, optionally prefixed with `0x` or `0X`. `rpm` and `gpg` must
+be on `PATH` and the private key must be available to them; for a protected key, pass
+`--passfile PATH` or set `SOW_GPG_PASSFILE`.
 
-## --pigsty
+- By default SOW signs only RPMs with no parseable embedded OpenPGP signature (native RPM 6
+  `RPMSIGTAG_OPENPGP` tag 278, RSA/DSA/ECDSA/EdDSA in signature header tag 267, or legacy PGP
+  tags). Packages that are already signed keep their bytes.
+- `--overwrite` re-signs every retained RPM with `rpm --resign`. It requires `--sign-with`.
+- SOW signs a private copy, verifies the new OpenPGP signature cryptographically (RPM v4, and
+  RPM v6 tag 278 including multi-signed packages), checks that package identity and content are
+  unchanged, and only then replaces the original. The indexes describe the final signed file.
+- An RPM that needs signing but is a symlink or not a regular file is rejected rather than signed in place.
+- If no RPM remains after `--pigsty` cleanup, `--sign-with` only prints a warning; with `--strict` it fails.
 
-`--pigsty` applies these cleanup rules and writes a completion marker:
+```console
+sow create /srv/flat --overwrite
+usage error: --overwrite requires --sign-with
+
+sow create /srv/flat -S ZZZZ
+usage error: --sign-with must be a 16, 40, or 64 hexadecimal GPG key ID/fingerprint
+
+sow create /srv/flat -S 0123456789ABCDEF --overwrite
+plain: sign rpm epel-release-7-5.noarch.rpm: rpm executable is required for --sign-with
+
+sow create /srv/deb-only -S 0123456789ABCDEF --strict
+plain: sign rpm: --sign-with requires at least one retained top-level RPM package
+```
+
+<span id="--pigsty" data-td-print-local></span>
+
+## --pigsty {#pigsty}
+
+`--pigsty` applies Pigsty's cleanup rules and writes a completion marker:
 
 1. Delete DEB packages whose parsed architecture is `i386`. RPMs are not removed merely for
    carrying an `i386/i486/i586/i686` architecture.
@@ -147,102 +223,71 @@ b4111ef2a51542eacc9bd1ebd080da02e53d400f9d172530c75a1e4ac06e7ead  centos-release
 d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab  epel-release-7-5.noarch.rpm
 ```
 
-Cleanup applies only to top-level regular package files that parsed successfully and matched a rule.
+Cleanup touches only top-level regular package files that parsed successfully and match a rule;
+documentation packages such as `annobin-docs` stay unless they match one. SOW removes the old
+`repo_complete` before replacing the indexes, deletes the matched packages, and writes the new
+marker last. A missing marker therefore means the build is not finished: expose the repository
+only after `repo_complete` appears.
 
-SOW retains documentation packages such as `annobin-docs` unless they match one of those rules.
+## The repo_complete gate
 
-SOW removes the existing `repo_complete` before replacing indexes. It then deletes the packages matched by the cleanup rules and writes the new marker last. A missing marker means the build is incomplete.
-
-## Signing RPMs
-
-`-S/--sign-with KEY` signs RPM package files through the local RPM/GPG environment. Use a 16-digit hexadecimal key ID or a 40- or 64-digit fingerprint. An optional `0x` or `0X` prefix is accepted. Make the private key available in that environment before running the command. For a protected key, use `--passfile PATH` or set `SOW_GPG_PASSFILE` to its password-file path.
-
-- Default: SOW signs only RPMs that have no parseable embedded OpenPGP signature (native RPM 6 `RPMSIGTAG_OPENPGP` tag 278, RSA/DSA/ECDSA/EdDSA in signature header tag 267, or legacy PGP tags). Packages that are already signed keep their bytes.
-- `--overwrite` requires `--sign-with` and switches to `rpm --resign` over every retained RPM.
-- SOW signs a temporary copy, cryptographically verifies the resulting OpenPGP signature (supporting both RPM v4 and RPM v6 tag 278, including multi-signed RPMs) and checks that package identity and content are unchanged, then replaces the original RPM. The indexes describe the final signed file.
-- At least one top-level RPM must remain after `--pigsty` cleanup, and `rpm` must be on `PATH`.
+A directory that contains `repo_complete`, or the `.sow-prune-repo-complete` marker that an
+interrupted `sow prune` leaves behind, belongs to the Pigsty workflow. Without `--pigsty`, `create`
+refuses to rebuild it, because the marker would then describe an older package set:
 
 ```console
-sow create /srv/flat -S 0123456789ABCDEF --overwrite
-plain: sign rpm epel-release-7-5.noarch.rpm: rpm executable is required for --sign-with
+sow create /srv/pigsty
+plain: marker gate /srv/pigsty/repo_complete: repo_complete exists; use --pigsty or remove it explicitly before rebuilding
 ```
 
-```console
-sow create /srv/deb-only -S 0123456789ABCDEF
-plain: sign rpm: --sign-with requires at least one retained top-level RPM package
-```
+Rerun with `--pigsty` to keep using the marker, or move the marker out of the directory first.
 
-```console
-sow create /srv/flat --overwrite
-usage error: --overwrite requires --sign-with
-```
+## Metadata from other tools
 
-```console
-sow create /srv/flat -S ZZZZ
-usage error: --sign-with must be a 16, 40, or 64 hexadecimal GPG key ID/fingerprint
-```
+`create` replaces an existing `repomd.xml`, and it does not carry over independent metadata that
+SOW does not generate, such as groups (`comps`), updateinfo, or modules. It reports the dropped
+data types as a warning on stderr, or in the `dropped_metadata` result field with `--json`.
+Alternate package-index encodings (`*_db`, `*_zck`) are dropped without a report. This keeps existing
+repositories rebuildable, including EL8/9 repositories that Pigsty v4.4.0 built with legacy module
+metadata. If clients still need the dropped records, keep maintaining that repository with the
+tool that produced them; [`sow prune`](/docs/command/prune/) refuses such an index instead.
 
-## Locking, staging and overwrite rebuild
+Listing the dropped types requires a readable, valid previous index of at most 16 MiB. `create`
+still replaces a larger or malformed index, only without the list.
 
-`create` locks the target directory while it updates the indexes and releases the parent directory lock immediately after binding (and before waiting on a busy target), so concurrent runs on sibling flat directories do not block each other. Use `--timeout` or `--no-wait` to control lock waiting.
+<span id="package-io-and-final-validation" data-td-print-local></span>
 
-An interruption can leave only part of the index set updated. Rerun `sow create` with the same intended options to rebuild from the current packages. Plain mode rebuilds from scratch; the result field `recovered` remains `false`.
+## Locking and interrupted runs {#locking-staging-and-overwrite-rebuild}
 
-For `--pigsty`, expose the repository only after `repo_complete` appears. Use Managed mode when you need journaled recovery.
+`create` locks the target directory while it updates the indexes. It releases the parent
+directory's lock as soon as it has bound the target, before waiting on a busy one, so runs on
+sibling flat directories do not block each other. `--timeout` and `--no-wait` control the wait.
 
-## Examples
+Keep the directory unchanged while `create` runs. After scanning, SOW checks the packages again
+before it replaces the indexes and stops with exit `5` if anything changed.
 
-Index a mixed directory:
-
-```console
-sow create /srv/flat
-created /srv/flat: rpm=3 deb=1 signed=0 removed=0 marker=false noop=false recovered=false
-```
-
-```console
-ls /srv/flat
-centos-release-6-0.el6.centos.5.x86_64.rpm
-centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm
-epel-release-7-5.noarch.rpm
-libpq5_18.3-1_amd64.deb
-Packages
-Packages.gz
-repodata
-```
-
-Machine-readable result:
-
-```console
-sow create /srv/flat --json
-{"schema":"sow.cli/v1","command":"create","ok":true,"repository":null,"operation":null,"result":{"dir":"/srv/flat","rpm":3,"deb":1,"kept":["centos-release-6-0.el6.centos.5.x86_64.rpm","centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm","epel-release-7-5.noarch.rpm","libpq5_18.3-1_amd64.deb"],"removed":[],"marker":false,"noop":true,"recovered":false},"errors":[]}
-```
-
-Build a Pigsty flat repository with eight workers and a publication time chosen from its history:
-
-```bash
-sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set the verified publication time}"
-```
-
-The caller records this time and signs the resulting `repomd.xml` when clients require it.
-
-Failure envelope:
-
-```console
-sow create /srv/empty --json
-{"schema":"sow.cli/v1","command":"create","ok":false,"repository":null,"operation":null,"result":null,"errors":[{"code":6,"class":"rejected","message":"operation rejected: plain: scan /srv/empty: no supported top-level regular RPM or DEB packages"}]}
-```
+An interruption can leave the index set partly updated. Rerun `sow create` with the same options:
+Plain mode always rebuilds from the current packages, so the result field `recovered` stays
+`false`. Use Managed mode when you need journaled recovery.
 
 ## Exit codes
 
 | Code | Trigger |
 |---|---|
 | `0` | Indexes written, or unchanged input produced a no-op |
-| `1` | Directory unreadable or missing, package parse failure, renderer failure, signing tool failure, or a missing/unreadable/malformed password file when signing needs it |
+| `1` | Directory unreadable or missing, renderer failure, signing tool failure (including missing `rpm` or `gpg`), a missing/unreadable/malformed password file when signing needs it, or under `--strict`: a corrupt or unreadable package (including a broken symlink) |
 | `2` | Usage error — invalid timestamp, `--overwrite` or `--passfile` without `--sign-with`, invalid/empty `--passfile`, malformed key, `--no-wait` with a non-zero `--timeout` |
 | `4` | Directory write lock held and `--no-wait` given or `--timeout` expired |
 | `5` | Input set/stat changed before publication, or a controlled output path failed an integrity check |
-| `6` | Managed `.sow` workspace ancestor, `repo_complete` / `.sow-prune-repo-complete` gate hit, `--sign-with` on a DEB-only directory, or under `--strict`: empty directory, skipped package, or coordinate conflict |
+| `6` | Managed `.sow` workspace ancestor, `repo_complete` / `.sow-prune-repo-complete` gate hit, symlinked or non-regular RPM that needs signing, or under `--strict`: empty directory, source RPM, coordinate conflict, or `--sign-with` with no retained RPM |
 {.wide .expand}
+
+A failed run with `--json` still prints the envelope, with `ok` false and the error class:
+
+```console
+sow create /srv/empty --strict --json
+{"schema":"sow.cli/v1","command":"create","ok":false,"repository":null,"operation":null,"result":null,"errors":[{"code":6,"class":"rejected","message":"operation rejected: plain: scan /srv/empty: no supported top-level RPM or DEB packages"}]}
+```
 
 ## See also
 

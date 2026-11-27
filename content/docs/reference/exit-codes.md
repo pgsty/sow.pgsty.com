@@ -1,7 +1,7 @@
 ---
 title: "Exit Codes"
 linkTitle: "Exit Codes"
-description: "Exit codes 0–6 and interruption code 130, with meanings and examples."
+description: "What exit codes 0–6 and 130 mean, what to do next, and how to branch on them in scripts."
 categories: [Reference]
 tags: [cli, output]
 url: "/docs/reference/exit-codes/"
@@ -9,23 +9,25 @@ weight: 500
 icon: fa-solid fa-triangle-exclamation
 ---
 
+Every SOW command exits with one of the codes below, and a code means the same thing in
+every command. A script can therefore branch on the code and leave the message for
+humans. Look here when you wrap SOW in a script, or when you need to know whether a
+nonzero exit left committed work behind.
+
 <span id="1--runtime-error" data-td-print-local></span>
 <span id="2--usage-discovery-or-configuration" data-td-print-local></span>
 <span id="6--expected-rejection" data-td-print-local></span>
 
-Use exit codes in scripts and read the diagnostic for the specific cause.
-SOW uses the same code meanings across commands.
-
 | Code | Meaning | Next step |
 |---|---|---|
-| `0` | Success or no-op | Read the result; no-op commands may report `noop: true` |
-| `1` | Runtime I/O, package parsing, rendering, or other unclassified error | Correct the reported input or environment problem, then retry |
-| `2` | Invalid command, workspace discovery, or configuration | Check `sow help COMMAND`, selection flags, and `sow config check` |
-| `3` | Partial success | Inspect the result to identify committed work and failed items |
-| `4` | Write lock unavailable | Retry later or use a longer `--timeout` |
-| `5` | Integrity/recovery error, or repository not ready for delivery | Inspect `status` and `check`; build a dirty repository or recover the recorded operation |
-| `6` | Rejected operation | Correct the conflict, package reference, architecture, signing setting, or protection setting named in the error |
-| `130` | Command interrupted by SIGINT or SIGTERM | Follow the recovery procedure for the interrupted operation |
+| `0` | Success, or nothing to do | Read the result; a command with nothing to do can report `noop: true` |
+| `1` | Runtime I/O, package parsing, rendering, or another unclassified error | Fix the reported input or environment problem, then retry |
+| `2` | Invalid command line, workspace discovery failure, or invalid configuration | Check `sow help COMMAND`, the selection flags, and `sow config check` |
+| `3` | Partial success | Read the result to separate committed work from failed items |
+| `4` | Write lock unavailable | Retry later or allow a longer `--timeout` |
+| `5` | Integrity or recovery error, or the repository or target is not ready for this operation | Inspect `status` and `check`; build a dirty repository, or finish the recorded operation the error names |
+| `6` | Operation rejected | Fix the conflict, package reference, architecture, signing setting, or protection setting the error names |
+| `130` | Interrupted by SIGINT or SIGTERM | Run the recovery command for the interrupted operation |
 {.wide .expand}
 
 <span id="0--success-or-no-op" data-td-print-local></span>
@@ -33,32 +35,35 @@ SOW uses the same code meanings across commands.
 
 ## Success does not always mean ready
 
-`status` returns `0` when it can report state, including `dirty`, `recovering`, or `error`.
-Its `ready_to_copy` field is a state summary, not a full byte check. Use `check` before
-delivery:
+`status` exits `0` whenever it can report the state, including `dirty`, `recovering`, and
+`error`. Its `ready_to_copy` field summarizes that state but does not check bytes. Run
+`check` before you deliver a repository:
 
 ```bash
 sow build -r demo
 sow check -r demo
 ```
 
-A dirty repository can have consistent old indexes and still fail `check` with code `5`,
-because you have not built the Desired state. Run `build` and check again.
-If the diagnostic reports corrupted bytes or conflicting recovery evidence, inspect that
-failure before retrying. See [Troubleshooting](/docs/reference/troubleshooting/).
+A dirty repository can have perfectly consistent old indexes and still fail `check` with
+`5`, because the Desired state has not been built. Build and check again. If the
+diagnostic instead reports corrupted bytes or conflicting recovery evidence, investigate
+that first; see [Troubleshooting](/docs/reference/troubleshooting/).
 
 <span id="3--partial-success" data-td-print-local></span>
 <span id="using-them-in-scripts" data-td-print-local></span>
 
 ## Partial success
 
-For `add`, code `3` means SOW accepted or reused at least one input and at least one
-input failed. The JSON result retains per-input outcomes. Exclusion by policy is not a failed
-input. `init` can return `3` after creating some declared objects and failing on a
-later one. `prune` also returns `3` if an error occurs after it publishes the filtered index
-or removes at least one RPM.
+Code `3` means some work committed and some failed, so neither "retry everything" nor
+"carry on" is safe without reading the result:
 
-Capture both output and status before deciding whether to continue:
+- `add`: at least one input was accepted or reused and at least one failed. The JSON
+  result keeps a per-input outcome. A package excluded by policy is not a failure.
+- `init`: some declared objects were created before a later one failed.
+- `prune`: an error occurred after it published the filtered index or removed at least
+  one RPM.
+
+Capture both the output and the code before deciding whether to continue:
 
 ```bash
 #!/usr/bin/env bash
@@ -79,30 +84,29 @@ sow check -r demo || exit $?
 sow publish mirror
 ```
 
-`mirror` must be a configured target for `demo`. The script stops on partial success so
-you can inspect failed inputs before publishing.
+The script stops on partial success so you can inspect the failed inputs before
+anything is published. `mirror` must be a configured target for `demo`.
 
 <span id="130--interrupted" data-td-print-local></span>
 <span id="4--lock-unavailable" data-td-print-local></span>
 
 ## Lock waits and interruption
 
-`-T 0` waits for a write lock without a time limit and is the default. `-T 30s` waits up
-to 30 seconds. `-N` tries once. Lock contention returns `4`; `-N` combined with a nonzero
-`-T` returns `2`.
+Write commands wait for their lock without a time limit by default (`-T 0`). `-T 30s`
+waits up to 30 seconds and `-N` tries once; either returns `4` when the lock stays busy.
+Combining `-N` with a nonzero `-T` is a usage error (`2`). Read-only commands do not
+accept these flags. Some of them take shared locks for a consistent snapshot, while
+`status` reports writer activity without waiting for the writer.
 
-Read-only commands do not accept these flags. Some take shared locks for a consistent
-snapshot; `status` reports repository writer-lock activity without waiting for that writer.
-
-Ctrl-C or SIGTERM returns `130` when SOW handles the interruption. An internal timeout,
-such as an upload progress timeout, keeps its normal error class. Interruption does not
-undo work that already committed. Inspect the state and follow
-[Transactions and recovery](/docs/feature/transactions/) to resume the operation.
+SOW returns `130` when it handles Ctrl-C or SIGTERM. An internal timeout, such as an
+upload making no progress, keeps its normal error class instead. Interruption never
+undoes work that already committed: inspect the state and follow
+[Transactions and recovery](/docs/feature/transactions/) to resume.
 
 ## JSON errors
 
-With `--json`, stdout contains the result envelope and stderr contains diagnostics.
-The `errors` array uses these classes:
+With `--json`, stdout carries the result envelope and stderr carries diagnostics. Each
+entry in the `errors` array has a `class` that maps to the exit code:
 
 | Code | JSON `class` |
 |---|---|
@@ -113,12 +117,11 @@ The `errors` array uses these classes:
 | `5` | `integrity` |
 | `6` | `rejected` |
 | `130` | `interrupted` |
+{.wide .expand}
 
-Branch on the code or class, not message text. Plain `create` and `prune` print their domain
-error to stderr; their JSON message can include an extra CLI category prefix. Diagnostic and
-partial results remain available when `ok` is `false`.
-
-See [JSON output](/docs/reference/json/) and
-[Transactions and recovery](/docs/feature/transactions/).
+Branch on the code or class, never on message text. Plain `create` and `prune` print
+their underlying error to stderr, and their JSON message can carry an extra CLI category
+prefix. When `ok` is `false`, diagnostic and partial results are still present. See
+[JSON output](/docs/reference/json/) for the envelope.
 
 <span id="see-also" data-td-print-local></span>

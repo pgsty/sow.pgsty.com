@@ -1,7 +1,7 @@
 ---
 title: "JSON Output"
 linkTitle: "JSON Output"
-description: "Look up JSON response fields, package and operation IDs, errors, and command results."
+description: "The sow.cli/v1 envelope, error classes, ID types, and the result fields of every command."
 categories: [Reference]
 tags: [cli, output, json]
 url: "/docs/reference/json/"
@@ -9,12 +9,17 @@ weight: 600
 icon: fa-solid fa-code
 ---
 
+With `--json`, a SOW command writes one versioned JSON document instead of human-readable
+text, so a script gets stable field names rather than parsing log lines. Look here for
+the envelope every response shares, how errors and IDs are typed, and the `result` fields
+of each command.
+
 <span id="stdout-and-stderr" data-td-print-local></span>
 
-Use `--json` on data commands to read one newline-terminated JSON document from stdout.
-Diagnostics go to stderr; for successful flat `create` and `prune` runs, warnings and skipped
-entries are returned inside the stdout JSON envelope and stderr stays empty. `log export` is
-the exception: it writes JSON Lines and does not accept `--json`.
+The document is a single newline-terminated line on stdout; diagnostics go to stderr.
+Successful Plain `create` and `prune` runs put their warnings and skipped entries inside
+the JSON result and leave stderr empty. `log export` is the exception: it writes JSON
+Lines and does not accept `--json`.
 
 ```bash
 sow status -r demo --json | jq '.result.status'
@@ -29,14 +34,15 @@ Every JSON response has these seven fields:
 | Field | Type | Meaning |
 |---|---|---|
 | `schema` | string | `sow.cli/v1` |
-| `command` | string | Command name, including subcommand, such as `repo ls` |
-| `ok` | boolean | Command succeeded; `false` when errors are present |
-| `repository` | string or null | Selected repository, when attached to the response |
-| `operation` | string or null | Command-specific operation or publication identity |
-| `result` | object or null | Command data, including useful partial or diagnostic results on failure |
+| `command` | string | Command name including any subcommand, such as `repo ls` |
+| `ok` | boolean | `true` on success; `false` when `errors` is not empty |
+| `repository` | string or null | The selected repository, when the response is tied to one |
+| `operation` | string or null | Operation or publication attempt ID, per command (see below) |
+| `result` | object or null | Command data, including partial or diagnostic results on failure |
 | `errors` | array | Error objects with `code`, `class`, and `message` |
+{.wide .expand}
 
-Example of a successful configuration check:
+A successful configuration check, shown here on several lines:
 
 ```json
 {
@@ -50,12 +56,11 @@ Example of a successful configuration check:
 }
 ```
 
-The actual output occupies one line. Paths and counts depend on the workspace.
-A failure before meaningful work usually has `result: null`. A failed `check` and a
-partially successful `add` can still return useful results. Preserve them when `ok` is false.
-
-A maintenance error after a database commit can also return committed results.
-Inspect the result, `status`, and the operation log before retrying. A nonzero exit does not mean that the transaction rolled back.
+A command that fails before doing meaningful work usually returns `result: null`. Some
+failures still return a useful result: a failed `check`, a partially successful `add`,
+or a maintenance error after a database commit, which reports what did commit. Keep the
+result when `ok` is `false`, and read it together with `status` and the operation log
+before retrying; a nonzero exit does not mean the transaction rolled back.
 
 ### Errors
 
@@ -63,36 +68,40 @@ Inspect the result, `status`, and the operation log before retrying. A nonzero e
 {"code":3,"class":"partial","message":"managed: batch partially succeeded"}
 ```
 
-Branch on `code` or `class`, not message text. Classes are `runtime`, `usage`, `discovery`,
-`config`, `partial`, `lock`, `integrity`, `rejected`, and `interrupted`.
-See [Exit codes](/docs/reference/exit-codes/) for the mapping and next steps.
+Branch on `code` or `class`, never on message text. The classes are `runtime`, `usage`,
+`discovery`, `config`, `partial`, `lock`, `integrity`, `rejected`, and `interrupted`;
+[Exit codes](/docs/reference/exit-codes/) maps them to exit codes and next steps.
 
 <span id="operation-ids-are-strings" data-td-print-local></span>
 <span id="generation-ids-are-fixed-width-strings" data-td-print-local></span>
 
 ### Identities
 
-Keep operation and generation IDs as strings. Operation IDs can exceed JavaScript's exact
-integer range. Generation IDs are 20-digit, zero-padded decimal strings:
+Treat operation and Generation IDs as strings. Operation IDs can exceed the range of
+integers that JavaScript represents exactly. Generation IDs are 20-digit, zero-padded
+decimal strings, so they also sort correctly as text:
 
 ```json
 {"operation":"8632724976452398569","built_generation":"00000000000000000004"}
 ```
 
-This applies to `generation`, `built_generation`, `base_generation`, and generation-valued
-`base` fields. Desired revisions and counts remain JSON numbers.
+This applies to `generation`, `built_generation`, `base_generation`, and `base` when it
+names a Generation. Desired revisions and counts are JSON numbers.
 
-SOW sets the top-level `operation` field as follows:
+The top-level `operation` field holds:
 
 | Command | Value |
 |---|---|
-| `add`, `rm` without preview, `build`, local `gc`, `log prune` | Journal ID, if allocated |
+| `add`, `rm` without preview, `build`, local `gc`, `log prune` | Journal ID, if one was allocated |
 | `publish`, `publish --abort` | Publication attempt ID, if available |
-| `log ID` | Requested operation ID |
+| `log ID` | The requested operation ID |
 | Other commands (`create`, `prune`, `init`, `config`, `ls`, `show`, `where`, `retain`, `export`) | `null` |
 {.wide .expand}
 
-A null operation does not mean the command is read-only. `create`, `prune`, `init`, `config check`, and `repo ls` keep the top-level `repository` null. `where` sets the top-level `repository` when `-r/--repo` is given and keeps it `null` when searching across all repositories; each entry in `result.locations` also carries its own `repository`.
+A null `operation` does not mean the command is read-only. The top-level `repository` is
+null for `create`, `prune`, `init`, `config check`, and `repo ls`. `where` sets it when
+`-r`/`--repo` is given and leaves it null when searching every repository; each entry
+in `result.locations` names its own `repository` either way.
 
 <span id="result-shapes" data-td-print-local></span>
 <span id="create" data-td-print-local></span>
@@ -100,38 +109,38 @@ A null operation does not mean the command is read-only. `create`, `prune`, `ini
 
 ## Plain `create` and `prune`
 
-`sow create` returns these fields in `result`:
+`sow create` returns:
 
 | Result field | Meaning |
 |---|---|
-| `dir` | Absolute indexed directory |
-| `rpm`, `deb` | Indexed package counts |
-| `kept` | Sorted included filenames |
+| `dir` | Absolute path of the indexed directory |
+| `rpm`, `deb` | Number of packages indexed |
+| `kept` | Sorted file names that were included |
 | `removed` | Files removed by `--pigsty` |
-| `skipped` | Array of `{path, reason}` objects for packages skipped in default fault-tolerant mode, when present |
-| `warnings` | Warning strings reported during scan or publication, when present |
+| `skipped` | `{path, reason}` objects for packages skipped in the default fault-tolerant mode, when present |
+| `warnings` | Warning strings from scanning or publication, when present |
 | `marker` | Whether the completion marker was produced |
 | `marker_sha256` | Marker digest, present with the marker |
-| `noop` | No public changes were needed |
-| `recovered` | Always `false`; Plain mode has no journal recovery |
-| `signed`, `signer` | Signed filenames and signer identity, when available |
-| `dropped_metadata` | Unsupported `repomd.xml` data types (such as `group`, `updateinfo`, or `modules`) replaced by `create`, when present |
+| `noop` | No public file needed to change |
+| `recovered` | Always `false`; Plain mode has no journal to recover |
+| `signed`, `signer` | Signed file names and signer identity, when available |
+| `dropped_metadata` | Unsupported `repomd.xml` data types (such as `group`, `updateinfo`, or `modules`) that `create` replaced, when present |
 {.wide .expand}
 
-`sow prune` returns these fields in `result`:
+`sow prune` returns:
 
 | Result field | Meaning |
 |---|---|
 | `dir` | Target directory path |
 | `dry_run` | Whether `--dry-run` was set |
-| `kept` | Sorted basenames of retained top-level RPM packages |
-| `candidates` | Array of `{path, latest}` objects naming each removal candidate and its retained replacement RPM |
-| `removed` | Basenames of removed RPM files |
-| `skipped` | Array of `{path, reason}` objects for skipped RPM files in default fault-tolerant mode, when present |
-| `warnings` | Warning strings (such as corrupt packages, equal-version conflicts, or unmatched `--protect` names), when present |
+| `kept` | Sorted file names of the top-level RPMs kept |
+| `candidates` | `{path, latest}` objects: each removal candidate and the RPM that replaces it |
+| `removed` | File names of removed RPMs |
+| `skipped` | `{path, reason}` objects for RPMs skipped in the default fault-tolerant mode, when present |
+| `warnings` | Warning strings, such as corrupt packages, equal-version conflicts, or unmatched `--protect` names, when present |
 | `index_updated` | Whether `repodata/` was rewritten |
-| `marker` | Whether `repo_complete` is present after completion |
-| `noop` | True when no package needed removal and no index write occurred |
+| `marker` | Whether `repo_complete` exists after completion |
+| `noop` | `true` when nothing needed removal and no index was written |
 {.wide .expand}
 
 <span id="init" data-td-print-local></span>
@@ -143,41 +152,43 @@ A null operation does not mean the command is read-only. `create`, `prune`, `ini
 |---|---|
 | `init` | `workspace`, `config_created`, `repositories_initialized`, `dists_initialized`, `existing` |
 | `config check` | `workspace`, `repositories`, `dists` |
-| `config show` | Effective configuration: `schema`, `architectures`, `repos`, and `targets` when present |
+| `config show` | The effective configuration: `schema`, `architectures`, `repos`, and `targets` when present |
+{.wide .expand}
 
-Resolved signing settings can contain public fingerprints and certificate snapshot
-hashes. Fingerprint and hash arrays are independently sorted and must not be paired by
-index. See [Configuration](/docs/reference/config/#key-references).
+Resolved signing settings can include public key fingerprints and certificate snapshot
+hashes. The fingerprint and hash arrays are sorted independently; do not pair them by
+index. See [Check signing settings](/docs/reference/config/#check-signing-settings).
 
 <span id="repo-ls-repo-new-repo-show" data-td-print-local></span>
 <span id="dist-ls-dist-new-dist-show" data-td-print-local></span>
 
 ## Repositories and Dists
 
-`repo ls` returns `result.repositories[]`. `repo new` and `repo show` return one repository
-object directly. Common fields are `name`, `path`, `protected`, `dists`, `generation`,
-`desired_revision`, `status`, `packages`, `memberships`, and `config`.
-`dirty_reasons` and `recent_operation` appear when available. An operation summary has
-`id`, `kind`, `state`, `created_at`, and `updated_at`, plus optional `error_class`.
-The same summary shape appears in `status.pending_operation` and `status.recent_operation`.
+`repo ls` returns `result.repositories[]`; `repo new` and `repo show` return one
+repository object directly. Its fields are `name`, `path`, `protected`, `dists`,
+`generation`, `desired_revision`, `status`, `packages`, `memberships`, and `config`, plus
+`dirty_reasons` and `recent_operation` when available. `packages` counts stored package
+objects and `memberships` counts Desired Dist memberships, so one object in two Dists
+counts as one package and two memberships.
 
-`packages` counts stored package objects; `memberships` counts Desired Dist memberships.
-One object in two Dists counts as one package and two memberships.
+An operation summary has `id`, `kind`, `state`, `created_at`, and `updated_at`, plus an
+optional `error_class`. `status.pending_operation` and `status.recent_operation` use the
+same shape.
 
-`dist ls` returns `result.dists[]`. `dist new` and `dist show` return one Dist object:
-`name`, `format`, `architectures`, `desired_members`, `built_members`, `generation`, `dirty`,
-`status`, `effective_config_sha256`, and `config`, with optional `dirty_reasons`.
-
-Each architecture entry has `family` and `ecosystem_arch`. DEB uses canonical family
-`x86_64` with ecosystem name `amd64`, for example.
+`dist ls` returns `result.dists[]`; `dist new` and `dist show` return one Dist object with
+`name`, `format`, `architectures`, `desired_members`, `built_members`, `generation`,
+`dirty`, `status`, `effective_config_sha256`, `config`, and an optional `dirty_reasons`.
+Each architecture entry has `family` and `ecosystem_arch`; a DEB view of family `x86_64`
+has the ecosystem name `amd64`, for example.
 
 `repo rm` and `dist rm` return `name`, `removed`, and `noop`.
+
 `repo migrate` returns `repository`, `repository_id`, `from_layout`, `to_layout`,
-`schema_from`, `schema_to`, `phase`, `generation`, `grace_not_before`, `legacy_aliases`, and
-`complete`, plus optional `warnings`. `grace_not_before` is null when no grace deadline applies.
-Migration-abort warnings identify retained temporary stages or incomplete cleanup.
-Once repository selection succeeds, a migration failure keeps that repository in the response.
-See [`repo migrate`](/docs/command/repo/#sow-repo-migrate) for phase meanings.
+`schema_from`, `schema_to`, `phase`, `generation`, `grace_not_before` (null when no grace
+deadline applies), `legacy_aliases`, `complete`, and an optional `warnings`. Warnings from
+an aborted migration name retained temporary stages or incomplete cleanup. Once the
+repository is selected, a failed migration still reports it in the response. See
+[`repo migrate`](/docs/command/repo/#sow-repo-migrate) for the phases.
 
 <span id="add" data-td-print-local></span>
 <span id="rm" data-td-print-local></span>
@@ -185,30 +196,32 @@ See [`repo migrate`](/docs/command/repo/#sow-repo-migrate) for phase meanings.
 
 ## `add`, `rm`, and `build`
 
-All three report repository state after the operation: `repository`, `desired_revision`,
-`built_generation`, and `dirty`.
+All three report the repository state after the operation: `repository`,
+`desired_revision`, `built_generation`, and `dirty`.
 
 `add` also returns `operation`, `accepted`, `failed`, `memberships_added`,
-`memberships_removed`, and `items[]`. Each item has `input` and `status`. It also has
-`format`, `coordinate`, `sha256`, a per-Dist `dists` map, and `error` when those values are available.
+`memberships_removed`, and `items[]`. Each item has `input` and `status`, plus `format`,
+`coordinate`, `sha256`, a per-Dist `dists` map, and `error` when those are known.
 
 | Item status | Meaning |
 |---|---|
-| `accepted` | New package accepted into membership |
-| `reused` | Existing package object reused; membership can still change |
-| `excluded` | No selected Dist accepted the package because of policy |
-| `failed` | Input failed; inspect `error` |
+| `accepted` | A new package entered membership |
+| `reused` | An existing package object was reused; membership can still change |
+| `excluded` | Policy kept the package out of every selected Dist |
+| `failed` | The input failed; read `error` |
+{.wide .expand}
 
-Per-Dist outcomes are `accepted`, `excluded`, or `limited`. A package can have different
-outcomes in different Dists. Membership removal counts can increase when `limit` removes
-older versions.
+Each entry of the `dists` map is `accepted`, `excluded`, or `limited`, so one package can
+have different outcomes in different Dists. `memberships_removed` grows when `limit`
+pushes older versions out.
 
-`rm` returns optional `operation`, `removed[]`, selected `dists`, `changes[]`, and `check`.
-Each `removed` record has `dist`, `sha256`, `coordinate`, and `name`.
-A preview has `check: true`; only `prediction_complete: true` confirms a complete predicted
-file list. `rm` does not remove pool bytes.
+`rm` returns an optional `operation`, `removed[]`, the selected `dists`, `changes[]`, and
+`check`. Each `removed` record has `dist`, `sha256`, `coordinate`, and `name`. A preview
+has `check: true`, and only `prediction_complete: true` means its predicted file list is
+complete. `rm` never deletes pool bytes.
 
-`build` returns `operation`, considered `dists`, and `noop`. A no-op creates no new generation.
+`build` returns `operation`, the Dists it considered in `dists`, and `noop`. A no-op build
+creates no Generation.
 
 <span id="status" data-td-print-local></span>
 <span id="check" data-td-print-local></span>
@@ -216,37 +229,41 @@ file list. `rm` does not remove pool bytes.
 ## `status` and `check`
 
 `status` returns `status`, `ready_to_copy`, `desired_revision`, `built_generation`,
-`dirty_dists`, `dirty_reasons`, `pending`, and `repository_locked`.
-Optional fields include `pending_operation`, `recent_operation`, and `lock_holder`.
-
-`status` is `clean`, `dirty`, `recovering`, or `error`. `pending` contains `count` and `bytes`.
-A successful status query can return any repository state. `ok: true` means the query
-succeeded. Before publication or copying, run `check` for a complete validation.
+`dirty_dists`, `dirty_reasons`, `pending`, and `repository_locked`, plus
+`pending_operation`, `recent_operation`, and `lock_holder` when they apply. `status` is
+`clean`, `dirty`, `recovering`, or `error`, and `pending` holds `count` and `bytes`. A
+successful query can report any of those states: `ok: true` means the query worked, not
+that the repository is healthy. Run `check` before publishing or copying.
 
 `check` returns `repository`, `status`, `ready_to_copy`, `built_generation`,
 `desired_revision`, and `layers[]`. Each layer has `name`, `ok`, `checked`, and `issues`.
-
-Normal layers are `config`, `state`, `public-modes`, `retained`, `package-bytes`,
-`desired-membership`, `index`, `signature`, and `generation-manifest`.
-An active layout transition instead reports the first three and `layout-transition`.
-A dirty repository can pass individual consistency layers and still fail readiness with
-exit `5`.
+The normal layers, in order, are `config`, `state`, `public-modes`, `retained`,
+`package-bytes`, `desired-membership`, `index`, `signature`, and `generation-manifest`.
+During an active layout transition, the first three are followed by `layout-transition`
+instead. A dirty repository can pass every consistency layer and still exit `5`, because
+it is not ready for delivery.
 
 ## `changes`
 
-The result has `repository`, `base`, `generation`, `dirty`, and `changes[]`.
-Each change contains:
+The result has `repository`, `base`, `generation`, `dirty`, and `changes[]`. Each change
+contains:
 
 | Field | Values |
 |---|---|
 | `op` | `add`, `update`, `delete` |
 | `phase` | `payload`, `metadata`, `pointer`, `delete` |
 | `path` | Slash-separated path relative to the repository root |
-| `size`, `sha256` | Present for added/updated files; omitted for deletions |
+| `size`, `sha256` | Present for added and updated files; omitted for deletions |
+{.wide .expand}
 
-No base compares with the previous built generation. Base `0` lists the complete current
-tree. A numbered base compares that recorded generation with the current one.
-This is a local file difference; use `publish` and target `gc` for remote changes.
+`changes` first runs the same verification as `check`. It works on a dirty repository,
+but exits `5` while an operation is pending or the repository is recovering or fails
+verification.
+
+Without a base, the comparison is against the previous built Generation. Base `0` lists
+the complete current tree, and a numbered base compares that recorded Generation with
+the current one. These are local file differences; remote changes are the business of
+`publish` and target `gc`.
 
 <span id="ls-show-where" data-td-print-local></span>
 
@@ -257,18 +274,23 @@ This is a local file difference; use `publish` and target `gc` for remote change
 | `ls` | `repository`, selected `dists`, `dirty`, `packages[]` |
 | `show` | `repository`, `package` |
 | `where` | `reference`, `locations[]` |
+{.wide .expand}
 
-Package objects include `sha256`, `format`, `coordinate`, `architecture`, `canonical_arch`,
+A package object has `sha256`, `format`, `coordinate`, `architecture`, `canonical_arch`,
 `pool_path`, `filename`, `size`, `name`, `source`, `version`, `kind`, `storage`,
-`created_revision`, `dists`, and `built_dists`. Optional fields include `epoch`, `release`,
-RPM `payload_sha256` and `signature_key`, and `warning`.
+`created_revision`, `dists`, and `built_dists`, plus optional `epoch`, `release`, RPM
+`payload_sha256` and `signature_key`, and `warning`.
 
-`architecture` is native (`noarch`, `amd64`, etc.); `canonical_arch` is `x86_64`, `aarch64`,
-or `neutral`. `storage` is `pool` or `pending`; it does not describe remote publication.
-`dists` records Desired membership; `built_dists` records the last built membership.
-Package-object `coordinate` omits the format prefix; prepend `format + ":"` to form a
-CLI coordinate reference. `where` location coordinates already include the prefix. Each location has `repository`,
-`dists`, `built_dists`, `sha256`, and `coordinate`.
+- `architecture` is the package's own name (`noarch`, `amd64`, and so on);
+  `canonical_arch` is `x86_64`, `aarch64`, or `neutral`.
+- `storage` is `pool` or `pending`. It describes the local workspace, not remote
+  publication.
+- `dists` is the Desired membership; `built_dists` is the membership of the last build.
+- A package object's `coordinate` has no format prefix: prepend `format` and `:` to get a
+  CLI reference. Coordinates in `where` locations already include it.
+
+Each `where` location has `repository`, `dists`, `built_dists`, `sha256`, and
+`coordinate`.
 
 <span id="publish-retain-gc-export" data-td-print-local></span>
 
@@ -283,16 +305,20 @@ CLI coordinate reference. `where` location coordinates already include the prefi
 | Local `gc` | Optional `operation`, `repository`, `base_generation`, `generation`, `objects`, `bytes`, `noop` |
 | Target `gc` | `repository`, `target`, `provider`, `phase`, `reports`, `candidates`, `deleted_objects`, `deleted_bytes`, `retained_objects`, `pending_grace`, `completed_attempts`, `noop` |
 | `export rpm-leaf` | `repository`, `repository_id`, `generation`, `dist`, `arch`, `directory`, `method`, `signed`, `signer_identity`, `packages`, `files`, `manifest_sha256` |
+{.wide .expand}
 
-`publish --rebind` has the normal publish shape. R2 uses the target GC result fields for both the default report and `gc TARGET --delete`. The latter records verified removals in `deleted_objects` and `deleted_bytes`.
+`publish --rebind` returns the normal `publish` shape. For R2, the default target GC
+report and `gc TARGET --delete` share the target GC fields; the latter records verified
+removals in `deleted_objects` and `deleted_bytes`.
 
 <span id="log" data-td-print-local></span>
 <span id="log-export-is-not-an-envelope" data-td-print-local></span>
 
 ## Operation logs
 
-`log` returns `repository` and `operations[]`, newest first. `log ID` returns `repository`
-and `detail`, with `operation`, `duration_ms`, `events`, `packages`, `memberships`, and `files`.
+`log` returns `repository` and `operations[]`, newest first. `log ID` returns
+`repository` and `detail`, which holds `operation`, `duration_ms`, `events`, `packages`,
+`memberships`, and `files`:
 
 | Detail array | Record fields |
 |---|---|
@@ -300,10 +326,11 @@ and `detail`, with `operation`, `duration_ms`, `events`, `packages`, `membership
 | `packages` | `sequence`, `input_path`, `disposition`; optional `package_sha256`, `coordinate`, `error_class`, `message`, `dists` |
 | `memberships` | `sequence`, `dist`, `package_sha256`, `action` |
 | `files` | `sequence`, `action`, `phase`, `path`; optional `size`, `sha256` |
+{.wide .expand}
 
-`payload_json`, `result_json`, and event `detail_json` are strings containing JSON.
-New metadata-building operations include `publication_time` in `payload_json`. Older journals and layout migrations can omit it.
-Parse these JSON strings separately when needed:
+`payload_json`, `result_json`, and event `detail_json` are strings that contain JSON, so
+decode them separately. Operations that build metadata record `publication_time` in
+`payload_json`; layout migrations and journals written without a recorded time omit it.
 
 ```bash
 sow log -r demo --json \
@@ -311,8 +338,8 @@ sow log -r demo --json \
 ```
 
 `log prune` returns `operation`, `repository`, `before`, `pruned`, and
-`compaction_deferred`. SOW resolves a date-only argument in the machine's local timezone;
-`before` contains the resolved timestamp.
+`compaction_deferred`. A date-only argument is resolved in the machine's local time zone,
+and `before` holds the resolved timestamp.
 
 `log export` writes one complete operation record per line, without the envelope:
 
@@ -321,7 +348,9 @@ sow log export operations.jsonl -r demo
 sow log export - -r demo
 ```
 
-A file target must be new; symlinked parent directories (such as `/tmp` on macOS) are resolved to their physical directory before atomic creation and directory sync.
+The output file must not exist yet. A symlinked parent directory, such as `/tmp` on
+macOS, is resolved to its physical path before the file is created atomically and the
+directory is synced.
 
 <span id="a-worked-example" data-td-print-local></span>
 
@@ -335,7 +364,7 @@ sow changes 0 -r demo --json \
   | jq -r '.result.changes[] | [.phase, .op, .path] | @tsv'
 ```
 
-This checks the local repository and prints its current file manifest. To publish it,
-run `sow publish TARGET` for the configured target.
+The script fails unless the local repository passes `check`, then prints its current file
+manifest. To publish it, run `sow publish TARGET` for a configured target.
 
 <span id="see-also" data-td-print-local></span>

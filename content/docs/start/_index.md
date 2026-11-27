@@ -1,7 +1,7 @@
 ---
 title: "Get Started"
 linkTitle: "Get Started"
-description: "Install SOW, create a flat repository, and learn the Managed workspace model."
+description: "Install SOW, turn a directory into a repository in five minutes, then build a managed workspace."
 categories: [Start]
 tags: [install, plain, managed]
 url: "/docs/start/"
@@ -9,15 +9,18 @@ weight: 100
 icon: fa-solid fa-rocket
 ---
 
-SOW turns RPM and DEB files into static YUM and APT repositories. Install SOW, then choose how to manage your packages:
+This section takes you from nothing to a repository that `dnf` and `apt` can install from.
+SOW is a single executable with no service to run, so installation takes a minute. After
+that, pick the path that matches what you have:
 
-- **Plain mode:** run `sow create DIR` to build indexes for the packages in a directory, and `sow prune DIR` to remove superseded RPM versions in place.
-- **Managed mode:** create a workspace to group packages into Dists, limit versions, sign metadata, and publish updates.
+- **You have a directory of packages** and want it installable. Follow the
+  [Quick start](/docs/start/quickstart/): one command, no configuration, about five minutes.
+- **You maintain a repository** that changes over time, serves several distributions, or
+  needs signing and publication. Follow [Your first workspace](/docs/start/workspace/),
+  then read [Core concepts](/docs/start/concepts/).
 
-- [Installation](/docs/start/install/) — Install a release archive, Linux package, or source build.
-- [Quick Start](/docs/start/quickstart/) — Build a flat repository and use it from a local client.
-- [First Workspace](/docs/start/workspace/) — Create RPM and DEB Dists, add packages, and check the result.
-- [Core Concepts](/docs/start/concepts/) — Learn how workspaces, repositories, Dists, and generations fit together.
+- [Installation](/docs/start/install/) — Install from the Pigsty repository, a release package, an archive, or source.
+- [Quick start](/docs/start/quickstart/) — Index a directory of RPM and DEB files and install from it.
+- [Your first workspace](/docs/start/workspace/) — Build a managed repository with an RPM and a DEB distribution.
+- [Core concepts](/docs/start/concepts/) — Plain or Managed, and the model behind workspaces, Dists, and Generations.
 {.cards}
-
-Serve the generated files through a static HTTP server or object storage. See [Installation](/docs/start/install/#storage-and-optional-tools) for storage and signing requirements.

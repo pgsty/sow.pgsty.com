@@ -1,7 +1,7 @@
 ---
 title: "Core Concepts"
 linkTitle: "Core Concepts"
-description: "The SOW model: Plain and Managed execution, pools and views, Desired Membership, and Built Generations."
+description: "Choose between Plain and Managed mode, and learn the model behind workspaces, Dists, the package pool, and Generations."
 categories: [Start]
 tags: [plain, managed, repository, dist]
 url: "/docs/start/concepts/"
@@ -9,98 +9,160 @@ weight: 400
 icon: fa-solid fa-diagram-project
 ---
 
+SOW has two modes and a handful of concepts. The first section is enough to choose a mode;
+the rest explains how Managed mode is put together, and why.
+
 <span id="choose-a-mode" data-td-print-local></span>
 
-## Choose a mode {#plain-or-managed}
+## Plain or Managed {#plain-or-managed}
+
+The two modes differ in where the truth about the repository lives.
+
+In **Plain** mode, the directory is the state. `sow create` indexes whatever package files
+are in it. To change the repository, change the files and run the command again. SOW keeps
+nothing else, so there is nothing to back up, migrate, or recover except the directory itself.
+
+In **Managed** mode, SOW records what each package set should contain, separately from the
+files it serves. That record is what lets it enforce version limits, sign indexes, compare
+builds, recover from interruptions, and publish only what changed.
 
 | Need | Plain | Managed |
 |---|---|---|
-| Build indexes from a package directory | `sow create DIR` | Import packages with `sow add` |
-| Keep configuration and package membership | Directory contents are the state | `sow.yml` and private SQLite databases |
-| Organize packages | One flat directory; RPM and DEB can coexist | Named Dists; one format per Dist |
-| Publish architecture views | No | Yes |
-| Apply filters and version limits | `sow prune DIR` (RPM latest version per `NAME + ARCH`) and `--pigsty` cleanup | Configurable per Dist |
+| Build indexes from packages | `sow create DIR` | `sow add`, then build automatically |
+| Where the state lives | The directory contents | `sow.yml` and private SQLite databases |
+| Organize packages | One flat directory; RPM and DEB can coexist | Named Dists, one format each |
+| Per-architecture indexes | No | Yes |
+| Filters and version limits | `sow prune DIR` keeps the newest RPM per name and architecture; `--pigsty` cleanup | `exclude` and `limit` per Dist |
 | Sign RPM packages | Yes | Yes |
-| Sign repository metadata | Sign separately | Configure keys in `sow.yml` |
-| Track generations and publication | Manage these outside SOW | Built in |
+| Sign repository metadata | Outside SOW | Configured in `sow.yml` |
+| Build history and publication | Outside SOW | Built in |
 {.matrix .wide .expand}
 
-Use Plain when the directory already contains the packages you want to publish. Use Managed when SOW should track membership and maintain the repository over time.
+Choose Plain when something else, such as a CI job or a build script, already decides which
+files belong in the directory. Choose Managed when you want SOW to make and remember those
+decisions: several distributions, version limits, signed metadata, build history, or
+publication to a remote target. Switching later is cheap, because `sow add` takes the same
+package files.
 
 <span id="workspace-repository-and-dist" data-td-print-local></span>
 
-## Workspace, Repository, and Dist {#managed-hierarchy}
+## Workspace, repository, and Dist {#managed-hierarchy}
+
+A Managed setup has three levels. Using the names from [Your first workspace](/docs/start/workspace/):
 
 ```filetree
-Workspace                    # /srv/sow
-├── sow.yml                  # configuration
-├── .sow/                    # private state
-└── Repository/              # /srv/sow/local
-    ├── pool/                # package files
+/srv/sow/                 # workspace
+├── sow.yml               # configuration you edit
+├── .sow/                 # databases, locks, recovery records (private)
+└── local/                # repository: the tree clients read
+    ├── pool/             # package files, one copy each
     └── dists/
-        └── Dist/            # a named RPM or DEB package set
-            └── views/       # metadata for each architecture
+        ├── el9/          # an RPM Dist
+        │   ├── x86_64/repodata/
+        │   └── aarch64/repodata/
+        └── bookworm/     # a DEB Dist
+            └── main/binary-amd64/ ...
 ```
 
-A **workspace** holds configuration and private state for one or more repositories.
+A **workspace** is a directory holding `sow.yml` and the private `.sow/` directory. One
+workspace usually serves one host or team, and can hold several repositories.
 
-A **Repository** owns a package pool, Dists, build history, and publication targets. Serve its complete `pool/` and `dists/` tree. Keep `sow.yml` and `.sow/` outside the HTTP document root.
+A **repository** is what clients see: `pool/` plus `dists/`, served as one tree. It is also
+the boundary for storage, history, and publication. Each repository has its own pool, its own
+build history, and its own publication targets, so retention and cleanup in one never affect
+another. Use separate repositories for content with separate lifecycles, such as
+infrastructure tools and database extensions.
 
-A **Dist** selects packages of one format. For example, `el9` can contain RPMs and `bookworm` can contain DEBs. You choose the names; SOW does not check whether a package is compatible with the operating system named by its Dist.
+A **Dist** is a named set of packages in one format, such as `el9` for RPMs or `bookworm`
+for DEBs. The name is your label: SOW checks each package's format and architecture, not
+whether it suits the operating system the name suggests. APT clients use the Dist name as the
+suite.
 
-An **architecture view** contains metadata for one architecture. SOW includes neutral RPM `noarch` and DEB `all` packages in each applicable view.
+An **architecture view** is the index that clients of one architecture read, for example
+`dists/el9/x86_64/repodata/`. Architecture-neutral packages, RPM `noarch` and DEB `all`,
+appear in every view of their Dist.
+
+Serve the repository directory only. `sow.yml` and `.sow/` must stay outside the web root.
 
 <span id="store-each-package-once" data-td-print-local></span>
 
 ## Store each package once {#one-canonical-payload}
 
-SOW identifies a **package object** by the SHA-256 of the complete package file. It reads the package name, version, and architecture from package metadata.
+When several Dists or architectures need the same package, the repository still stores one
+file. SOW identifies it by the SHA-256 of its contents and reads its name, version, and
+architecture from the package header. Every view that includes it gets index entries that
+point back to that one file under `pool/`. A `noarch` package shared by three EL Dists on two
+architectures is one file, not six, and a publication uploads it once.
 
-Within a Repository, each accepted package has one path under `pool/`. Multiple Dists can refer to that path. Separate repositories have separate pools.
+Two consequences follow:
 
-RPM metadata uses relative paths back to the pool. APT `Packages` entries use paths relative to the Repository root. Keep the complete Repository tree together when you serve or copy it.
+- **Serve or copy the complete repository root.** RPM indexes reach the pool through
+  relative paths such as `../../../pool/…`, and APT `Filename` entries are relative to the
+  repository root. A single view directory on its own cannot resolve them.
+- **Some mirror tools need an export.** Default `dnf reposync` rejects parent-relative paths.
+  [`sow export rpm-leaf`](/docs/command/export/) writes a standalone copy of one RPM view for it.
 
-Some mirror tools, including default `dnf reposync`, reject the parent-relative RPM paths. Use [`sow export rpm-leaf`](/docs/command/export/) to create a standalone RPM repository for those tools.
+Separate repositories never share a pool. [Pool and views](/docs/feature/views/) covers the
+layout in depth.
 
 <span id="desired-membership-and-built-generations" data-td-print-local></span>
 
-## Desired membership and built generations {#desired-and-built}
+## Desired and built state {#desired-and-built}
 
-**Desired membership** is the package set selected for each Dist. A **Generation** identifies
-a completed build and its file manifest. **Built Generation** is the current completed
-build. Package files stay in the shared pool; each build does not create another copy.
+Managed mode separates deciding what a Dist should contain from producing the files that
+clients read.
 
-```text
-add / rm → Desired membership → build → Built Generation
+- **Desired membership** is the package set selected for each Dist, after filters and
+  version limits.
+- A **Generation** is one completed build of the repository, with a manifest of every file it
+  produced. The **Built Generation** is the latest one, the state clients see.
+
+```mermaid
+flowchart LR
+  input["sow add / sow rm"] --> desired["Desired membership"]
+  desired -- "sow build" --> built["Built Generation<br/>pool/ + dists/"]
+  built -- "sow publish TARGET" --> target["Publication target<br/>directory or R2"]
 ```
 
-`add` and `rm` normally update membership and build the affected Dists in one command. With `--skip`, they update membership only. Run `sow build` after a batch of skipped changes, or after changing build or signing configuration.
+Because clients only ever see built output, a half-made change, such as a failed import or a
+batch still in progress, never reaches them. Normally you don't notice the split: `add` and
+`rm` update membership and build in one command. Pass `--skip` to update membership only,
+then run `sow build` once at the end of a batch. Run `sow build` after editing filters,
+architectures, or signing in `sow.yml`, too.
+
+A build writes new metadata; packages stay in the shared pool, so keeping history is cheap.
+These commands work with built state:
 
 | Command | Use |
 |---|---|
-| `sow status` | Read the current state and `ready_to_copy` value |
-| `sow check` | Check package files, indexes, signatures, and recorded state without changing them |
-| `sow changes [BASE_GENERATION]` | List file changes from a recorded generation to the current build |
-| `sow publish TARGET` | Check and publish the current build to a configured target |
+| `sow status` | See whether a build is pending, and whether the tree is `ready_to_copy` |
+| `sow check` | Verify package bytes, indexes, signatures, and the recorded manifest, without changing anything |
+| `sow changes [BASE_GENERATION]` | List the files that changed between a recorded Generation and the current one |
+| `sow publish TARGET` | Upload the current build to a configured target, changed files only |
 {.wide .expand}
 
 <span id="understand-repository-state" data-td-print-local></span>
 
-## Understand repository state {#transactions-and-failure-states}
+## Repository state {#transactions-and-failure-states}
+
+`sow status` sums up a repository in one word:
 
 | State | Meaning | Next action |
 |---|---|---|
-| `clean` | Membership and configuration match the built output | Ready for `check` or publication |
-| `dirty` | Membership or configuration needs a build | Run `build`, then `check` |
-| `recovering` | An interrupted operation needs recovery | Follow the error and [recovery steps](/docs/reference/troubleshooting/#a-command-was-interrupted) |
-| `error` | Stored state or files conflict | Inspect the reported error and operation log |
+| `clean` | Desired membership and configuration match the built output | `sow check`, then publish |
+| `dirty` | Membership or configuration changed since the last build | `sow build`, then `sow check` |
+| `recovering` | An interrupted operation is waiting to be finished | Run the command the error names; see [recovery](/docs/reference/troubleshooting/#a-command-was-interrupted) |
+| `error` | Recorded state and files disagree | Read the error and [`sow log`](/docs/command/log/) |
 {.wide .expand}
 
-Use [`sow log`](/docs/command/log/) to inspect failed or interrupted operations.
+A `dirty` repository still serves its previous build, so clients are never left without a
+working index while you prepare the next one. SOW records each change before applying it,
+which is why recovery is usually a matter of rerunning a command; see
+[Transactions and recovery](/docs/feature/transactions/).
 
-## Continue
+## Continue {#continue}
 
-- [Managed Workspaces](/docs/feature/managed/)
-- [Pool & Architecture Views](/docs/feature/views/)
-- [Transactions & Recovery](/docs/feature/transactions/)
-- [Publication & Recovery](/blog/design/publication/)
+- [Managed workspaces](/docs/feature/managed/) — configuration, discovery, and the add/build workflow.
+- [Pool and views](/docs/feature/views/) — how one package file serves every Dist and architecture.
+- [Transactions and recovery](/docs/feature/transactions/) — what happens when a command is interrupted.
+- [Publication design record](/blog/design/publication/) — why publication works in the order it does.

@@ -9,12 +9,20 @@ weight: 500
 icon: fa-solid fa-hammer
 ---
 
-[`pgsty/infra-pkg`](https://github.com/pgsty/infra-pkg) 是 Pigsty Infra 软件包的上游构建源码。
-本教程使用已构建的 x86-64 与 ARM64 RPM、DEB，创建包含滚动频道、稳定发布与月度快照的 `infra` 仓库。先安装 SOW、`jq` 与 Docker。安装示例使用 `pg-exporter`；请包含该包，以及客户端镜像中尚未安装的依赖。
+[`pgsty/infra-pkg`](https://github.com/pgsty/infra-pkg) 为 x86-64 与 ARM64 构建 Pigsty Infra 的 RPM 与 DEB 软件包。
+这些包的用户需要三类频道：随新版本滚动的 *latest*，只在你明确晋升版本时才变化的 *stable*，以及内容固定不变的 *月度快照*。
+本教程用已构建的软件包搭建这样一个 `infra` 仓库，让所有频道共用同一个包池，并在容器中用真实的 `dnf` 与 `apt` 客户端验证每个阶段。
+
+需要准备：
+
+- SOW 0.9.0、`jq` 与 Docker。客户端测试会运行 `rockylinux:9`、`ubuntu:24.04` 与 `nginx:alpine` 容器。
+- `infra-pkg` 源码目录 `~/pgsty/infra-pkg/dist/` 下已构建好的两种架构的 RPM 与 DEB。安装测试使用 `pg-exporter`，
+  所以要包含它，以及客户端镜像中缺少的依赖。
+- 一个新的空目录 `~/repo`，作为工作区。
 
 ## 1. 把包集中到 ~/repo {#1-put-the-packages-under-repo}
 
-为本工作区使用新的 `~/repo` 目录。从 `infra-pkg` 源码目录复制软件包到两个输入目录：
+从 `infra-pkg` 源码目录复制软件包到两个输入目录：
 
 ```bash
 mkdir -p ~/repo/packages/rpm ~/repo/packages/deb
@@ -54,8 +62,8 @@ repos:
         limit: 1
 ```
 
-`limit: 1` 按“包名 + 原生架构”只保留最新一个版本。SOW 按原生 RPM（`rpmvercmp`，支持 `~` 与 `^` 算符）与 Debian 版本比较规则排序，因此 `2.0^20250611` 等后置快照版本会排在 `2.0.1` 之前。`rpm` 与 `deb` 就是两个滚动更新的
-最新版本频道；它们仍会同时保留 x86-64 与 ARM64 两个架构。
+`limit: 1` 按“包名 + 原生架构”只保留最新一个版本，因此 `rpm` 与 `deb` 成为两个滚动更新的 latest 频道，同时仍保留 x86-64 与 ARM64 两个架构。
+“最新”按原生 RPM（`rpmvercmp`，支持 `~` 与 `^`）与 Debian 版本规则比较，所以 `2.0^20250611` 这样的后置快照版本排在 `2.0.1` 之前。
 
 ```bash
 sow config check
@@ -351,3 +359,8 @@ SOW 不会将这些 Dist 设为只读；创建后保留其成员与生效配置�
 docker rm --force infra-nginx
 docker network rm infra-lab
 ```
+
+## 下一步 {#next}
+
+本实验通过只读挂载提供仓库。面向真实客户端时，按[服务与发布](/zh/docs/tutorial/serving/)把它发布到 filesystem 或 R2 目标，
+这样在客户端仍缓存旧索引期间，旧文件会继续可用；再按[仓库签名](/zh/docs/tutorial/signing/)加上签名。

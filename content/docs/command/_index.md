@@ -1,7 +1,7 @@
 ---
 title: "Commands"
 linkTitle: "Commands"
-description: "SOW command syntax, options, selection rules, and exit codes."
+description: "Every SOW command at a glance, plus the rules they share: workspace discovery, Repository and Dist selection, locking, JSON output, and exit codes."
 categories: [Command]
 tags: [cli]
 url: "/docs/command/"
@@ -16,11 +16,29 @@ search_keywords: [cli, command reference, sow help, options, subcommands]
 search_boost: 1.5
 ---
 
-Use these pages for command syntax, selection rules, results, and examples. Run `sow help COMMAND` or `sow help COMMAND SUBCOMMAND` to check the options in your installed version.
+SOW has two kinds of commands. **Plain** commands, `create` and `prune`, work on one directory
+of packages and keep nothing else: no configuration, no database, no history. **Managed**
+commands work inside a workspace made by `sow init`. They record which packages each Dist
+should contain (its Desired membership), build that into a Generation, verify it, and publish it.
+
+Day-to-day Managed work is one loop:
+
+```bash
+sow add PATH... -r REPO -d DIST   # change Desired membership (builds unless --skip)
+sow build -r REPO                 # build pending changes into a new Generation
+sow check -r REPO                 # verify the tree before clients see it
+sow publish TARGET                # copy the verified Generation to a server or bucket
+```
+
+`add` and `rm` build the Dists they change, so a separate `build` is needed only after `--skip`
+or a `sow.yml` edit. The other commands set up the workspace (`init`, `config`, `repo`, `dist`),
+inspect it (`ls`, `show`, `where`, `status`, `changes`, `log`), or reclaim space (`retain`, `gc`).
+The rules that all commands share follow the table.
 
 ## Command index
 
-`sow create` builds a flat repository directly in a directory; `sow prune` removes superseded RPM versions from one. To manage packages in a Workspace, start with `sow init`. All other Managed commands use an existing Workspace. `help` and `version` can run anywhere.
+`help` and `version` run anywhere. Plain commands never look for a workspace; every Managed
+command except `init` needs an existing one.
 
 | Command | Mode | Purpose |
 |---|---|---|
@@ -52,82 +70,93 @@ Use these pages for command syntax, selection rules, results, and examples. Run 
 sow [OPTIONS] COMMAND [ARGS]
 ```
 
-Running `sow` with no arguments prints the command list and exits `0`. Use `sow help COMMAND` or
-`sow help COMMAND SUBCOMMAND` for built-in usage. `sow version` and `sow --version` print version and build information.
+`sow` with no arguments prints the command list and exits `0`. `sow help COMMAND` and
+`sow help COMMAND SUBCOMMAND` print the usage built into the installed binary; `sow version`
+and `sow --version` print version and build information.
 
-Options apply only to the commands that list them. Use `--` before a positional argument that starts with `-`. Repeated single-value flags use last-wins semantics, boolean flags accept `=true` or `=false`, and unknown options return exit code `2`.
+An option works only on the commands that list it. Any other option, including an unknown one,
+is a usage error (exit `2`). A repeated single-value flag keeps its last value, boolean flags
+accept `=true` or `=false`, and `--` marks the start of positional arguments when one begins with `-`.
 
 ## Signing passwords {#passfile}
 
-The password-file interface requires SOW 0.7.0 or later. Check the installed binary's
-command help before using it.
+Commands that can sign, or recover an interrupted signed operation, accept `--passfile PATH`:
+`create` (only together with `-S`), `init`, `config check`, `repo new|migrate|rm`,
+`dist new|rm`, `add`, `rm`, `build`, `publish`, `gc`, `export rpm-leaf`, and `log prune`.
+All other commands reject it, including `prune`, `config show`, `check`, and `retain`.
 
-Signing and recovery commands accept `--passfile PATH`. The environment variable
-`SOW_GPG_PASSFILE` supplies a default path. Per-key config takes priority over that
-default; the CLI overrides both. No default file is searched. See
-[Password files](/docs/reference/config/#passfile) for the full command list, file format,
-relative-path rules, and legacy `passphrase` compatibility.
+For each signing key, SOW uses the first source that is set: `--passfile`, the key's configured
+`passfile`, the `SOW_GPG_PASSFILE` environment variable, and finally the existing key/GPG/RPM
+behavior. No default file is searched. [Password files](/docs/reference/config/#passfile)
+describes the file format, relative-path rules, and legacy `passphrase` compatibility.
 
 ## Workspace discovery
 
-Managed commands find the nearest ancestor containing `sow.yml` or `sow.yaml`:
+Managed commands look for the nearest directory that contains `sow.yml` or `sow.yaml`:
 
-1. If `-C/--workdir DIR` is supplied, search upward from `DIR` only (never falling back to the current directory or `SOW_DIR`).
-2. Otherwise search upward from the current directory; if nothing is found and `SOW_DIR` is set, repeat from `SOW_DIR`.
-3. Stop at the first directory containing `sow.yml` or `sow.yaml` (if both regular files exist in the same directory, exit `2`; a legacy repository directory named `sow.yaml` beside `sow.yml` is tolerated).
-4. If no Workspace is found, exit `2`.
+1. With `-C/--workdir DIR`, search upward from `DIR` only, with no fallback to the current directory or `SOW_DIR`.
+2. Without `-C`, search upward from the current directory; if that finds nothing and `SOW_DIR` is set, search upward from `SOW_DIR`.
+3. Stop at the first directory that contains either file. If both exist there as regular files, exit `2`. A legacy Repository directory named `sow.yaml` next to `sow.yml` is accepted.
+4. If no workspace is found, exit `2`.
 
-`--workdir` changes only the discovery start directory. It does not change the process working
-directory, so relative positional paths still resolve against the actual current directory.
-
-`sow create` and `sow prune` never perform Workspace discovery.
+`--workdir` moves only the search start. The process working directory does not change, so
+relative paths in arguments still resolve against the real current directory. `sow create`
+and `sow prune` never search for a workspace.
 
 ## Repository selection
 
-Commands that require one Repository select it in this order:
+A command that works on one Repository picks it in this order:
 
-1. explicit `-r/--repo NAME`;
-2. the Repository containing the discovery start directory;
-3. the only Repository in the Workspace;
-4. otherwise fail with exit `2` and list the candidates.
+1. `-r/--repo NAME`;
+2. the Repository that contains the discovery start directory;
+3. the only Repository in the workspace;
+4. otherwise, exit `2` and list the candidates.
 
-`repo new` and `repo rm` take `NAME` positionally and do not accept `-r`. `sow where` searches all
-Repositories by default; `-r` narrows its scope. Publication targets select their configured
-Repository, so `publish TARGET` and `gc TARGET` do not accept an additional Repository selection.
+`repo new` and `repo rm` take `NAME` as an argument and reject `-r`. `sow where` searches every
+Repository unless `-r` narrows it. A publication target is bound to one Repository, so
+`publish TARGET` and `gc TARGET` reject `-r`.
 
 ## Dist selection
 
-`add`, `rm`, and `ls` require a concrete Dist set and select it in this order:
+`add`, `rm`, and `ls` need a definite set of Dists and pick it in this order:
 
-1. repeated `-d/--dist NAME` values;
-2. the Dist containing the discovery start directory;
+1. one or more `-d/--dist NAME`;
+2. the Dist that contains the discovery start directory (anywhere under `REPO/dists/DIST/`);
 3. the only Dist in the selected Repository;
-4. otherwise fail with exit `2` and list the candidates.
+4. otherwise, exit `2` and list the candidates.
 
-Other commands use these defaults:
+The other commands default to a wider scope:
 
-- `build`, `check`, and `status` default to all Dists when `-d` is absent;
-- `show` searches the whole selected Repository unless `-d` narrows it;
-- `where` searches all matching Dists across the Workspace unless `-r`/`-d` narrow it;
-- `changes` is Repository-wide and rejects `-d`.
+- `build`, `check`, and `status` cover all Dists when `-d` is absent.
+- `show` searches the whole selected Repository; `-d` narrows it.
+- `where` searches all matching Dists in the workspace; `-r` and `-d` narrow it.
+- `changes` always covers the whole Repository and rejects `-d`.
 
 ## Locking
 
-`create` and `prune` lock their target directory. Managed mutations coordinate through Workspace and Repository locks. `init` waits for its locks without a CLI timeout option.
+Locks stop two SOW processes from changing the same tree at once. `create` and `prune` lock only
+their target directory, so different flat directories can be processed in parallel. Managed
+writes coordinate through a Workspace lock and per-Repository locks.
 
-Other write commands accept `-T/--timeout DUR` and `-N/--no-wait`. The default `--timeout 0` (or `0s`) waits indefinitely. Positive durations use `ms`, `s`, `m`, or `h`, for example `500ms`, `30s`, or `5m`. `--no-wait` fails immediately if a lock is held. It cannot be combined with a positive timeout. Lock acquisition failure returns `4`.
-
-Most read-only Managed commands use shared locks and wait for a conflicting writer. They do not accept lock wait options. `status` normally probes the Repository lock so you can inspect an active writer. Cancel a waiting command with Ctrl-C.
+- Write commands accept `-T/--timeout DUR` and `-N/--no-wait`, except `init`, which always waits.
+  The default `--timeout 0` (or `0s`) waits indefinitely; positive durations use `ms`, `s`, `m`,
+  or `h`, such as `500ms`, `30s`, or `5m`. `--no-wait` fails at once when the lock is held and
+  cannot be combined with a positive timeout. A lock that cannot be acquired returns exit `4`.
+- Read-only Managed commands take shared locks, wait behind a conflicting writer, and accept no
+  lock options. `status` normally only probes the Repository lock, so it can report on a writer
+  that is still running.
+- Ctrl-C cancels a command that is waiting for a lock.
 
 ## Parallelism
 
-`-j/--jobs N` is available only where SOW parses packages, hashes bytes, renders indexes, or verifies
-state: `create`, `prune`, `add`, `rm`, `build`, `check`, and `repo migrate`. It defaults to the logical CPU
-count and must be at least `1`.
+`-j/--jobs N` exists only on commands that parse packages, hash bytes, render indexes, or verify
+state: `create`, `prune`, `add`, `rm`, `build`, `check`, and `repo migrate`. It defaults to the
+number of logical CPUs and must be at least `1`.
 
 ## JSON output
 
-Commands with `--json` emit one versioned envelope on stdout; diagnostics remain on stderr:
+Use text output interactively and `--json` in scripts. With `--json`, a command prints one
+versioned envelope on stdout and keeps diagnostics on stderr:
 
 ```json
 {
@@ -141,10 +170,10 @@ Commands with `--json` emit one versioned envelope on stdout; diagnostics remain
 }
 ```
 
-`ok` is false for every non-zero exit. A partial batch still returns its committed and failed items.
-See [JSON Output](/docs/reference/json/) for complete result shapes.
-
-Use text output for interactive work and `--json` for scripts. `config show` prints YAML by default. `log export` is the exception: it writes JSONL directly and does not accept `--json`.
+`ok` is false for every non-zero exit, and a partly successful batch still returns both its
+committed and its failed items. Two commands differ: `config show` prints YAML unless you pass
+`--json`, and `log export` writes JSONL directly and does not accept `--json`.
+[JSON Output](/docs/reference/json/) documents every result shape.
 
 ## Exit codes
 
@@ -160,4 +189,4 @@ Use text output for interactive work and `--json` for scripts. `config show` pri
 | `130` | Command interrupted by SIGINT or SIGTERM |
 {.wide .expand}
 
-See [Exit Codes](/docs/reference/exit-codes/) for command-specific triggers.
+Each command page lists its own triggers; [Exit Codes](/docs/reference/exit-codes/) collects them in one place.

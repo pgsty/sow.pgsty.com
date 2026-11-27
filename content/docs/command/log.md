@@ -1,7 +1,7 @@
 ---
 title: "sow log"
 linkTitle: "log"
-description: "Inspect, export, and prune operation records."
+description: "Read the record of every Repository write, archive it as JSONL, and prune old entries."
 categories: [Command]
 tags: [cli, audit]
 url: "/docs/command/log/"
@@ -10,7 +10,11 @@ weight: 1900
 icon: fa-solid fa-clipboard-list
 ---
 
-`sow log` lists Repository operations and shows the details of one operation. Use `log export` to archive completed records as JSONL. Use `log prune` to remove eligible old records from the database.
+SOW records each Repository write, such as `add`, `rm`, `build`, `dist new`, `dist rm`, local `gc`,
+or `log prune`, as an Operation in the Repository's state database: what was asked for, each state
+it passed through, and the files it changed. `sow log` reads those records. Use it to
+find out what changed and when, why a command failed, or how far a long build has got. `log export`
+archives completed records as JSONL, and `log prune` removes old ones from the database.
 
 ## Synopsis
 
@@ -20,17 +24,39 @@ sow log export [FILE] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]
 sow log prune BEFORE [-C|--workdir DIR] [-r|--repo NAME] [-T|--timeout DUR | -N|--no-wait] [--json] [--passfile PATH]
 ```
 
-`log prune` accepts `--passfile PATH` when recovery of an interrupted mutation needs signing. Priority is CLI, per-key config, then `SOW_GPG_PASSFILE`. `log` and `log export` do not read password files. See [Password files](/docs/reference/config/#passfile).
+| Flag | Commands | Meaning | Default |
+|---|---|---|---|
+| `-C, --workdir DIR` | all | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
+| `-r, --repo NAME` | all | Select a Repository | [selection rules](/docs/command/#repository-selection) |
+| `-d, --dist NAME` | `log`, `log export` | Only Operations that touched this one Dist | all |
+| `-T, --timeout DUR` | `log prune` | Maximum [lock](/docs/command/#locking) wait; `0` waits indefinitely | `0` |
+| `-N, --no-wait` | `log prune` | Fail immediately when the lock is held | false |
+| `--passfile PATH` | `log prune` | Signing password file, needed only if SOW must first recover an interrupted operation ([Password files](/docs/reference/config/#passfile)) | — |
+| `--json` | `log`, `log prune` | Output JSON | false |
+{.wide .expand}
+
+`log export` writes JSONL directly and has no `--json`. `log prune` applies to the whole Repository
+and rejects `-d`.
 
 ## sow log
 
-With no argument, `sow log` prints the 50 most recent Operations, newest first.
+With no argument, `sow log` lists the 50 most recent Operations, newest first:
 
 ```console
-sow log -r pigsty --json
+sow log
+repository=demo operations=8
+ID	KIND	STATE	CREATED	UPDATED
+8814556690812580691	build	done	2026-11-27T08:38:00Z	2026-11-27T08:38:00Z
+6831294293867956892	add	done_dirty	2026-11-27T08:37:53Z	2026-11-27T08:37:53Z
+9208934936037009093	local.gc	done	2026-11-27T08:37:40Z	2026-11-27T08:37:40Z
+4595017550548091657	add	done	2026-11-27T08:37:39Z	2026-11-27T08:37:40Z
+8495969916600415110	rm	done	2026-11-27T08:37:32Z	2026-11-27T08:37:32Z
+1171187774051474049	add	done	2026-11-27T08:37:31Z	2026-11-27T08:37:31Z
+3035844290701018943	add	done	2026-11-27T08:37:29Z	2026-11-27T08:37:30Z
+3830047518535999110	dist.new	done	2026-11-27T08:37:29Z	2026-11-27T08:37:29Z
 ```
 
-Output excerpt, one Operation object from the `operations` array:
+With `--json`, each entry in `result.operations` carries the request and the outcome:
 
 ```json
 {
@@ -44,9 +70,11 @@ Output excerpt, one Operation object from the `operations` array:
 }
 ```
 
-`payload_json` records the intent — including `config_sha256`, the digest of the configuration in
-force, and `manifest_sha256` for the resulting Generation. `result_json` records the outcome. A
-failed Operation additionally carries `error_class` and `error_message`:
+`payload_json` records the intent, including `config_sha256`, the digest of the configuration in
+force, and `manifest_sha256` of the resulting Generation. Operations that build metadata also record
+`publication_time`, a whole-second UTC timestamp that recovery reuses for metadata and signatures;
+older journals and layout migrations can lack it. `result_json` records the outcome. A failed
+Operation also carries `error_class` and `error_message`:
 
 ```json
 {
@@ -59,23 +87,21 @@ failed Operation additionally carries `error_class` and `error_message`:
 }
 ```
 
-| Flag | Description | Default |
-|---|---|---|
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a repository | selection rules |
-| `-d, --dist NAME` | Show only Operations touching this Dist | all |
-| `--json` | Output JSON | false |
-{.wide .expand}
+Publication, target GC, and `retain` keep their own records and do not appear here. Neither do the
+Workspace operations `init`, `repo new`, and `repo rm`, which use separate recovery records.
 
 ### One Operation in detail
 
-Pass an Operation ID for a summary. Add `--json` to read the full transitions, timing, package, membership, and file records under `result.detail`.
+Pass an Operation ID for its summary:
 
 ```console
-sow log 4262183287563704350 -r pigsty --json
+sow log 8814556690812580691
+operation=8814556690812580691 repository=demo kind=build state=done duration_ms=452 created=2026-11-27T08:38:00.520714000Z updated=2026-11-27T08:38:00.972937000Z
+events=15 packages=0 memberships=0 files=12
 ```
 
-Output excerpt:
+Add `--json` to read the state transitions, timing, packages, memberships, and files under
+`result.detail`. An excerpt:
 
 ```json
 {
@@ -96,11 +122,11 @@ Output excerpt:
 }
 ```
 
-The `files` array uses the same `phase` vocabulary as
-[`sow changes`](/docs/command/changes/): `payload`, `metadata`, `pointer`, `delete`.
+The `files` array uses the same `phase` values as [`sow changes`](/docs/command/changes/):
+`payload`, `metadata`, `pointer`, `delete`.
 
-Build Operations also contain progress events. They keep the current state and put a
-versioned object in `detail_json`:
+A build also appends progress events. They keep the current `state` and put a versioned object in
+`detail_json`, so you can follow a long build:
 
 ```json
 {
@@ -109,16 +135,13 @@ versioned object in `detail_json`:
 }
 ```
 
-The phases are `rendering`, `promoting_payload`, `publishing_dists`, `normalizing_public_tree`, and `finalizing`. Use them to follow long builds.
-
-New metadata-building operations also record `publication_time` in `payload_json`.
-It is a UTC timestamp with whole-second precision. Recovery reuses it for metadata and signatures.
-Older journals and layout migrations can omit this field.
+The phases are `rendering`, `promoting_payload`, `publishing_dists`, `normalizing_public_tree`, and
+`finalizing`.
 
 ### Filtering by Dist
 
-`-d` restricts the listing to Operations that touched that Dist — useful when one Repository serves
-several distributions:
+`-d` keeps only Operations that touched one Dist, which helps when a Repository serves several
+distributions. It takes a single Dist; two different `-d` values exit `6`.
 
 ```bash
 sow log -d trixie -r pigsty
@@ -126,7 +149,7 @@ sow log -d trixie -r pigsty
 
 ## Operation lifecycle
 
-The `state` field shows how far an operation has progressed:
+The `state` field shows how far an Operation got:
 
 ```text
 planned → staged → applied → built → done
@@ -137,23 +160,21 @@ planned → staged → applied → built → done
 
 | State | Meaning |
 |---|---|
-| `planned` | Command, arguments, targets and intended actions are durably recorded |
-| `staged` | New packages/metadata written to temporary locations and verified |
-| `applied` | Desired state and required private pending payloads committed |
+| `planned` | Command, arguments, targets, and intended actions are durably recorded |
+| `staged` | New packages and metadata are written to temporary locations and verified |
+| `applied` | Desired state and the private pending payloads it needs are committed |
 | `built` | The complete static Generation has been switched in |
-| `done` | Terminal — a normal successful command |
-| `done_dirty` | Operation ended with changes that still need a build, usually after `--skip` |
-| `failed` | Terminal — the operation failed before `applied`, nothing was committed |
-| `rolled_back` | Terminal — recovery abandoned the operation before it changed Desired state, for example a `planned` operation left by an interrupted command |
-| `recovering` | Non-terminal; the next write command must complete or roll it back |
+| `done` | Terminal: the command succeeded |
+| `done_dirty` | Terminal: the command succeeded, but changes still need a build, usually after `--skip` |
+| `failed` | Terminal: the Operation failed before `applied`, so nothing was committed |
+| `rolled_back` | Terminal: recovery abandoned the Operation before it changed Desired state, for example a `planned` Operation left by an interrupted command |
+| `recovering` | Not terminal: the next write command must complete or roll it back |
 {.wide .expand}
-
-The Repository log includes `dist new` and `dist rm`. Workspace operations (`init`, `repo new`, `repo rm`) use separate recovery records and do not appear here.
 
 ## sow log export
 
-`sow log export` writes terminal Operations as JSONL — one complete Operation detail record per line — for archival or
-ingestion into a log pipeline.
+`log export` writes terminal Operations as JSONL, one complete Operation detail record per line, for
+archiving or for a log pipeline:
 
 ```console
 sow log export /srv/audit/pigsty-ops.jsonl -r pigsty
@@ -166,48 +187,35 @@ Omit `FILE`, or pass `-`, to write to stdout:
 sow log export - -r pigsty | gzip > pigsty-ops-$(date +%F).jsonl.gz
 ```
 
-| Flag | Description | Default |
-|---|---|---|
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a repository | selection rules |
-| `-d, --dist NAME` | Export only Operations touching this Dist | all |
-{.wide .expand}
-
-`export` has no `--json`; JSONL *is* its output format.
-
 ### Output path {#it-refuses-to-clobber}
 
-Choose a new filename in an existing directory. `log export` returns `6` if the file already exists. Symlinked parent directories (such as `/tmp` on macOS) are resolved to their physical directory before atomic creation and directory sync.
+Give a new filename in an existing directory. `log export` never overwrites: an existing file exits
+`6`, and a missing parent directory exits `1`. A symlinked parent directory, such as `/tmp` on macOS,
+is resolved to its physical directory before the file is created atomically and the directory synced.
 
 ## sow log prune
 
-`sow log prune` deletes eligible completed operation records older than `BEFORE` and reclaims database space. If another reader is using the database, record deletion can finish while space reclamation waits. The result then reports `compaction_deferred: true`. Close the reader and rerun `prune` to reclaim the space.
+`log prune` deletes eligible completed Operation records older than `BEFORE` and reclaims the
+database space. It records its own `log.prune` Operation.
 
 ```console
 sow log prune 2027-01-01 -r pigsty
 pruned log repository=pigsty operation=8150803833883584722 before=2026-12-31T16:00:00.000000000Z operations=1
 ```
 
-The output shows the cutoff in UTC (this example uses a workstation at UTC+8). When a reader defers space reclamation, a second line reads
-`log deletion committed; space reclamation deferred while the database is busy`; with `--json`
-the journal ID appears in both the top-level `operation` field and `result.operation`, alongside `compaction_deferred` in `result`.
+The text output shows the cutoff in UTC (this example ran at UTC+8) and the number of deleted
+records as `operations`; `--json` reports it as `pruned`. The `operation` ID appears both at the
+top level of the JSON envelope and in `result.operation`.
 
-| Flag | Description | Default |
-|---|---|---|
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a repository | selection rules |
-| `-T, --timeout DUR` | Maximum lock wait; `0` waits indefinitely | `0` |
-| `-N, --no-wait` | Fail immediately when the lock is held | false |
-| `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
-| `--json` | Output JSON | false |
-{.wide .expand}
-
-`prune` applies to the whole Repository and does not accept `-d`.
+If another reader is using the database, the records are still deleted but space reclamation waits.
+The text output then adds `log deletion committed; space reclamation deferred while the database is
+busy`, and `--json` sets `compaction_deferred: true` in `result`. Close the reader and run `prune`
+again to reclaim the space.
 
 ### BEFORE syntax
 
-`BEFORE` is an ISO-8601 date `YYYY-MM-DD`, interpreted as local midnight, or an RFC 3339 timestamp
-with a timezone.
+`BEFORE` is an ISO 8601 date `YYYY-MM-DD`, read as local midnight, or an RFC 3339 timestamp with a
+time zone. Anything else is a usage error:
 
 ```console
 sow log prune yesterday -r pigsty
@@ -216,24 +224,22 @@ usage error: BEFORE must be YYYY-MM-DD or an RFC 3339 timestamp with timezone
 
 ### Records kept by prune {#what-prune-never-deletes}
 
-`prune` keeps:
+`prune` never deletes:
 
-- a non-terminal Operation;
-- a record still required for recovery;
-- current Package or Membership state;
-- a Built Generation or its Changeset.
-
-The `pruned` counter reports the number of deleted operation records.
+- an Operation that is not terminal;
+- a record still needed for recovery;
+- a record that current package or membership state depends on;
+- a Built Generation or its changeset.
 
 ## Examples
 
-Investigate the most recent write:
+Show the most recent write:
 
 ```bash
 sow log -r pgsql --json | jq -r '.result.operations[0] | "\(.id)\t\(.kind)\t\(.state)"'
 ```
 
-Find failed operations among the 50 most recent records:
+Find failed Operations among the 50 most recent:
 
 ```bash
 sow log -r pgsql --json | jq -r '.result.operations[] | select(.state=="failed") | "\(.id)\t\(.error_class)\t\(.error_message)"'
@@ -246,7 +252,7 @@ sow log export /srv/audit/pgsql-$(date +%Y%m).jsonl -r pgsql
 sow log prune 2026-05-01 -r pgsql
 ```
 
-Which Operation last touched a Dist:
+Find the Operation that last touched a Dist:
 
 ```bash
 sow log -d el9 -r pgsql --json | jq -r '.result.operations[0].id'
@@ -256,14 +262,14 @@ sow log -d el9 -r pgsql --json | jq -r '.result.operations[0].id'
 
 | Command | Code | Trigger |
 |---|---|---|
-| `log` | `0` | Records printed, including an empty ledger |
+| `log` | `0` | Records printed, including an empty log |
 | `log` | `2` | Usage error (including a non-numeric Operation ID), Workspace not found, or ambiguous selection |
 | `log` | `5` | State database unreadable |
-| `log` | `6` | The given Operation ID does not exist, or several different `-d` values were given |
+| `log` | `6` | The given Operation ID does not exist, or two different `-d` values were given |
 | `log export` | `0` | Export written |
-| `log export` | `1` | I/O failure writing or syncing the target, or the parent directory does not exist |
+| `log export` | `1` | I/O failure writing or syncing the file, or the parent directory does not exist |
 | `log export` | `2` | Usage error or ambiguous selection |
-| `log export` | `6` | Target already exists |
+| `log export` | `6` | The file already exists |
 | `log prune` | `0` | Prune completed, including pruning nothing |
 | `log prune` | `2` | Malformed `BEFORE`, `-d` given, or ambiguous selection |
 | `log prune` | `4` | Repository lock held and `--no-wait` given or `--timeout` expired |
@@ -272,7 +278,7 @@ sow log -d el9 -r pgsql --json | jq -r '.result.operations[0].id'
 
 ## See also
 
-- [Observability & Audit](/docs/feature/audit/) — how `log` fits with `status`, `check` and `changes`
-- [Transactions & Recovery](/docs/feature/transactions/) — the journal that the log records
-- [sow changes](/docs/command/changes/) — compare files between builds
+- [Observability & Audit](/docs/feature/audit/) — how `log` fits with `status`, `check`, and `changes`
+- [Transactions & Recovery](/docs/feature/transactions/) — the journal behind these records
+- [`sow changes`](/docs/command/changes/) — compare files between builds
 - [JSON Output](/docs/reference/json/) — the full log result schema

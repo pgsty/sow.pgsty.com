@@ -1,7 +1,7 @@
 ---
 title: "sow add"
 linkTitle: "add"
-description: "导入软件包、应用成员策略并构建本地索引。"
+description: "把 RPM 与 DEB 软件包加入 Dist：参数、逐项结果、策略结果、部分成功的批次与退出码。"
 categories: [Command]
 tags: [cli, managed, policy]
 url: "/zh/docs/command/add/"
@@ -10,7 +10,10 @@ weight: 600
 icon: fa-solid fa-plus
 ---
 
-`sow add` 将软件包导入指定 Dist，并构建本地索引。它从包头读取格式与架构，再应用各 Dist 的成员策略。需要分批导入后统一构建时，使用 `--skip`。需要更新远程目标时，在构建后运行 [`sow publish`](/zh/docs/command/publish/)。
+软件包通过 `sow add` 进入 Managed 工作区。它从包头读取每个文件的格式和架构，把文件在仓库包池中只存一份，
+加入所选 Dist 的期望成员，应用各 Dist 的 `exclude` 与 `limit` 策略，然后构建这些 Dist 的本地索引。
+要分几批导入、最后统一构建，使用 `--skip`；之后运行 [`sow publish`](/zh/docs/command/publish/) 更新远程目标。
+没有工作区、只是一个普通的软件包目录时，改用 [`sow create`](/zh/docs/command/create/)。
 
 <span id="语法" data-td-print-local></span>
 
@@ -20,7 +23,7 @@ icon: fa-solid fa-plus
 sow add PATH... [-R|--recursive] [--skip] [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... [-T|--timeout DUR | -N|--no-wait] [--json] [--passfile PATH]
 ```
 
-`--skip` 只跳过元数据构建，RPM 包签名仍可能需要口令文件。参见[口令文件](/zh/docs/reference/config/#passfile)。
+`PATH` 是 RPM/DEB 文件或目录。RPM 包签名发生在导入阶段，`--skip` 并不能跳过它，所以签名仍可能需要[口令文件](/zh/docs/command/#passfile)。
 
 <span id="参数" data-td-print-local></span>
 
@@ -32,21 +35,17 @@ sow add PATH... [-R|--recursive] [--skip] [-j|--jobs N] [-C|--workdir DIR] [-r|-
 | `--skip` | 只更新期望状态，不构建 | 关闭 |
 | `-j, --jobs N` | 解析、哈希与渲染的并发工作线程数 | 逻辑 CPU 数 |
 | `-C, --workdir DIR` | 工作区发现的起始目录 | 当前目录 |
-| `-r, --repo NAME` | 选择一个仓库 | 按选择规则 |
-| `-d, --dist NAME` | 选择一个 Dist；可重复 | 按选择规则 |
+| `-r, --repo NAME` | 选择一个仓库 | [按选择规则](/zh/docs/command/#repository-selection) |
+| `-d, --dist NAME` | 选择一个 Dist；可重复 | [按选择规则](/zh/docs/command/#dist-selection) |
 | `-T, --timeout DUR` | 等待锁的最长时间；`0` 无限等待 | `0` |
 | `-N, --no-wait` | 锁被占用时立即失败 | false |
 | `--passfile PATH` | [本次签名的口令文件](/zh/docs/reference/config/#passfile) | 单个密钥配置，然后 `SOW_GPG_PASSFILE` |
 | `--json` | 输出 JSON | false |
 {.wide .expand}
 
-## 输入与目标 {#inputs-and-targets}
+## 示例 {#examples}
 
-`PATH` 可以是文件或目录。目录默认只扫描顶层，除非你加 `-R`。递归扫描会忽略不可读的非包文件，并正确跟随显式传入或包路径上的符号链接。
-
-选择一个仓库和一个或多个 Dist。可用 `-r`、`-d` 指定，也可按[当前目录自动选择](/zh/docs/command/)。混合添加 RPM 与 DEB 时，每个包只进入格式相同的 Dist。没有兼容目标的包会被拒绝。
-
-根据软件包适用的发行版选择 Dist。SOW 检查包格式与架构，不测试操作系统或依赖兼容性。
+把两个 RPM 加入 `el9`：
 
 ```console
 sow add /srv/pkg/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm /srv/pkg/epel-release-7-5.noarch.rpm -r pigsty -d el9
@@ -55,14 +54,31 @@ item input="/srv/pkg/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm" status=
 item input="/srv/pkg/epel-release-7-5.noarch.rpm" status=accepted format=rpm coordinate="epel-release-0:7-5.noarch" sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab dists=el9:accepted
 ```
 
-汇总行给出操作记录 ID、逐项计数、成员增减、新的期望状态修订号、构建快照，以及仓库是否
-留在 dirty 状态。随后是每个输入一行 `item`，顺序稳定。
+汇总行给出操作记录 ID、进入至少一个 Dist 的输入数（`accepted`）与失败数、成员增减、新的期望状态修订号和构建快照，
+以及仓库是否仍为 dirty。随后每个输入一行 `item`，顺序稳定。
+
+一次导入整棵目录树，最后只构建一次：
+
+```bash
+sow add /srv/build/ -R -r pgsql -d el9 --skip
+sow status -r pgsql
+sow build -r pgsql -j 12
+sow check -r pgsql
+```
+
+## 输入与目标 {#inputs-and-targets}
+
+`PATH` 是目录时只扫描顶层，除非加上 `-R`。递归扫描会忽略不可读的非软件包文件，并跟随你显式指定的、或指向软件包的符号链接。
+
+用 `-r` 和 `-d` 选择一个仓库和一个或多个 Dist，也可以按[当前目录自动选择](/zh/docs/command/#dist-selection)。
+RPM 与 DEB 混在一批时，每个包只进入所选 Dist 中格式相同的那些；没有同格式 Dist 可去的包会失败。
+SOW 只检查格式和架构，不检查操作系统或依赖是否兼容，所以要按软件包的目标发行版选择 Dist。
 
 <span id="逐项状态" data-td-print-local></span>
 
 ## 逐项状态 {#item-statuses}
 
-每行 `item` 带一个总体 `status`，以及 `dists=` 中的逐 Dist 判定。
+每行 `item` 带一个总体 `status`，以及 `dists=` 中针对每个 Dist 的判定。
 
 | 状态 | 含义 |
 |---|---|
@@ -72,9 +88,8 @@ item input="/srv/pkg/epel-release-7-5.noarch.rpm" status=accepted format=rpm coo
 | `failed` | 该包被拒绝，`error=` 字段说明原因 |
 {.wide .expand}
 
-`reused` 表示复用已有内容：同一个文件加两次不会产生第二个对象或重复成员关系。默认重复执行
-`add` 时还会构建所选 Dist。Dist 已是最新状态时，构建快照不变。先前 `--skip` 或配置变更留下
-dirty 状态时，SOW 会补做构建，并可能生成新的构建快照：
+`reused` 表示按内容去重：同一个文件加两次，不会产生第二个对象或重复的成员关系；加到第二个 Dist，也只是给包池里那唯一一份副本多加一条成员关系。
+重复执行 `add` 仍会构建所选 Dist。Dist 已是最新时，构建快照不变；如果之前的 `--skip` 或配置修改让它变脏，就会补做构建，构建快照可能前进：
 
 ```console
 sow add /srv/pkg/epel-release-7-5.noarch.rpm -r pigsty -d el9
@@ -82,26 +97,10 @@ add repository=pigsty operation=656950149626836753 accepted=1 failed=0 membershi
 item input="/srv/pkg/epel-release-7-5.noarch.rpm" status=reused format=rpm coordinate="epel-release-0:7-5.noarch" sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab dists=el9:accepted
 ```
 
-把同一个对象加进第二个 Dist 同样是 `reused`——包池只保留一份，只是多了一条成员关系。
-需要继续延后构建时，再次使用 `--skip`。
-
-<span id="架构是读出来的不是猜的" data-td-print-local></span>
-
-## 软件包架构 {#architecture-is-read-never-guessed}
-
-`add` 从包头读取格式与原生架构，再对照工作区许可表。架构不受支持或不在配置的许可表中时，该包会被拒绝：
-
-```console
-sow add /srv/pkg/centos-release-3.1-1.i386.rpm -r pigsty -d el9
-item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; supported rpm package architectures are [x86_64, aarch64, noarch] (canonical families [x86_64, aarch64, neutral]); use a supported package or update only supported architecture families in sow.yml"
-```
-
-RPM 的 `noarch` 与 DEB 的 `all` 是架构中性（neutral）的。它们只产生一个软件包对象与一条
-成员关系，但会渲染进目标 Dist 的每个有效架构视图。只有所选 Dist 会包含这些包。
-
 ## 策略：exclude 与 limit {#policy-exclude-and-limit}
 
-SOW 将输入包与 Dist 的现有成员合并，先执行 `exclude`，再执行 `limit`。被策略移除的包会显示为 `excluded`，不算解析失败。RPM EVR 比较遵循 RPM 规则，包括插入符（`^`）快照版本，如 `2.0^20250611 < 2.0.1`。
+新包并入每个目标 Dist 之后，SOW 在该 Dist 的完整候选集合（而不只是这一批）上先执行 `exclude`，再执行 `limit`。
+被策略移除的包会如实报告，不算失败。RPM 版本顺序遵循 RPM 规则，包括插入符快照版本，例如 `2.0^20250611 < 2.0.1`。
 
 ```console
 sow add /srv/pkg/debs -r pgsql -d trixielim
@@ -113,49 +112,19 @@ item input="/srv/pkg/debs/libpq5_18.3-1_arm64.deb" status=reused format=deb coor
 item input="/srv/pkg/debs/pg-sample_1.17-1_all.deb" status=reused format=deb coordinate="pg-sample=1.17-1:all" sha256:f23581c5164a143e5e902232589adf1d30b73ba3857a692a11da607f246aacc3 dists=trixielim:accepted
 ```
 
-这里 `trixielim` 配了 `exclude: [{kind: [dbgsym]}]` 与 `limit: 1`。dbgsym 包被规则排除；
-`libpq5 18.2-1` 因版本上限被移除并报告为 `limited`，`18.3-1` 被保留。两者的顶层状态都是 `excluded`，
-用 `dists=` 字段区分。
+这里 `trixielim` 配了 `exclude: [{kind: [dbgsym]}]` 与 `limit: 1`。dbgsym 包命中了排除规则，`libpq5 18.2-1` 则在版本上限下输给了 `18.3-1`。
+两者的 `status` 都是 `excluded`，靠 `dists=` 中的判定（`excluded` 或 `limited`）区分。
 
-`limit` 按 `(二进制包名, 规范架构)` 分组，因此 `18.3-1:amd64` 与 `18.3-1:arm64` 在 `limit: 1` 下都能
-留下。同一次运行中，一个包可以被某个 Dist 接受、被另一个 Dist 跳过。
-
-放宽 `exclude` 或 `limit` 后，需要重新运行 `sow add` 来恢复软件包。策略作用于期望成员，而不是 `pool/` 中的全部残留文件。
-
-<span id="部分成功的批次" data-td-print-local></span>
-
-## 部分成功的批次 {#partial-batches}
-
-即使同批有失败项，合法且无冲突的包依然会提交。失败的输入原地不动，各自带自己的错误信息，命令退出
-`3`：
-
-```console
-sow add /srv/pkg/centos-release-3.1-1.i386.rpm /srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm -r pigsty -d el9
-add repository=pigsty operation=4623871845694427260 accepted=1 failed=1 memberships=+1/-0 revision=5 generation=5 dirty=false
-item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; ..."
-item input="/srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm" status=accepted format=rpm coordinate="centos-release-0:6-0.el6.centos.5.x86_64" sha256:ffd9e7bdaa4884831a6c055ada01dac96b84c50a8d518dac409b445af5dadc16 dists=el9:accepted
-managed: batch partially succeeded
-```
-
-如果*每个输入都失败*，操作以退出码 `6` 被拒绝，期望成员与公开内容保持原样。人类输出会列出
-每个失败输入及其原因，JSON 则在 `result.items` 中保留这些信息：
-
-```bash
-sow add /srv/pkg/centos-release-3.1-1.i386.rpm -r pigsty -d el9
-```
-
-被策略排除不属于输入失败；全部被排除的批次可以正常成功，包括首次向空 Dist 添加时。
-使用 SIGINT 或 SIGTERM 中断命令时，命令返回 `130`。使用原始输入文件重新执行；恢复会保留已经提交的成员变更。
-
-包内容改变时，使用新的版本与文件名。本地 GC 后，已发布的包池路径仍然保留。路径冲突只拒绝对应输入，其他有效输入仍可成功。
-
-重新添加同一个包时，保持文件名大小写一致。仅大小写不同的路径会产生冲突。在大小写不敏感的文件系统上，源码包目录名也必须可以区分，详见[工作区文件系统](/zh/docs/reference/compatibility/#工作区文件系统)。
+`limit` 按二进制包名和规范架构分组，所以 `18.3-1:amd64` 与 `18.3-1:arm64` 在 `limit: 1` 下都能留下。同一次运行中，
+一个包可以被某个 Dist 接受、被另一个 Dist 剔除。策略作用于期望成员，而不是 `pool/` 里残留的文件：放宽 `exclude` 或 `limit` 后，
+要想找回某个包，需要对它再运行一次 `sow add`。
 
 <span id="--skip" data-td-print-local></span>
 
 ## --skip {#skip}
 
-`--skip` 提交期望成员，保持 `pool/`、`dists/` 与构建快照不变。新包存放在私有待构建目录，供后续构建使用。期望状态与已构建状态不同时，仓库为 dirty；重复添加未变化的成员可以保持 clean。
+`--skip` 只提交期望状态的变更，`pool/`、`dists/` 和已构建的构建快照都保持不动。新的包文件放在私有的待构建存储里，等构建需要时再取用。
+期望状态与已构建状态不同时，仓库变为 dirty；重新添加一个没有变化的成员，仓库可能仍是 clean。
 
 ```console
 sow add /srv/pkg/tree -R --skip -r pgsql -d trixie
@@ -167,24 +136,53 @@ sow status -r pgsql
 repository=pgsql status=dirty ready_to_copy=false revision=4 generation=3 dirty_dists=trixie pending=4/2326 locked=false
 ```
 
-`pending=4/2326` 表示有 4 个包、共 2326 字节等待构建。构建成功后，实际采用的包进入公开目录，并出现在 [`sow changes`](/zh/docs/command/changes/) 的结果中。
+`pending=4/2326` 表示私有存储里有 4 个对象、共 2326 字节在等待。它们不会出现在 [`sow changes`](/zh/docs/command/changes/) 中，
+只有构建成功后才会进入可交付的目录树。
 
-批量导入时用 `--skip`，最后构建一次：
+<span id="架构是读出来的不是猜的" data-td-print-local></span>
 
-```bash
-sow add /srv/build/ -R -r pgsql -d el9 --skip
-sow status -r pgsql
-sow build -r pgsql -j 12
-sow check -r pgsql
+## 软件包架构 {#architecture-is-read-never-guessed}
+
+`add` 从包头读取格式和原生架构，再对照工作区的架构列表检查。架构未知或不在列表中的包会被拒绝：
+
+```console
+sow add /srv/pkg/centos-release-3.1-1.i386.rpm -r pigsty -d el9
+add repository=pigsty operation=2298405058049158821 accepted=0 failed=1 memberships=+0/-0 revision=1 generation=3 dirty=false
+item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; supported rpm package architectures are [x86_64, aarch64, noarch] (canonical families [x86_64, aarch64, neutral]); use a supported package or update only supported architecture families in sow.yml"
+operation rejected: managed: operation rejected: no input package was accepted
 ```
+
+RPM 的 `noarch` 与 DEB 的 `all` 是架构中性的。每个这样的包只产生一个软件包对象和一条成员关系，会出现在目标 Dist 的每个有效架构视图中，
+但只限于你选择的 Dist。
+
+<span id="部分成功的批次" data-td-print-local></span>
+
+## 部分成功的批次 {#partial-batches}
+
+即使同一批里有输入失败，合法且无冲突的包照样提交。每个失败的输入各自带着错误信息，命令退出 `3`：
+
+```console
+sow add /srv/pkg/centos-release-3.1-1.i386.rpm /srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm -r pigsty -d el9
+add repository=pigsty operation=4623871845694427260 accepted=1 failed=1 memberships=+1/-0 revision=5 generation=5 dirty=false
+item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; ..."
+item input="/srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm" status=accepted format=rpm coordinate="centos-release-0:6-0.el6.centos.5.x86_64" sha256:ffd9e7bdaa4884831a6c055ada01dac96b84c50a8d518dac409b445af5dadc16 dists=el9:accepted
+managed: batch partially succeeded
+```
+
+如果所有输入都失败（就像上面的架构示例），命令退出 `6`，期望成员和公开内容都保持原样；文本输出仍会逐个列出失败的输入和原因，
+JSON 则把它们放在 `result.items` 中。被策略排除不算失败，所以一批包即使全部被策略排除也会成功，向空 Dist 添加时也是如此。
+
+用 SIGINT 或 SIGTERM 中断 `add` 时，它退出 `130`。用同样的输入文件重新运行即可，恢复过程会保留已经提交的成员变更。
+
+已发布过的包池路径即使经过本地 GC 也仍然被占用，所以包内容变了就要换新的版本号和文件名。路径冲突的输入会被拒绝，其他有效输入仍可成功。
+再次添加同一个包时，保持文件名大小写一致：只有大小写不同的路径会冲突；在大小写不敏感的文件系统上，源码包目录名也必须能够区分，
+见[工作区文件系统](/zh/docs/reference/compatibility/#workspace-filesystem)。
 
 <span id="处理顺序" data-td-print-local></span>
 
 ## 处理顺序 {#processing-order}
 
-SOW 检查软件包，并按配置为新 RPM 签名。随后执行 `exclude` 与 `limit`，记录最终成员；未设置 `--skip` 时，继续构建。
-
-输入文件保持原样，签名在私有副本上完成。
+SOW 先检查软件包，按配置为新 RPM 签名，再执行 `exclude` 与 `limit`、记录最终成员；未设置 `--skip` 时接着构建。输入文件从不修改，签名在私有副本上完成。
 
 <span id="rpm-签名模式" data-td-print-local></span>
 
@@ -199,9 +197,11 @@ Managed 模式的 RPM 包签名在 `sow.yml` 的 `signing.rpm.packages.mode` 中
 | `always` | 确保最终包由配置密钥有效签名；否则对暂存副本重签 |
 {.wide .expand}
 
-没有配置密钥时只能用 `never`。RPM 签名验证同时支持 RPM 格式 v4 与 v6，包括原生 `RPMSIGTAG_OPENPGP` 标签 278（含双签与多签 RPM），以及签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA（Ed25519）OpenPGP 数据包。
+没有配置密钥时只能用 `never`。签名验证同时支持 RPM v4 与 v6，包括原生 `RPMSIGTAG_OPENPGP` 标签 278（含双签与多签 RPM），
+以及签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA（Ed25519）OpenPGP 数据包。
 
-重复导入时，SOW 复用内容相同的软件包。如果 RPM 只有签名不同，且已有包满足当前签名策略，也可以复用。包内容改变或已有签名不符合策略时，会产生坐标冲突。完整匹配规则见[签名模型](/zh/docs/feature/signing/)。
+重复导入时，内容相同的软件包会被复用。如果 RPM 只有签名不同，而已存的包满足当前签名策略，也可以复用。包内容改变或已存签名不符合策略时，
+会产生坐标冲突。完整的匹配规则见[签名模型](/zh/docs/feature/signing/)。
 
 ## 退出码 {#exit-codes}
 
@@ -214,6 +214,7 @@ Managed 模式的 RPM 包签名在 `sow.yml` 的 `signing.rpm.packages.mode` 中
 | `4` | 仓库锁被占用，且给了 `--no-wait` 或 `--timeout` 到期 |
 | `5` | 完整性或恢复错误，包括在 `applied` 之后构建失败 |
 | `6` | 全部输入失败，或选择范围、签名、状态前提不允许执行操作 |
+| `130` | 被 SIGINT 或 SIGTERM 中断；用相同输入重新运行 |
 {.wide .expand}
 
 <span id="参见" data-td-print-local></span>

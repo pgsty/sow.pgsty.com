@@ -1,7 +1,7 @@
 ---
 title: "Quick Start"
 linkTitle: "Quick Start"
-description: "Index a directory of RPM and DEB packages, serve it, and configure a client."
+description: "Turn a directory of RPM and DEB files into a repository, serve it, and install a package from it in about five minutes."
 categories: [Start]
 tags: [plain, rpm, deb, cli]
 url: "/docs/start/quickstart/"
@@ -11,14 +11,22 @@ search_keywords: [quick start, getting started, sow create, plain repository, rp
 search_boost: 1.6
 ---
 
-Use Plain mode to build a repository from a directory of packages. It works without a workspace or configuration file. You need SOW, Python 3 for the preview, and at least one RPM or DEB file.
+In about five minutes you will turn a directory of package files into a repository, serve
+it over HTTP, and install a package from it with `dnf` or `apt`. This uses Plain mode: no
+workspace, no configuration file, no database. The directory is the repository.
+
+You need:
+
+- SOW, from [Installation](/docs/start/install/);
+- at least one RPM or DEB file;
+- Python 3, for a throwaway web server;
+- a Linux host with `dnf` or `apt` for the final install step (on macOS you can still build and check the repository).
 
 {{% steps %}}
 
 ## Prepare a directory {#1-prepare-a-directory}
 
-Create a writable directory. Replace the input paths below and run the copy command for
-each package format you have:
+Copy your packages into a new directory. Use whichever formats you have; one RPM or one DEB is enough.
 
 ```bash
 mkdir -p "$HOME/sow-quickstart"
@@ -26,7 +34,7 @@ cp /path/to/example.rpm "$HOME/sow-quickstart/"
 cp /path/to/example.deb "$HOME/sow-quickstart/"
 ```
 
-Keep packages at the directory top level; `sow create` does not scan subdirectories.
+Keep the files at the top level: `sow create` does not look into subdirectories.
 
 ## Generate metadata {#2-generate-metadata}
 
@@ -34,34 +42,36 @@ Keep packages at the directory top level; `sow create` does not scan subdirector
 sow create "$HOME/sow-quickstart"
 ```
 
-With one RPM and one DEB, the output includes:
+SOW reads every package, then writes the indexes for the formats it found. With one RPM and one DEB:
 
 ```text
-rpm=1 deb=1 signed=0 removed=0 marker=false noop=false recovered=false
+created /home/you/sow-quickstart: rpm=1 deb=1 signed=0 removed=0 marker=false noop=false recovered=false
 ```
 
-The directory now has indexes beside the original packages:
+The indexes now sit next to your packages, which SOW leaves untouched:
 
 ```filetree
 sow-quickstart/
 ├── example.rpm
 ├── example.deb
-├── repodata/       # RPM index and metadata
-├── Packages        # DEB flat index
+├── repodata/       # YUM/DNF metadata, read through repomd.xml
+├── Packages        # flat APT index
 └── Packages.gz
 ```
 
-SOW creates indexes for the formats present. Plain mode does not create APT `Release`, `InRelease`, or `Release.gpg` files. It leaves package names and paths unchanged.
+This is a complete repository. For DEBs it is a *flat* APT repository: `Packages` only, without
+the `Release` file that signed APT repositories need. Use a [Managed workspace](/docs/start/workspace/)
+when you want signed APT metadata.
 
 ## Start a local server {#3-serve-the-directory}
 
-Run this command in a separate terminal and leave it running:
+Run this in a separate terminal and leave it running:
 
 ```bash
 python3 -m http.server --bind 127.0.0.1 --directory "$HOME/sow-quickstart" 8080
 ```
 
-If this host has no APT or DNF client, check the HTTP entry point for the format you added:
+Check that the entry point for each format you added is reachable:
 
 ```bash
 # RPM
@@ -71,11 +81,14 @@ curl --fail http://127.0.0.1:8080/repodata/repomd.xml >/dev/null
 curl --fail http://127.0.0.1:8080/Packages.gz >/dev/null
 ```
 
-This server is reachable only from the same host. For other clients or a persistent service, follow [Serve Repositories](/docs/tutorial/serving/).
+This server only listens on the local host. [Serve and publish](/docs/tutorial/serving/)
+covers a real web server for other machines.
 
 ## Configure a local client {#4-configure-a-client}
 
-On a Linux host running the preview server, create the source file for your package manager. These examples use unsigned metadata and disable client signature checks. For signed metadata, use a [Managed workspace](/docs/start/workspace/) and the [signing tutorial](/docs/tutorial/signing/).
+On the Linux host running the server, add the repository to your package manager. The
+repository is unsigned, so these examples turn signature checks off; [Sign your repository](/docs/tutorial/signing/)
+shows how to turn them on.
 
 {{< tabs group="package-manager" default="dnf" label="Choose a package manager" >}}
 {{< tab label="DNF / YUM" value="dnf" >}}
@@ -90,7 +103,7 @@ gpgcheck=0
 repo_gpgcheck=0
 ```
 
-Refresh the index and install one of your packages:
+Load the index and install one of your packages:
 
 ```bash {copy="all"}
 sudo dnf --disablerepo='*' --enablerepo=sow-quickstart makecache
@@ -104,7 +117,7 @@ Save this as `/etc/apt/sources.list.d/sow-quickstart.list`:
 deb [trusted=yes] http://127.0.0.1:8080/ ./
 ```
 
-The final `./` selects a flat repository. Refresh the index and install one of your packages:
+The trailing `./` tells APT this is a flat repository. Load the index and install one of your packages:
 
 ```bash {copy="all"}
 sudo apt update
@@ -113,28 +126,45 @@ sudo apt install PACKAGE_NAME
 {{< /tab >}}
 {{< /tabs >}}
 
-Replace `PACKAGE_NAME` with a package name from its metadata, not its filename. On macOS, use the HTTP checks above; run package installation on a compatible Linux client.
+`PACKAGE_NAME` is the package's name, such as `pg-exporter`, not its file name. If the
+install succeeds, the repository works end to end.
 
 ## Update the repository {#5-update-the-repository}
 
-Add or remove package files, then regenerate the indexes:
+To change the repository, change the files and run `sow create` again:
 
 ```bash
 sow create "$HOME/sow-quickstart"
 ```
 
-Unchanged package files and options produce the same metadata. A repeat run reports `noop=true`.
+The output depends only on the package files and options. If nothing changed, SOW reports
+`noop=true` and leaves the metadata as it was, so the command is safe to run from cron or CI.
 
-In a flat directory containing RPMs, you can also run `sow prune "$HOME/sow-quickstart" --dry-run` to preview superseded RPM versions and `sow prune "$HOME/sow-quickstart"` to delete them and refresh `repodata/` (leaving any DEB indexes untouched).
+A directory you keep adding RPMs to will collect old versions. `sow prune` keeps the newest
+version of each RPM name and architecture, rewrites `repodata/`, and only then deletes the
+superseded files. Preview first:
 
-When replacing another YUM metadata generator, follow [Migrate an Existing YUM Repository](/docs/tutorial/yum-migration/) to preserve the timestamp that cached clients expect.
+```bash
+sow prune "$HOME/sow-quickstart" --dry-run
+sow prune "$HOME/sow-quickstart"
+```
+
+DEB files and indexes are left alone.
 
 {{% /steps %}}
 
-When the preview is complete, stop the server with `Ctrl+C` and remove its source file from your client. Keep the package directory if you want to reuse it.
+When you're done, stop the server with `Ctrl+C` and delete the source file you added to the client.
+
+> [!NOTE]
+> Replacing a repository that `createrepo_c` built and clients already use? Read
+> [Migrate an existing YUM repository](/docs/tutorial/yum-migration/) first: clients with
+> cached metadata need a metadata timestamp that never goes backwards.
 
 <span id="when-to-use-managed-mode" data-td-print-local></span>
 
-## Next
+## Next {#next}
 
-Use a [Managed workspace](/docs/start/workspace/) for named Dists, architecture views, version limits, signed metadata, and publication targets. See [`sow create`](/docs/command/create/) and [`sow prune`](/docs/command/prune/) for all Plain options.
+Plain mode is enough as long as the directory is the whole story. When you need several
+distributions from one set of files, version limits, signed metadata, build history, or
+publication to a remote target, continue with [Your first workspace](/docs/start/workspace/).
+All Plain options are in [`sow create`](/docs/command/create/) and [`sow prune`](/docs/command/prune/).

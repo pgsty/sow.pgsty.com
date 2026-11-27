@@ -1,7 +1,7 @@
 ---
 title: "sow add"
 linkTitle: "add"
-description: "Import packages, apply membership policy, and build local indexes."
+description: "Add RPM and DEB packages to Dists: options, per-item results, policy outcomes, partial batches, and exit codes."
 categories: [Command]
 tags: [cli, managed, policy]
 url: "/docs/command/add/"
@@ -10,7 +10,12 @@ weight: 600
 icon: fa-solid fa-plus
 ---
 
-`sow add` imports packages into the selected Dists and builds their local indexes. It reads package format and architecture from the package headers, then applies each Dist's policy. Use `--skip` to import several batches before one build. To update a remote target, run [`sow publish`](/docs/command/publish/) after the build.
+`sow add` is how packages enter a Managed workspace. It reads each file's format and architecture
+from the package header, stores the file once in the Repository pool, adds it to the selected
+Dists' Desired membership, applies each Dist's `exclude` and `limit` policy, and then builds
+those Dists' local indexes. Use `--skip` to import several batches and build once at the end, and
+run [`sow publish`](/docs/command/publish/) afterwards to update a remote target. For a plain
+directory of packages without a workspace, use [`sow create`](/docs/command/create/).
 
 ## Synopsis
 
@@ -18,7 +23,8 @@ icon: fa-solid fa-plus
 sow add PATH... [-R|--recursive] [--skip] [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... [-T|--timeout DUR | -N|--no-wait] [--json] [--passfile PATH]
 ```
 
-`--skip` skips metadata building; RPM package signing can still need a password file. See [Password files](/docs/reference/config/#passfile).
+`PATH` is an RPM or DEB file or a directory. RPM package signing happens during import, so
+`--skip` does not avoid it; signing may still need a [password file](/docs/command/#passfile).
 
 ## Options
 
@@ -28,21 +34,17 @@ sow add PATH... [-R|--recursive] [--skip] [-j|--jobs N] [-C|--workdir DIR] [-r|-
 | `--skip` | Update Desired state only; do not build | off |
 | `-j, --jobs N` | Parallel workers for parsing, hashing and rendering | logical CPU count |
 | `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a repository | selection rules |
-| `-d, --dist NAME` | Select a distribution; repeatable | selection rules |
+| `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
+| `-d, --dist NAME` | Select a distribution; repeatable | [selection rules](/docs/command/#dist-selection) |
 | `-T, --timeout DUR` | Maximum lock wait; `0` waits indefinitely | `0` |
 | `-N, --no-wait` | Fail immediately when the lock is held | false |
 | `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-## Inputs and targets
+## Examples
 
-`PATH` can be a file or a directory. SOW scans only the top level of a directory unless you pass `-R`. Recursive scans ignore unreadable non-package files and follow explicit or package symlinks cleanly.
-
-Select one Repository and one or more Dists. Use `-r` and `-d`, or the [directory-based defaults](/docs/command/). In a mixed RPM/DEB batch, each package goes only to Dists of its format. A package with no compatible target fails.
-
-Choose Dists that match the package’s intended distribution. SOW checks package format and architecture; it does not test operating-system or dependency compatibility.
+Add two RPMs to `el9`:
 
 ```console
 sow add /srv/pkg/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm /srv/pkg/epel-release-7-5.noarch.rpm -r pigsty -d el9
@@ -51,11 +53,34 @@ item input="/srv/pkg/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm" status=
 item input="/srv/pkg/epel-release-7-5.noarch.rpm" status=accepted format=rpm coordinate="epel-release-0:7-5.noarch" sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab dists=el9:accepted
 ```
 
-The summary reports the Operation ID, item counts, and membership changes. It also shows the Desired Revision, Built Generation, and dirty state. Each input then has one `item` line, in stable order.
+The summary line gives the Operation ID, how many inputs entered at least one Dist (`accepted`)
+or failed, the membership change, the new Desired Revision and Built Generation, and whether the
+Repository is still dirty. One `item` line per input follows, in stable order.
+
+Import a directory tree in one go and build once:
+
+```bash
+sow add /srv/build/ -R -r pgsql -d el9 --skip
+sow status -r pgsql
+sow build -r pgsql -j 12
+sow check -r pgsql
+```
+
+## Inputs and targets
+
+`PATH` directories are scanned at the top level only unless you pass `-R`. A recursive scan
+ignores unreadable non-package files and follows symlinks that you name explicitly or that point
+to packages.
+
+Select one Repository and one or more Dists with `-r` and `-d`, or let the
+[directory-based defaults](/docs/command/#dist-selection) choose. In a mixed RPM/DEB batch, each
+package goes only to the selected Dists of its own format, and a package with no Dist of its format
+fails. SOW checks format and architecture but not operating-system or dependency compatibility,
+so choose Dists that match the distribution the package was built for.
 
 ## Item statuses
 
-Each `item` line carries an overall `status` plus a per-Dist verdict in `dists=`.
+Each `item` line has an overall `status` and a per-Dist verdict in `dists=`.
 
 | Status | Meaning |
 |---|---|
@@ -65,9 +90,11 @@ Each `item` line carries an overall `status` plus a per-Dist verdict in `dists=`
 | `failed` | The package was rejected; the `error=` field says why |
 {.wide .expand}
 
-`reused` is content idempotence: adding the same file twice never creates a second object or a
-duplicate Membership. A repeated `add` also builds the selected Dist by default. If it is already
-current, the Generation stays unchanged. If an earlier `--skip` or configuration change left it dirty, SOW completes the build and may advance the Generation:
+`reused` means content idempotence: adding the same file twice never creates a second object or a
+duplicate Membership, and adding it to a second Dist only adds a Membership to the one pool copy.
+A repeated `add` still builds the selected Dists. If they are current, the Generation stays the
+same; if an earlier `--skip` or a configuration edit left them dirty, the build runs and may
+advance the Generation:
 
 ```console
 sow add /srv/pkg/epel-release-7-5.noarch.rpm -r pigsty -d el9
@@ -75,26 +102,12 @@ add repository=pigsty operation=656950149626836753 accepted=1 failed=0 membershi
 item input="/srv/pkg/epel-release-7-5.noarch.rpm" status=reused format=rpm coordinate="epel-release-0:7-5.noarch" sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab dists=el9:accepted
 ```
 
-The same object added to a second Dist is also `reused` — the pool keeps one copy and gains a second
-Membership. Use `--skip` again to postpone the build.
-
-## Package architecture {#architecture-is-read-never-guessed}
-
-`add` reads format and native architecture from the package header, then checks the Workspace permit
-list. An unsupported architecture or one outside the configured list rejects that package:
-
-```console
-sow add /srv/pkg/centos-release-3.1-1.i386.rpm -r pigsty -d el9
-item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; supported rpm package architectures are [x86_64, aarch64, noarch] (canonical families [x86_64, aarch64, neutral]); use a supported package or update only supported architecture families in sow.yml"
-```
-
-RPM `noarch` and DEB `all` are architecture-neutral. They create one Package Object and one
-Membership, and render into every effective architecture view of the target Dist. Only the selected Dists receive them.
-
 ## Policy: exclude and limit
 
-After merging into the target Memberships, SOW re-evaluates `exclude` and then `limit` over the
-complete Dist candidate set. SOW reports a package removed by policy and does not treat it as a parse failure. RPM EVR comparison follows RPM rules, including caret (`^`) snapshot versions such as `2.0^20250611 < 2.0.1`.
+After merging the new packages into each target Dist, SOW evaluates `exclude` and then `limit` over
+the Dist's complete candidate set, not just this batch. A package that policy removes is reported,
+not treated as a failure. RPM version order follows RPM rules, including caret snapshot versions
+such as `2.0^20250611 < 2.0.1`.
 
 ```console
 sow add /srv/pkg/debs -r pgsql -d trixielim
@@ -106,46 +119,20 @@ item input="/srv/pkg/debs/libpq5_18.3-1_arm64.deb" status=reused format=deb coor
 item input="/srv/pkg/debs/pg-sample_1.17-1_all.deb" status=reused format=deb coordinate="pg-sample=1.17-1:all" sha256:f23581c5164a143e5e902232589adf1d30b73ba3857a692a11da607f246aacc3 dists=trixielim:accepted
 ```
 
-Here `trixielim` has `exclude: [{kind: [dbgsym]}]` and `limit: 1`. The dbgsym package was excluded by
-rule; `libpq5 18.2-1` lost to `18.3-1` under the version limit and is reported as `limited`. Both
-appear as `excluded` in the top-level status, and the `dists=` field distinguishes them.
+Here `trixielim` has `exclude: [{kind: [dbgsym]}]` and `limit: 1`. The dbgsym package matched the
+exclusion rule, and `libpq5 18.2-1` lost to `18.3-1` under the version limit. Both show
+`status=excluded`; the `dists=` verdict (`excluded` or `limited`) tells them apart.
 
-Limit groups by `(binary name, canonical architecture)`, so `18.3-1:amd64` and `18.3-1:arm64` both
-survive a `limit: 1`. A package can be accepted by one Dist and skipped by another in the same run.
-
-To restore a package after relaxing `exclude` or `limit`, run `sow add` again. Policy applies to Desired membership, not every file left in `pool/`.
-
-## Partial batches
-
-SOW commits valid, conflict-free packages even when other inputs in the batch fail. Failed inputs stay where they
-are, each with its own error, and the command exits `3`:
-
-```console
-sow add /srv/pkg/centos-release-3.1-1.i386.rpm /srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm -r pigsty -d el9
-add repository=pigsty operation=4623871845694427260 accepted=1 failed=1 memberships=+1/-0 revision=5 generation=5 dirty=false
-item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; ..."
-item input="/srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm" status=accepted format=rpm coordinate="centos-release-0:6-0.el6.centos.5.x86_64" sha256:ffd9e7bdaa4884831a6c055ada01dac96b84c50a8d518dac409b445af5dadc16 dists=el9:accepted
-managed: batch partially succeeded
-```
-
-If *every input fails*, the operation exits `6`; Desired memberships and public content
-remain unchanged. Human output includes each failed input and its reason, and JSON includes
-them in `result.items`:
-
-```bash
-sow add /srv/pkg/centos-release-3.1-1.i386.rpm -r pigsty -d el9
-```
-
-Policy-excluded inputs are not input failures; an entirely excluded batch can succeed even
-when the Dist was empty. If you interrupt the command with SIGINT or SIGTERM, it returns `130`. Rerun it with the original input files; recovery preserves committed membership changes.
-
-For changed package content, use a new version and filename. A previously published pool path remains reserved after local GC. A path conflict rejects that input; other valid inputs can still succeed.
-
-Keep filename capitalization consistent when adding the same package again. Paths that differ only by case conflict. On a case-insensitive filesystem, source-package directory names must also be distinct; see [Workspace filesystem](/docs/reference/compatibility/#workspace-filesystem).
+`limit` groups by binary name and canonical architecture, so `18.3-1:amd64` and `18.3-1:arm64` both
+survive `limit: 1`. One package can be accepted by one Dist and dropped by another in the same run.
+Policy applies to Desired membership, not to files left in `pool/`: to bring back a package after
+relaxing `exclude` or `limit`, run `sow add` for it again.
 
 ## --skip
 
-`--skip` commits Desired membership and leaves `pool/`, `dists/`, and the Built Generation unchanged. New package files stay in private pending storage until a build needs them. The Repository is dirty when the resulting Desired state differs from Built state; reusing an unchanged member can leave it clean.
+`--skip` commits the Desired change and leaves `pool/`, `dists/`, and the Built Generation alone.
+New package files wait in private pending storage until a build needs them. The Repository becomes
+dirty when Desired now differs from Built; re-adding an unchanged member can leave it clean.
 
 ```console
 sow add /srv/pkg/tree -R --skip -r pgsql -d trixie
@@ -157,28 +144,64 @@ sow status -r pgsql
 repository=pgsql status=dirty ready_to_copy=false revision=4 generation=3 dirty_dists=trixie pending=4/2326 locked=false
 ```
 
-`pending=4/2326` is four objects totalling 2326 bytes waiting in the private store. They never appear
-in [`sow changes`](/docs/command/changes/) — only a successful build promotes them into the
-deliverable tree.
+`pending=4/2326` means four objects, 2326 bytes in total, are waiting in the private store. They
+never appear in [`sow changes`](/docs/command/changes/); only a successful build moves them into
+the deliverable tree.
 
-Use `--skip` for bulk imports, then build once:
+## Package architecture {#architecture-is-read-never-guessed}
 
-```bash
-sow add /srv/build/ -R -r pgsql -d el9 --skip
-sow status -r pgsql
-sow build -r pgsql -j 12
-sow check -r pgsql
+`add` takes format and native architecture from the package header and checks them against the
+workspace architecture list. A package with an unknown architecture, or one outside the list, is
+rejected:
+
+```console
+sow add /srv/pkg/centos-release-3.1-1.i386.rpm -r pigsty -d el9
+add repository=pigsty operation=2298405058049158821 accepted=0 failed=1 memberships=+0/-0 revision=1 generation=3 dirty=false
+item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; supported rpm package architectures are [x86_64, aarch64, noarch] (canonical families [x86_64, aarch64, neutral]); use a supported package or update only supported architecture families in sow.yml"
+operation rejected: managed: operation rejected: no input package was accepted
 ```
+
+RPM `noarch` and DEB `all` packages are architecture-neutral. Each creates one Package Object and
+one Membership and appears in every effective architecture view of the target Dist, but only in
+the Dists you selected.
+
+## Partial batches
+
+Valid, conflict-free packages are committed even when other inputs in the same batch fail. Each
+failed input keeps its own error, and the command exits `3`:
+
+```console
+sow add /srv/pkg/centos-release-3.1-1.i386.rpm /srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm -r pigsty -d el9
+add repository=pigsty operation=4623871845694427260 accepted=1 failed=1 memberships=+1/-0 revision=5 generation=5 dirty=false
+item input="/srv/pkg/centos-release-3.1-1.i386.rpm" status=failed error="managed: operation rejected: unknown rpm package architecture \"i386\"; ..."
+item input="/srv/pkg/centos-release-6-0.el6.centos.5.x86_64.rpm" status=accepted format=rpm coordinate="centos-release-0:6-0.el6.centos.5.x86_64" sha256:ffd9e7bdaa4884831a6c055ada01dac96b84c50a8d518dac409b445af5dadc16 dists=el9:accepted
+managed: batch partially succeeded
+```
+
+If every input fails, as in the architecture example above, the command exits `6` and leaves
+Desired membership and public content unchanged; text output still lists each failed input with
+its reason, and JSON lists them in `result.items`. Policy-excluded inputs are not failures, so a
+batch that policy excludes entirely still succeeds, even on an empty Dist.
+
+If you interrupt `add` with SIGINT or SIGTERM, it exits `130`. Rerun it with the same input files;
+recovery keeps the membership changes that were already committed.
+
+A pool path, once published, stays reserved even after local GC, so changed package content needs
+a new version and file name. An input whose path conflicts is rejected while the other valid
+inputs can still succeed. Keep file name capitalization consistent when adding a package again:
+paths that differ only by case conflict, and on a case-insensitive filesystem source-package
+directory names must also be distinct; see
+[Workspace filesystem](/docs/reference/compatibility/#workspace-filesystem).
 
 ## Processing order
 
-SOW inspects the packages and signs new RPMs when configured. It applies `exclude` and `limit`, records the resulting membership, then builds unless `--skip` is set.
-
-Input files remain unchanged. Signing uses private copies.
+SOW inspects the packages and signs new RPMs when configured, applies `exclude` and `limit`,
+records the resulting membership, and then builds unless `--skip` is set. Input files are never
+modified; signing works on private copies.
 
 ## RPM signing modes
 
-Managed RPM package signing is configured in `sow.yml` under `signing.rpm.packages.mode`; there is no
+Managed RPM package signing is set in `sow.yml` under `signing.rpm.packages.mode`; there is no
 command-line override.
 
 | Mode | Behavior |
@@ -188,9 +211,14 @@ command-line override.
 | `always` | Ensure the final package is validly signed by the configured key; re-sign a stage copy otherwise |
 {.wide .expand}
 
-Without a configured key only `never` is available. RPM signature verification supports both RPM format v4 and v6, including native `RPMSIGTAG_OPENPGP` tag 278 (dual- and multi-signed RPMs included) and RSA, DSA, ECDSA, and EdDSA (Ed25519) OpenPGP packets in header signature tag 267 (`RPMSIGTAG_DSA`).
+Without a configured key only `never` is available. Signature verification supports RPM v4 and v6,
+including native `RPMSIGTAG_OPENPGP` tag 278 (dual- and multi-signed RPMs included) and RSA, DSA,
+ECDSA, and EdDSA (Ed25519) OpenPGP packets in header signature tag 267 (`RPMSIGTAG_DSA`).
 
-Repeated imports reuse identical package content. They can also reuse an RPM whose only difference is its signature, if the stored package satisfies the current signing policy. A changed payload or an incompatible stored signature causes a coordinate conflict. See [Signing Model](/docs/feature/signing/) for the matching rules.
+A repeated import reuses identical package content. It can also reuse an RPM that differs only in
+its signature, if the stored package satisfies the current signing policy. A changed payload or an
+incompatible stored signature is a coordinate conflict. [Signing Model](/docs/feature/signing/)
+explains the matching rules.
 
 ## Exit codes
 
@@ -203,6 +231,7 @@ Repeated imports reuse identical package content. They can also reuse an RPM who
 | `4` | Repository lock held and `--no-wait` given or `--timeout` expired |
 | `5` | Integrity or recovery error, including a build that failed after `applied` |
 | `6` | Every input failed, or selection/signing/state preconditions reject the operation |
+| `130` | Interrupted by SIGINT or SIGTERM; rerun with the same inputs |
 {.wide .expand}
 
 ## See also

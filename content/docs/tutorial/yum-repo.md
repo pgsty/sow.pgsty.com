@@ -1,7 +1,7 @@
 ---
 title: "Build a YUM Repository"
 linkTitle: "Build a YUM Repository"
-description: "Create a managed RPM repository, apply membership policy, serve it, and configure dnf."
+description: "Create a Managed RPM repository with a version policy, install from it with dnf, and keep it updated."
 categories: [Tutorial]
 tags: [yum, rpm, managed, dist]
 url: "/docs/tutorial/yum-repo/"
@@ -9,7 +9,19 @@ weight: 100
 icon: fa-solid fa-box-open
 ---
 
-This tutorial creates a new Managed RPM repository. Install SOW and Python 3, and prepare RPM files built for your clients. Use an empty `/srv/sow` directory that your user can create and write to, or substitute another writable path.
+You build or collect RPMs for EL hosts and want `dnf install` to work against your own
+repository, today and after every later update. This tutorial creates a Managed YUM
+repository: one package set, `el9`, with `x86_64` and `aarch64` indexes that share a single
+package pool, a policy that keeps only the newest version and drops debug packages, and a
+`dnf` client that installs from it.
+
+You need:
+
+- SOW 0.9.0 ([Installation](/docs/start/install/)) and Python 3 for the preview server.
+- RPM files built for your clients, here `/path/to/packages/`.
+- An empty `/srv/sow` directory your user can create and write to, or another path.
+- For step 5, an EL host with `dnf`. The preview listens on `127.0.0.1` only, so run the
+  client on the same host or publish the repository first.
 
 {{% steps %}}
 
@@ -23,13 +35,14 @@ sow repo new pigsty
 sow dist new el9 --format rpm -r pigsty
 ```
 
-`el9` names this RPM package set. You can choose another name; it does not change which
-operating systems the packages support.
+`pigsty` is the Repository, the directory tree you will serve. `el9` is a Dist: one RPM
+package set with its own index for each architecture.
 
 ## Set membership policy {#2-set-membership-policy}
 
-Edit the generated `sow.yml`. This example keeps one version per package and architecture
-and excludes debug and LLVM JIT packages:
+Policy decides which of the packages you add each Dist actually publishes. Edit the
+generated `sow.yml`; this example keeps one version per package name and architecture and
+excludes debug and LLVM JIT packages:
 
 ```yaml
 schema: sow/v3
@@ -51,7 +64,9 @@ Check the configuration:
 sow config check
 ```
 
-`exclude` runs before `limit`. SOW includes `noarch` packages in every enabled architecture view. Keep only CPU architecture names in `architectures`.
+`exclude` runs before `limit`. `noarch` packages enter every enabled architecture view, and
+`architectures` takes CPU architecture names only. See [Membership policy](/docs/feature/policy/)
+for the other filters.
 
 ## Add RPMs {#3-add-rpms}
 
@@ -60,7 +75,9 @@ sow add /path/to/packages/*.rpm -r pigsty -d el9
 sow check -r pigsty
 ```
 
-Replace the input path with your RPM directory. `add` stores accepted packages in the pool, updates membership, and builds the indexes. Review its per-package output: SOW reports excluded files without failing the whole command.
+`add` stores each accepted package once in the pool, updates membership, and builds the
+indexes. It reports one line per package: a file that the policy filters out is reported
+as `excluded` without failing the whole command.
 
 The public tree has this shape:
 
@@ -72,7 +89,8 @@ The public tree has this shape:
     └── aarch64/repodata/
 ```
 
-RPM indexes point back to `pool/` through relative paths. Serve or copy the complete `pigsty/` tree so clients can download the packages.
+Each `repodata/` reaches the packages in `pool/` through relative paths, so serve or copy
+the complete `pigsty/` tree, never a single `dists/` directory.
 
 ## Preview over HTTP {#4-preview-over-http}
 
@@ -82,11 +100,13 @@ Run this in a separate terminal and leave it running:
 python3 -m http.server --bind 127.0.0.1 --directory /srv/sow/pigsty 8080
 ```
 
-The preview serves only the Repository root and is reachable from the same host. For a persistent service or clients on other hosts, use [Serve Repositories](/docs/tutorial/serving/).
+The preview serves the Repository root to the same host only. For a persistent service or
+clients on other hosts, use [Serve and publish](/docs/tutorial/serving/).
 
 ## Configure dnf {#5-configure-dnf}
 
-On the Linux host running the preview, save this as `/etc/yum.repos.d/pigsty.repo`. For a remote client, first publish the Repository and substitute its public base URL:
+On the host running the preview, save this as `/etc/yum.repos.d/pigsty.repo`. For a
+remote client, publish the Repository first and use its public base URL:
 
 ```ini
 # /etc/yum.repos.d/pigsty.repo
@@ -98,29 +118,39 @@ gpgcheck=0
 repo_gpgcheck=0
 ```
 
-Then refresh and query the repository:
+`dnf` expands `$basearch` to `x86_64` or `aarch64`, so the same file works on both
+architectures. Signature checks are off because nothing is signed yet.
+
+Refresh and query the repository:
 
 ```bash
 sudo dnf --disablerepo='*' --enablerepo=pigsty-el9 makecache --refresh
 dnf --disablerepo='*' --enablerepo=pigsty-el9 list available
 ```
 
-This example uses unsigned packages and metadata. Follow [Sign Your Repository](/docs/tutorial/signing/) to enable verification. After the preview, remove this source file and stop the Python server.
+The repository works when `makecache` succeeds and `list available` shows the packages you
+added. After the preview, remove the source file and stop the Python server.
 
 ## Publish or export {#6-publish-or-export}
 
-Use [`sow publish`](/docs/tutorial/serving/) for a filesystem or R2 target. It uploads package files and metadata in the order clients need. That guide also covers manual delivery to isolated hosts.
+To give other hosts access, use [`sow publish`](/docs/tutorial/serving/) with a filesystem
+or R2 target. It uploads packages and metadata in the order clients need. The same
+tutorial covers manual delivery to isolated hosts.
 
 Some mirroring tools, including default `dnf reposync`, reject rpm-md package locations
-that traverse to the root pool. Export a self-contained RPM leaf when a consumer requires it:
+that climb to the shared pool. For those consumers, export a self-contained RPM leaf for one
+Dist and architecture:
 
 ```bash
+mkdir -p /srv/export
 sow export rpm-leaf el9 x86_64 /srv/export/pigsty-el9-x86_64 -r pigsty
 ```
 
-The RPM Dist must belong to the current Built Generation. In a mixed Repository, check the [export preconditions](/docs/command/export/) first.
-
-The destination must be absent or empty. Export copies package files by default. Use `--hardlink` only on the same filesystem, and keep exported files read-only because they share storage with the source pool.
+The destination must be absent or empty, and its parent directory must already exist. The
+RPM Dist must belong to the current Built Generation; in a mixed Repository, check the
+[export preconditions](/docs/command/export/) first. Export copies package files by default.
+`--hardlink` works only on the same filesystem, and the exported files then share storage
+with the pool, so keep them read-only.
 
 {{% /steps %}}
 
@@ -131,8 +161,17 @@ sow add /path/to/new.rpm -r pigsty -d el9
 sow check -r pigsty
 ```
 
-`add` builds the update automatically. With `limit: 1`, the newest version replaces the previous member for each package and architecture. Run `sow build -r pigsty` after changing configuration.
+`add` builds the update itself. With `limit: 1`, the newest version replaces the previous
+member for each package name and architecture. After you change `sow.yml`, run
+`sow build -r pigsty` to apply the new policy.
 
-To withdraw a package, preview the selection with `sow rm PACKAGE_NAME -r pigsty -d el9 --check`, then repeat without `--check`. A package name selects all its versions and architectures; use a SHA-256 reference for one package object.
+To withdraw a package, preview the selection with
+`sow rm PACKAGE_NAME -r pigsty -d el9 --check`, then repeat without `--check`. A package
+name selects all its versions and architectures; use a SHA-256 reference to select one
+package object.
 
-See [Platforms & Integrations](/docs/reference/compatibility/) for tested clients.
+## Next {#next}
+
+- [Sign your repository](/docs/tutorial/signing/) so `dnf` can verify metadata and packages.
+- [Serve and publish](/docs/tutorial/serving/) the repository to other hosts.
+- [Platforms & Integrations](/docs/reference/compatibility/) lists the tested clients.

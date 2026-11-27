@@ -1,7 +1,7 @@
 ---
 title: "sow prune"
 linkTitle: "prune"
-description: "在平面仓库中保留最新 RPM 版本。"
+description: "从平面仓库中删掉被取代的 RPM 版本并重建索引：参数、安全检查与退出码。"
 categories: [Command]
 tags: [cli, plain, rpm]
 url: "/zh/docs/command/prune/"
@@ -9,7 +9,10 @@ weight: 110
 icon: fa-solid fa-scissors
 ---
 
-`sow prune` 按包名和架构保留 Epoch/Version/Release 最高的 RPM，重建平面索引，再删除旧版本。EVR 比较遵循 RPM 规则，包括插入符（`^`）快照版本，例如 `2.0^20250611 < 2.0.1`。此命令需要 SOW 0.7.0 或更新版本。
+`sow prune` 在平面目录中按包名和架构只保留最新的 RPM，重建索引，然后删除较旧的文件。
+一个目录会随时间攒下每个发布版本（例如镜像或 Pigsty 离线仓库），而你只想交付最新版本时，就用它。
+“最新”按 RPM 的 Epoch/Version/Release 规则判断，包括插入符（`^`）快照版本，例如 `2.0^20250611 < 2.0.1`。
+Managed 工作区请改用 Dist 的 [`limit`](/zh/docs/feature/policy/)；`prune` 拒绝在工作区内运行。
 
 ## 语法 {#synopsis}
 
@@ -17,20 +20,7 @@ icon: fa-solid fa-scissors
 sow prune DIR [--dry-run] [--strict] [--protect NAME]... [-j N] [--metadata-timestamp SECONDS] [-T DUR | -N] [--json]
 ```
 
-`DIR` 必填。SOW 扫描顶层普通二进制 RPM 文件（支持 RPM v4 与 v6），不扫描子目录，不发现工作区，也不读取 `sow.yml`。在 RPM 与 DEB 混合目录中，`prune` 只更新 RPM 索引、保持 DEB 索引原样，并在 `repo_complete` 中沿用仍在目录内的已记录 DEB 摘要，不提前对未入索引的新 DEB 计算哈希。
-
-## 预览与清理 {#preview-and-prune}
-
-在本地发布源目录执行此命令。使用缓存旧索引的客户端可能仍需要旧 RPM，发布流程应考虑这一点。
-
-```bash
-sow prune /srv/candidate --dry-run
-sow prune /srv/candidate --protect age_18 --protect age_18-llvmjit
-```
-
-`--dry-run` 执行校验并报告候选项，不修改文件。预览和正式执行时应使用相同的保护选项。
-
-`--protect NAME` 保留该精确包名在所有架构下的全部版本。可重复指定，不接受模式匹配。默认容错模式下，损坏包、未匹配的 `--protect` 名称以及同版本冲突（保留整个包名与架构分组）会输出告警并安全跳过；如果全部 RPM 均被跳过，则保留原有的 `repodata/` 与完成标记。传入 `--strict` 可在发布前遇错即停。
+`DIR` 必填。`prune` 只读取其中顶层的二进制 RPM 文件（RPM v4 与 v6），不扫描子目录，不查找工作区，也不读取 `sow.yml`。
 
 ## 选项 {#options}
 
@@ -40,43 +30,97 @@ sow prune /srv/candidate --protect age_18 --protect age_18-llvmjit
 | `--strict` | 遇到损坏包、未匹配的 `--protect` 名称或同版本冲突时返回非零退出码 |
 | `--protect NAME` | 保留精确包名的全部版本，可重复指定 |
 | `-j, --jobs N` | 软件包检查并发数，默认为 CPU 数量 |
-| `--metadata-timestamp SECONDS` | 索引发布时间，以 Unix 秒表示；与 `create` 相同，默认为 `0` |
+| `--metadata-timestamp SECONDS` | 索引发布时间，以 Unix 秒表示；与 [`create`](/zh/docs/command/create/#publication-time-for-existing-yum-repositories) 相同，默认为 `0` |
 | `-T, --timeout DUR` | 限制等待目录锁的时间 |
 | `-N, --no-wait` | 目录锁被占用时立即失败 |
-| `--json` | 返回标准 JSON 信封 |
+| `--json` | 返回标准 JSON 封装 |
+| `-h, --help` | 显示帮助 |
 {.wide .expand}
 
-`--timeout` 与 `--no-wait` 互斥。Prune 不签署软件包或仓库元数据，也不接受 `--pigsty` 或 `--passfile`。
+`--timeout` 与 `--no-wait` 互斥。`prune` 既不签署软件包也不签署元数据，不接受 `--pigsty` 或 `--passfile`。
 
-## 完整性与恢复 {#integrity-and-recovery}
+## 预览与清理 {#preview-and-prune}
 
-每个被删版本对应的替换 RPM 必须通过包内摘要与签名头检查，包括 RPM v6 原生 `RPMSIGTAG_OPENPGP` 标签 278，以及签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA 数据包。SOW 将摘要校验和索引记录的内容绑定到稳定的文件身份（包括 `ctime` 与链接数 `nlink`），并在每次删除前和操作完成前重新检查替换包：若仅 `ctime` 或 `nlink` 发生变化（例如外部创建硬链接），SOW 会在已绑定的文件描述符上重算 SHA-256，从而允许无害硬链接通过，同时原地改写后恢复大小和修改时间仍会立即停止后续删除。
+先预览，再去掉 `--dry-run` 运行同一条命令：
 
-SOW 在绑定目标目录后立即释放父目录锁，相邻平面目录可并行运行。SOW 先发布筛选后的索引，再删除软件包。如果索引已发布或部分文件已删除后发生错误，结果会报告实际变化，并返回部分完成退出码 `3`；中断返回 `130`。SOW 不会恢复已经删除的软件包。解决报告的问题后，重新运行相同命令。
+```console
+sow prune /srv/candidate --dry-run
+would remove centos-release-6-0.el6.centos.5.x86_64.rpm (keep centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm)
+preview /srv/candidate: kept=2 candidates=1 removed=0 index_updated=false noop=false
 
-SOW 会在修改期间撤下已有的 `repo_complete` 标记（通过 `.sow-prune-repo-complete` 记录），仅在成功完成后刷新，并保留仍在目录中的已有 DEB 标记摘要。该待完成状态在中断后仍会保留。如果原先没有标记，Prune 不会创建标记，也不会应用 `create --pigsty` 的包排除规则。
+sow prune /srv/candidate
+removed centos-release-6-0.el6.centos.5.x86_64.rpm (keep centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm)
+pruned /srv/candidate: kept=2 candidates=1 removed=1 index_updated=true noop=false
+```
 
-JSON 结果包含 `dir`、`dry_run`、`kept`、`candidates`（每个旧 `path` 及其 `latest` 替换包）、`removed`、可选的 `skipped` 与 `warnings`、`index_updated`、`marker` 和 `noop` 字段。文本模式将告警输出到 stderr；成功的 `--json` 输出将其写入 stdout 并保持 stderr 为空。
+再运行一次就没有事可做，报告 `noop=true`。`--dry-run` 会校验软件包，但不改动任何文件；
+如果有会让正式运行停下的情况，例如 `repomd.xml` 已签名或含有不支持的元数据，预览也会给出告警。
+
+需要保留某些包的多个版本时，按精确包名保护它们。预览和正式运行要使用相同的 `--protect` 选项：
+
+```bash
+sow prune /srv/candidate --protect age_18 --protect age_18-llvmjit
+```
+
+`--protect NAME` 保留该包名在所有架构下的全部版本。可以重复指定，不支持模式匹配。
+
+在本地发布源上运行 `prune`，不要直接处理客户端读取的那份副本。缓存了上一版索引的客户端仍可能请求刚被删掉的 RPM，
+所以要让发布环节把旧文件保留到这些缓存过期为止。
+
+## 跳过的包与 --strict {#skipped-packages-and-strict}
+
+默认情况下，某个包出问题不会中止整次运行。损坏的包、没有匹配到任何包的 `--protect` 名称，以及同版本冲突（EVR 相同但内容不同）
+都会告警并安全跳过；发生冲突时，整个包名与架构分组都会保留。如果全部 RPM 都被跳过，原有的 `repodata/` 和完成标记保持不变。
+
+希望在发布前遇错即停时，传入 `--strict`。这时退出码说明了是哪类问题：损坏或不可读的包返回 `1`，未匹配的 `--protect` 名称返回 `2`，
+源码 RPM、同版本冲突或目录中没有软件包返回 `6`。
+
+文本模式把告警写到 stderr；成功的 `--json` 运行把告警放进 stdout 的封装里，stderr 保持为空。
+JSON 结果包含 `dir`、`dry_run`、`kept`、`candidates`（每个旧 `path` 及其 `latest` 替换包）、`removed`、可选的 `skipped`
+与 `warnings`、`index_updated`、`marker` 和 `noop`。
+
+## 混合目录与 repo_complete {#mixed-directories-and-repo-complete}
+
+目录里同时有 DEB 时，`prune` 只更新 RPM 索引，DEB 索引保持原样，并告警说明它只处理 RPM。
+
+如果存在 `repo_complete`，`prune` 在工作期间先把它撤下，并用 `.sow-prune-repo-complete` 记录这一状态，中断后也不会丢失；
+只有成功完成后才写入新的标记。新标记中的 DEB 条目沿用仍在目录中的 DEB 的已有摘要，尚未进入索引的新 DEB 不会被计算哈希。
+原先没有标记时，`prune` 不会创建标记，也从不应用 `create --pigsty` 的清理规则。
 
 ## 支持的仓库 {#supported-repositories}
 
-Prune 在非预览执行时拒绝 Managed 工作区以及存在 `repodata/repomd.xml.asc` 的仓库。如果已有 `repomd.xml` 登记了 SOW 不生成的独立元数据，例如软件包组、updateinfo、modules 或未知类型，也会拒绝执行。Prune 允许 SQLite 和 zchunk 等其他包索引编码，支持 RPM v4 与 v6 软件包，并在混合目录中安全保留 DEB 索引。
+`prune` 拒绝处理 Managed 工作区。正式运行时，它还拒绝以下目录：存在 `repodata/repomd.xml.asc`；已有的 `repomd.xml`
+登记了 SOW 不生成的元数据（软件包组、updateinfo、modules 或未知类型）；上一版 `repomd.xml` 超过 16 MiB。
+错误信息会指出应当移走哪个文件（`repodata/repomd.xml.asc` 或 `repodata/repomd.xml`），前提是你接受丢掉其中的内容。
+SQLite、zchunk 等其他包索引编码可以接受：它们编码的是 `prune` 本来就会重建的同一份包列表。
+
+## 完整性与恢复 {#integrity-and-recovery}
+
+替换包靠得住，`prune` 才会删除旧 RPM。替换包必须通过包内摘要与签名头检查，包括 RPM v6 原生 `RPMSIGTAG_OPENPGP`
+标签 278，以及签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA 数据包。SOW 把这些检查结果和索引记录的内容
+绑定到文件身份（包括 `ctime` 与链接数 `nlink`），每次删除前和完成前都会重新检查替换包。如果只有 `ctime` 或 `nlink` 变了，
+比如有人加了一个硬链接，SOW 会在已绑定的文件描述符上重算 SHA-256：无害的硬链接可以通过，而原地改写后又恢复大小和修改时间的文件
+仍会让后续删除立即停止。
+
+`prune` 只锁目标目录（绑定后立即释放父目录锁），所以相邻的平面目录可以并行清理。它先发布筛选后的索引，再删除软件包。
+如果索引已经发布或部分文件已经删除之后出错，结果会如实报告改动了什么，命令退出 `3`；被中断时退出 `130`。
+已删除的软件包不会恢复。解决报告的问题后，重新运行同一条命令。
 
 ## 退出码 {#exit-codes}
 
-| 退出码 | 含义 |
+| 代码 | 含义 |
 |---|---|
-| `0` | 裁剪成功，或 `--dry-run` / `noop` 完成 |
-| `1` | 目录不存在或不可读、文件系统、包解析、摘要校验或元数据渲染错误 |
-| `2` | 选项无效、缺少 `DIR` 参数，或（在 `--strict` 模式下）`--protect` 指定的包名未匹配到软件包 |
-| `3` | 部分完成：在发布筛选后的索引或删除至少一个 RPM 后发生失败 |
-| `4` | 目录锁被其他进程持有 |
-| `6` | 不支持的仓库状态（Managed 工作区、已签名 `repomd.xml`、外部元数据，或在 `--strict` 模式下遇到跳过包或相等 EVR） |
-| `130` | 收到 SIGINT 或 SIGTERM 中断 |
+| `0` | 清理成功，或 `--dry-run` / `noop` 完成 |
+| `1` | 目录不存在或不可读、文件系统、摘要校验或元数据渲染错误；使用 `--strict` 时遇到损坏或不可读的包 |
+| `2` | 参数无效、缺少 `DIR`，或（使用 `--strict` 时）`--protect` 名称未匹配 |
+| `3` | 部分完成：发布筛选后的索引或删除至少一个 RPM 后发生失败 |
+| `4` | 目录锁被其他进程占用 |
+| `6` | 仓库状态不受支持（Managed 工作区、已签名的 `repomd.xml`、外部元数据、上一版 `repomd.xml` 超过 16 MiB），或使用 `--strict` 时遇到源码 RPM、EVR 相同但内容不同的包，或目录中没有软件包 |
+| `130` | 被 SIGINT 或 SIGTERM 中断 |
 {.wide .expand}
 
 ## 参见 {#see-also}
 
-- [`sow create`](/zh/docs/command/create/)：移除附加元数据后重建候选仓库的步骤，以及元数据时间戳规则
+- [`sow create`](/zh/docs/command/create/)：重建不含额外元数据的候选仓库，以及元数据时间戳规则
 - [Plain 模式](/zh/docs/feature/plain/)：平面仓库行为
-- [迁移现有 YUM 仓库](/zh/docs/tutorial/yum-migration/)：替换 `createrepo_c` 并裁剪平面 RPM 目录
+- [迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)：替换 `createrepo_c` 并清理平面 RPM 目录

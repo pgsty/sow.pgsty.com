@@ -1,7 +1,7 @@
 ---
 title: "Pool & Metadata Views"
 linkTitle: "Pool & Views"
-description: "Share package files across RPM and APT views, export RPM leaves, and deliver complete repositories."
+description: "How a Managed repository stores each package once and still gives every Dist and architecture its own index, and what that means for serving, copying, and dnf reposync."
 categories: [Feature]
 tags: [pool, dist, rpm, deb]
 url: "/docs/feature/views/"
@@ -11,17 +11,42 @@ icon: fa-solid fa-layer-group
 
 <span id="the-invariant" data-td-print-local></span>
 
-A Managed repository stores each package object once under `pool/`. Its Dists and
-architecture views contain indexes that refer to those package bytes.
+The same package is often needed in several places. A `noarch` tool shipped to el8 and el9
+on both x86_64 and aarch64 sits in four architecture directories of a conventional layout.
+Copying it into each one multiplies storage and upload size, and the copies drift apart as
+soon as one is replaced and the others are not.
 
-```text
-<repo>/pool/                              package files
-<repo>/dists/<rpm-dist>/<arch>/repodata/   RPM metadata
-<repo>/dists/<deb-dist>/main/binary-*/     APT metadata
+A Managed repository stores each package once, under `pool/`, identified by the SHA-256 of
+its contents. Dists and architecture views contain only metadata: indexes whose entries point
+back into the pool. Adding a package to another Dist writes index entries, not another file,
+so the pool grows only with distinct packages and a publication uploads each one once.
+
+```mermaid
+flowchart LR
+  subgraph dists["dists/ — metadata only"]
+    v1["el9/x86_64/repodata"]
+    v2["el9/aarch64/repodata"]
+    v3["el8/x86_64/repodata"]
+    v4["el8/aarch64/repodata"]
+  end
+  pkg["pool/e/epel-release/<br/>epel-release-7-5.noarch.rpm"]
+  v1 --> pkg
+  v2 --> pkg
+  v3 --> pkg
+  v4 --> pkg
 ```
 
-The storage boundary is one repository. The same package in another repository or
-publication target occupies that repository's or target's namespace.
+When the pool already holds a package, `sow add` reports it as `reused` and stores nothing new:
+
+```console
+sow add /srv/incoming/epel-release-7-5.noarch.rpm -r demo -d el8
+add repository=demo operation=2410550866181340919 accepted=1 failed=0 memberships=+1/-0 revision=2 generation=4 dirty=false
+item input="/srv/incoming/epel-release-7-5.noarch.rpm" status=reused format=rpm coordinate="epel-release-0:7-5.noarch" sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab dists=el8:accepted
+```
+
+The pool belongs to one repository. Another repository, or a publication target, holds its
+own copy of the package. [Repository layout](/docs/reference/layout/#package-pool)
+explains how pool paths are named.
 
 <span id="what-a-built-repository-looks-like" data-td-print-local></span>
 <span id="rpm-views-use-computed-parent-relative-hrefs" data-td-print-local></span>
@@ -35,8 +60,8 @@ An RPM Dist has one metadata directory per configured architecture:
 ```filetree
 demo/
 ├── pool/
-│   ├── e/example/example-1.0-1.x86_64.rpm
-│   └── d/demo-data/demo-data-1.0-1.noarch.rpm
+│   ├── c/centos-release/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm
+│   └── e/epel-release/epel-release-7-5.noarch.rpm
 └── dists/el9/
     ├── x86_64/repodata/
     │   ├── <sha256>-primary.xml.gz
@@ -47,68 +72,102 @@ demo/
         └── ...
 ```
 
-The `x86_64` view includes `x86_64` and `noarch` packages. The `aarch64` view includes
-`aarch64` and `noarch` packages. Both views refer to the same `noarch` file.
-
-A package location is relative to the architecture directory:
+The `x86_64` view lists the `x86_64` and `noarch` packages, and the `aarch64` view lists the
+`aarch64` and `noarch` packages. Both refer to the same `noarch` file. Each location is
+relative to the architecture directory, so it climbs back to the repository root:
 
 ```xml
-<location href="../../../pool/d/demo-data/demo-data-1.0-1.noarch.rpm"/>
+<location href="../../../pool/e/epel-release/epel-release-7-5.noarch.rpm"/>
 ```
 
-Point the client at `dists/el9/x86_64/`, and serve the complete `demo/` directory so that
-the relative package location resolves. `sow check` verifies that indexed locations stay
-inside the repository and resolve to the expected package objects.
+A YUM client uses the architecture directory as its base URL, for example
+`baseurl=https://repo.example.com/demo/dists/el9/$basearch/`. `sow check` verifies that every
+indexed location stays inside the repository and resolves to the expected package object.
 
 ## APT views
 
 APT indexes use paths relative to the repository root:
 
 ```text
-Filename: pool/e/example/example_1.0-1_amd64.deb
+Filename: pool/libp/libpqtypes/libpqtypes0_1.5.1-9.pgdg22.04+1_arm64.deb
 ```
 
-Each configured architecture has `Packages`, `Packages.gz`, and SHA-256 by-hash entries
-under `dists/<dist>/main/binary-<arch>/`. The Dist root contains `Release` and, when
-signed, `InRelease` and `Release.gpg`.
+Each configured architecture has `Packages`, `Packages.gz`, and SHA-256 by-hash entries under
+`dists/<dist>/main/binary-<arch>/`. The Dist root holds `Release` and, when metadata signing is
+configured, `InRelease` and `Release.gpg`. An APT source therefore names the repository root as
+its `URIs` value and the Dist as its suite.
 
-`all` packages appear in each applicable architecture index while their payload remains
-one pool object. SOW creates no per-view package copies or per-architecture `Release` files.
-
-<span id="ordinary-clients-and-reposync-are-different-contracts" data-td-print-local></span>
-
-## Export for `dnf reposync`
-
-Default `dnf reposync` rejects Managed RPM locations that climb above its per-repository
-download directory. Create a standalone leaf for that workflow:
-
-The RPM Dist must belong to the current Built Generation and be clean. A clean RPM Dist can be exported even when a later build updated only another Dist, because SOW carries its unchanged view into the current Built Generation. Check the [export preconditions](/docs/command/export/) before running this command.
-
-```bash
-sow export rpm-leaf el9 x86_64 /srv/exports/el9-x86_64 -r demo
-```
-
-The export has local package paths, its own repodata, a manifest, and a `.sow-export.json`
-completion marker. Choose a destination outside the repository and all configured
-filesystem publication targets' prospective roots (`endpoint + prefix`).
-
-> [!WARNING]
-> The default copies files. `--hardlink` requires the same filesystem and makes exported packages share the source inode; keep those files read-only. An export does not create Dist membership or a retained generation and is not input to `sow publish`.
+Architecture `all` packages appear in each applicable architecture index while their file
+stays one pool object. SOW creates no per-view package copies and no per-architecture
+`Release` files.
 
 <span id="copy-and-publication" data-td-print-local></span>
 
 ## Deliver the complete repository
 
-Use a configured publication target for live updates. When a Dist or architecture is removed, run a full-repository `sow build -r REPO` before publishing so the current Built Generation covers the whole repository and allows `sow publish` to withdraw the removed target pointers safely. For another transport, copy the
-complete settled `pool/ + dists/` tree into a separate staging directory, verify the copy,
-then switch it into service. Keep package URLs referenced by cached indexes reachable
-until those caches expire. See [Serving](/docs/tutorial/serving/) for a complete transfer procedure.
-Copying only an RPM architecture directory leaves its package locations unresolved.
+The shared pool imposes one rule: clients must reach `pool/` and `dists/` at the same
+relative positions they have on disk. RPM locations climb out of the architecture directory,
+and APT `Filename` values start at the repository root, so serving or copying only
+`dists/el9/x86_64/`, or only `dists/`, leaves every package download unresolved. Serve the
+repository directory itself, here `demo/`, and copy it whole.
 
-`sow changes 0` lists each package under `pool/` once, followed by metadata and client
-pointers. It lists local files; `sow publish` manages target progress and cache handling.
+For live updates, use a configured publication target. `sow publish` uploads packages and
+immutable metadata before it switches the client entry points, and handles the cache grace
+for old files; see [Serve and publish](/docs/tutorial/serving/).
 
-See [Repository layout](/docs/reference/layout/),
-[Serving](/docs/tutorial/serving/), and [`export`](/docs/command/export/).
+For any other transport, copy the complete, settled `pool/` and `dists/` tree into a new
+staging directory, verify the copy, then switch it into service as a unit. Keep the package
+URLs that cached indexes reference reachable until those caches expire. `sow changes 0` lists
+every file of the current build, each pool package once, then metadata, then client entry
+points, so it doubles as the manifest to verify against.
+[Deliver to an isolated host](/docs/tutorial/serving/#deliver-to-an-isolated-host) has the
+complete procedure.
+
+Removing a Dist or architecture that a target has already published requires retiring that
+target first; see [Removing a published view](/docs/command/publish/#removing-a-published-view).
+
+<span id="ordinary-clients-and-reposync-are-different-contracts" data-td-print-local></span>
+
+## Export for `dnf reposync`
+
+`dnf` and `apt` follow those relative paths without trouble, but default `dnf reposync` does
+not: it confines downloads to one directory per repository and rejects a location that climbs
+above it. For that workflow, `sow export rpm-leaf` writes a standalone copy of one RPM view,
+with its own `pool/` and an index that uses local paths. The destination's parent directory
+must already exist:
+
+```bash
+mkdir -p /srv/exports
+sow export rpm-leaf el9 x86_64 /srv/exports/el9-x86_64 -r demo
+```
+
+```console
+exported RPM leaf el9/x86_64 generation=00000000000000000005 method=copy packages=2 to /srv/exports/el9-x86_64
+```
+
+```filetree
+/srv/exports/el9-x86_64/
+├── .sow-export.json   # completion marker and provenance
+├── manifest.tsv
+├── pool/
+│   ├── c/centos-release/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm
+│   └── e/epel-release/epel-release-7-5.noarch.rpm
+└── repodata/          # locations such as pool/e/epel-release/epel-release-7-5.noarch.rpm
+```
+
+The repository must be clean, with a completed Built Generation and no unfinished operation.
+An RPM Dist whose last build is older than the current Generation still exports, because SOW
+carries an unchanged view forward into each new Generation. The destination must be absent
+or empty, and it must lie outside the repository, the private state, and the prospective root
+(`endpoint + prefix`) of every configured filesystem target. [`sow export`](/docs/command/export/)
+lists every condition and exit code.
+
+> [!WARNING]
+> Export copies files by default. `--hardlink` requires the same filesystem and makes the
+> exported packages share the source inodes, so keep them read-only. An export is a separate
+> delivery artifact: it creates no Dist membership or retained Generation, does not protect
+> source packages from `gc`, and is not input to `sow publish`.
 
 <span id="next" data-td-print-local></span>
+
+Every path mentioned here is listed in [Repository layout](/docs/reference/layout/).

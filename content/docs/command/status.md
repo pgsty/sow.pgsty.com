@@ -1,7 +1,7 @@
 ---
 title: "sow status"
 linkTitle: "status"
-description: "Read repository state, pending data, and lock activity."
+description: "Check from recorded state whether a Repository needs a build, holds pending data, or is locked."
 categories: [Command]
 tags: [cli, managed, audit]
 url: "/docs/command/status/"
@@ -9,7 +9,10 @@ weight: 1100
 icon: fa-solid fa-gauge-high
 ---
 
-`sow status` reports whether a Repository needs a build, how much pending data it holds, and whether a writer is active. It reads stored state without hashing package files. Use [`sow check`](/docs/command/check/) to verify file contents.
+`sow status` tells you whether a Repository needs a build, how much data waits in the pending area,
+and whether a writer holds the lock. It reads only recorded state and never hashes package files, so
+it is cheap enough to run before every build or from a monitoring loop. To verify the files
+themselves, use [`sow check`](/docs/command/check/).
 
 ## Synopsis
 
@@ -19,15 +22,63 @@ sow status [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... [--json]
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
+| `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
 | `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
-| `-d, --dist NAME` | Restrict status to these Dists; repeatable | all Dists |
+| `-d, --dist NAME` | Report dirty and readiness state for these Dists only; repeatable | all Dists |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
+## Output
+
+After an `add --skip`, the Repository has a change that is not built yet:
+
+```console
+sow status
+repository=demo status=dirty ready_to_copy=false revision=2 generation=3 dirty_dists=el9 pending=1/23516 locked=false
+```
+
+| Field | Meaning |
+|---|---|
+| `status` | Repository state; see [Repository states](#repository-states) |
+| `ready_to_copy` | `true` when the recorded state is deliverable; `check` still has to verify the files |
+| `revision` | Desired revision, which increases with every change to Desired state |
+| `generation` | Current Built Generation |
+| `dirty_dists` | Dists whose Desired and Built state differ; empty when clean |
+| `pending` | Count and bytes of packages waiting in the private pending area |
+| `locked` | Whether a writer holds the Repository lock |
+{.wide .expand}
+
+`--json` adds `dirty_reasons`, which explains a `false` `ready_to_copy`, and the most recent
+Operation. The `result` object for the same state:
+
+```json
+{
+  "repository": "demo",
+  "status": "dirty",
+  "ready_to_copy": false,
+  "desired_revision": 2,
+  "built_generation": "00000000000000000003",
+  "dirty_dists": ["el9"],
+  "dirty_reasons": [
+    "dist el9 Desired and Built membership sets differ",
+    "one or more dists differ from their built projections"
+  ],
+  "pending": {"count": 1, "bytes": 23516},
+  "recent_operation": {
+    "id": "8690093128362517253",
+    "kind": "add",
+    "state": "done_dirty",
+    "created_at": "2026-11-27T08:36:31.271314Z",
+    "updated_at": "2026-11-27T08:36:31.561629Z"
+  },
+  "repository_locked": false
+}
+```
+
 ## Repository states
 
-SOW records the intended package set as Desired state and the last build as a Built Generation.
+SOW records the package set you asked for as Desired state and the result of the last build as a
+Built Generation. `status` compares the two:
 
 | State | Meaning | Next step |
 |---|---|---|
@@ -37,52 +88,10 @@ SOW records the intended package set as Desired state and the last build as a Bu
 | `error` | State, files, or recovery records need attention | Read `dirty_reasons`, then run `check` and `log` |
 {.wide .expand}
 
-## Output
-
-```console
-sow status -r pgsql
-repository=pgsql status=dirty ready_to_copy=false revision=4 generation=3 dirty_dists=trixie pending=4/2326 locked=false
-```
-
-The human line reports:
-
-- Repository state and `ready_to_copy`;
-- Desired Revision and current Built Generation;
-- affected Dists;
-- pending object count and bytes;
-- write-lock state.
-
-The JSON result additionally includes `dirty_reasons` and the most recent Operation:
-
-```json
-{
-  "repository": "demo",
-  "status": "dirty",
-  "ready_to_copy": false,
-  "desired_revision": 5,
-  "built_generation": "00000000000000000004",
-  "dirty_dists": ["el9"],
-  "dirty_reasons": ["dist el9 Desired and Built membership sets differ"],
-  "pending": {"count": 1, "bytes": 19776},
-  "repository_locked": false
-}
-```
-
-`ready_to_copy` summarizes the recorded state. When it is false, `dirty_reasons` explains why. [`sow check`](/docs/command/check/) performs the file-content validation.
-
-Pending repository maintenance also affects Dist status, even when Desired and Built memberships match.
-When identifying an unfinished mutation, SOW selects the active non-terminal operation by its pending state rather than wall-clock timestamp order, so clock skew cannot hide an interrupted operation behind an older completed record.
-Inspect `dirty_reasons` and the pending operation, then follow the recovery command it identifies.
-The same condition appears in `dist ls` and `dist show`.
-
-## Reading stored state {#read-only-contract}
-
-`status` reports stored state without migrating or repairing it. It can read database schemas v6, v12, and the current v13. Unsupported or unreadable state returns `5`. Before writing to an older Workspace, back it up and run [`sow repo migrate`](/docs/command/repo/#sow-repo-migrate) for each Repository.
-
 ## Exit behavior
 
-`status` returns `0` for every readable state, including `dirty`, `recovering`, and `error`. Scripts
-should inspect the structured state rather than treating those conditions as command failures.
+`status` exits `0` for every readable state, including `dirty`, `recovering`, and `error`. Scripts
+should read the reported state rather than treat those conditions as command failures.
 
 | Code | Trigger |
 |---|---|
@@ -93,9 +102,25 @@ should inspect the structured state rather than treating those conditions as com
 | `6` | Explicit Repository or Dist is not configured |
 {.wide .expand}
 
+## Details
+
+### Unfinished operations
+
+An unfinished maintenance operation makes the affected Dists dirty even when their Desired and Built
+membership match; `dist ls` and `dist show` report the same condition. Read `dirty_reasons` and the
+pending operation, then run the recovery command it names. SOW finds the unfinished operation by its
+pending state, not by timestamp order, so a clock step cannot hide it behind an older completed
+record.
+
+### Reading older workspaces {#read-only-contract}
+
+`status` never migrates or repairs state. It reads database schemas v6, v12, and the current v13;
+unsupported or unreadable state exits `5`. Before writing to an older Workspace, back it up and run
+[`sow repo migrate`](/docs/command/repo/#sow-repo-migrate) for each Repository.
+
 ## See also
 
 - [`sow build`](/docs/command/build/) — build pending Repository changes
-- [`sow check`](/docs/command/check/) — validate the repository before delivery
-- [`sow log`](/docs/command/log/) — inspect the recent Operation reported here
-- [Transactions & Recovery](/docs/feature/transactions/) — state transitions and pointer safety
+- [`sow check`](/docs/command/check/) — verify the files before delivery
+- [`sow log`](/docs/command/log/) — inspect the Operation reported here
+- [Transactions & Recovery](/docs/feature/transactions/) — state transitions and recovery

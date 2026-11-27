@@ -1,7 +1,7 @@
 ---
 title: "sow check"
 linkTitle: "check"
-description: "交付前校验仓库文件、索引、状态与签名。"
+description: "交付仓库前校验包文件、索引、签名与状态。"
 categories: [Command]
 tags: [cli, audit, signing]
 url: "/zh/docs/command/check/"
@@ -9,7 +9,9 @@ weight: 1300
 icon: fa-solid fa-list-check
 ---
 
-交付 Managed 仓库前，使用 `sow check` 检查包哈希、状态、索引、签名与构建快照清单。此命令只读；如果期望状态与已构建状态不同，先运行 `sow build`。
+`sow check` 是复制或发布 Managed 仓库前的最后一道关口。它重新计算每个包文件的哈希，验证所有已声明的签名，
+确认每份索引与它声称的成员一致，并把构建快照清单与磁盘上的文件逐一比对。命令只读，只有仓库可交付时才返回
+`0`，脚本可以直接拿它做放行判断。只想快速看状态、不读文件时，用 [`sow status`](/zh/docs/command/status/)。
 
 <span id="语法" data-td-print-local></span>
 
@@ -21,37 +23,16 @@ sow check [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 
 | 参数 | 含义 | 默认值 |
 |---|---|---|
-| `-j, --jobs N` | 并行校验工作线程数，不得小于 `1` | 逻辑 CPU 数 |
-| `-C, --workdir DIR` | 工作区发现起点 | 当前目录 |
-| `-r, --repo NAME` | 选择仓库 | [选择规则](/zh/docs/command/) |
-| `-d, --dist NAME` | 校验指定 Dist；可重复 | 全部 Dist |
+| `-j, --jobs N` | 并行校验数，不得小于 `1` | 逻辑 CPU 数 |
+| `-C, --workdir DIR` | [工作区发现](/zh/docs/command/#workspace-discovery)起点 | 当前目录 |
+| `-r, --repo NAME` | 选择仓库 | [选择规则](/zh/docs/command/#repository-selection) |
+| `-d, --dist NAME` | 只校验这些 Dist；可重复 | 全部 Dist |
 | `--json` | 输出 JSON | false |
 {.wide .expand}
 
-## 校验层 {#verification-layers}
+## 输出 {#output}
 
-仓库没有未完成的布局迁移时，`check` 按顺序报告九层校验：
-
-| 层 | 校验内容 | `checked` 计数 |
-|---|---|---|
-| `config` | `sow.yml` 能否针对该仓库解析并通过校验 | 配置对象 |
-| `state` | SQLite `quick_check`、外键、日志与恢复证据 | 一个状态库 |
-| `public-modes` | 服务目录中所有文件与目录权限 | 已检查路径 |
-| `retained` | 保留记录与保存的构建快照清单；损坏记录的处理方法见 [`retain rm`](/zh/docs/command/retain/#retain-rm) | 保留记录 |
-| `package-bytes` | 包池与私有待构建包文件的 SHA-256 | 软件包对象 |
-| `desired-membership` | 成员关系能否在当前策略下解析到真实对象 | 成员关系 |
-| `index` | 渲染索引是否与其声明的成员关系一致 | Dist |
-| `signature` | 所有已声明元数据/软件包签名是否有效 | 签名 |
-| `generation-manifest` | 构建快照清单是否与磁盘文件一致 | 一个清单 |
-{.wide .expand}
-
-仓库存在未完成的布局迁移时，`check` 报告 `config`、`state`、`public-modes` 与 `layout-transition`，随后停止。按报告中的 [`repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 指令完成或中止迁移。
-
-<span id="物理证据与-io-契约" data-td-print-local></span>
-
-### 软件包校验 {#physical-evidence-and-io-contract}
-
-每次运行都会重新计算包文件的哈希。同一物理文件的硬链接共用一次哈希结果。带签名的 RPM 还会进行签名校验，包括 RPM v6 原生 `RPMSIGTAG_OPENPGP` 标签 278（含双签与多签 RPM），以及签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA 数据包。若 APT `by-hash` 文件因复制等操作断开硬链接，会回退按内容摘要校验；`.sow/` 下的 `.DS_Store` 文件也会被容忍。`checked` 统计软件包对象数量，不是文件读取次数。
+第一行像 [`status`](/zh/docs/command/status/) 一样概括仓库状态，之后每行是一个校验层：
 
 ```console
 sow check
@@ -67,11 +48,30 @@ signature	ok=true	checked=9
 generation-manifest	ok=true	checked=1
 ```
 
+## 校验层 {#verification-layers}
+
+| 层 | 校验内容 | `checked` 计数 |
+|---|---|---|
+| `config` | `sow.yml` 能否针对该仓库解析并通过校验 | 配置对象 |
+| `state` | SQLite `quick_check`、外键、日志与恢复证据 | 一个状态库 |
+| `public-modes` | 服务目录中所有文件与目录的权限 | 已检查路径 |
+| `retained` | 保留记录及其保存的构建快照清单 | 保留记录 |
+| `package-bytes` | 包池与私有待构建包文件的 SHA-256 | 软件包 |
+| `desired-membership` | 成员关系在当前策略下能否解析 | 成员关系 |
+| `index` | 渲染出的索引是否与其声明的成员一致 | Dist |
+| `signature` | 所有已声明的元数据与软件包签名是否有效 | 签名 |
+| `generation-manifest` | 构建快照清单是否与磁盘文件一致 | 一个清单 |
+{.wide .expand}
+
+保留记录损坏时，`retained` 层会指出对应的构建快照；丢弃损坏记录的方法见
+[`retain rm`](/zh/docs/command/retain/#retain-rm)。
+
 <span id="dirty-不可交付" data-td-print-local></span>
 
 ## dirty 不可交付 {#dirty-is-not-deliverable}
 
-dirty 仓库（包括上次构建后修改了 `sow.yml` 中的 `limit` 或 `exclude` 策略的情况）需要先构建，才能通过 `check`。旧构建快照与新的期望状态可以分别通过校验，但二者仍有差异：
+仓库为 dirty 时，即使所有文件完好，`check` 也不会通过；上次构建后修改了 `sow.yml` 中 `limit` 或 `exclude`
+策略的情况同样如此。旧构建快照和新的期望状态各自都可以自洽，但两者不一致，磁盘上的仓库不是你要的那一份：
 
 ```console
 sow check
@@ -80,7 +80,23 @@ repository=pigsty status=dirty ready_to_copy=false revision=6 generation=5
 integrity or recovery error: managed: repository is not ready to copy: repository status is dirty
 ```
 
-此时退出 `5`。运行 [`sow build`](/zh/docs/command/build/) 后，再运行 `sow check`。
+此时退出码为 `5`。运行 [`sow build`](/zh/docs/command/build/)，然后再运行 `sow check`。
+
+## 细节 {#details}
+
+<span id="物理证据与-io-契约" data-td-print-local></span>
+
+### 软件包校验 {#physical-evidence-and-io-contract}
+
+每次运行都会重新计算包文件哈希；`checked` 统计的是软件包数，不是文件读取次数，指向同一物理文件的硬链接只
+计算一次。带签名的 RPM 还要验证签名，包括 RPM v6 原生 `RPMSIGTAG_OPENPGP`（标签 278，含双签与多签 RPM），
+以及签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA 数据包。APT `by-hash` 文件的硬链接
+因复制而断开时，改为按内容摘要校验。`.sow/` 下的 `.DS_Store` 文件不会被当作错误。
+
+### 未完成的布局迁移 {#unfinished-layout-migration}
+
+布局迁移尚未完成时，`check` 只报告 `config`、`state`、`public-modes` 与 `layout-transition`，随后停止。
+按报告中的 [`repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 指令完成或中止迁移。
 
 <span id="退出码" data-td-print-local></span>
 
@@ -100,4 +116,4 @@ integrity or recovery error: managed: repository is not ready to copy: repositor
 - [`sow status`](/zh/docs/command/status/) —— 快速查询状态
 - [`sow build`](/zh/docs/command/build/) —— 按期望状态构建索引
 - [退出码](/zh/docs/reference/exit-codes/) —— dirty 为什么映射到 `5`
-- [可观测与审计](/zh/docs/feature/audit/) —— 组合使用校验与审计
+- [可观测与审计](/zh/docs/feature/audit/) —— 校验与日志配合使用

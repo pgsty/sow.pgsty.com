@@ -1,7 +1,7 @@
 ---
 title: "Repository Layout"
 linkTitle: "Layout"
-description: "Locate package files, repository indexes, private state, and publication output."
+description: "Where package files, indexes, private state, and publication output live, and which of them to serve."
 categories: [Reference]
 tags: [repository, pool, dist]
 url: "/docs/reference/layout/"
@@ -9,8 +9,11 @@ weight: 400
 icon: fa-solid fa-folder-tree
 ---
 
-Serve the complete Managed repository directory: `pool/` plus `dists/`.
-Keep workspace configuration and `.sow/` state outside the web server's document root.
+Every path SOW reads or writes, for Plain directories and Managed workspaces. Look here
+when you configure a web server, write backup or sync rules, or need to find a file that
+a diagnostic names. The rule that matters most: serve the repository directory
+`<workspace>/<repo>/`, which holds `pool/` and `dists/`, and keep `sow.yml` and `.sow/`
+outside the web server's document root.
 
 <span id="plain-mode" data-td-print-local></span>
 
@@ -30,15 +33,22 @@ Keep workspace configuration and `.sow/` state outside the web server's document
   repo_complete # with --pigsty
 ```
 
-`sow create` writes RPM metadata only when RPMs are present and DEB metadata only when
-DEBs are present. `sow prune` prunes RPMs in flat directories (including mixed RPM/DEB directories, where it preserves the DEB index and existing `repo_complete` DEB entries), keeping the highest EVR per
-package name and architecture. RPM locations use a bare basename; DEB locations use `./<basename>`.
-A running build uses private `.sow-plain-stage-*` directories, and an active `prune` tracks
-its completion marker with `.sow-prune-repo-complete`. Exclude these private paths from serving
-and copying. A later `create` removes stale SOW temporary paths and rebuilds the indexes.
+`sow create` writes indexes next to the packages: RPM metadata only when the directory
+holds RPMs, DEB metadata only when it holds DEBs. Index entries are relative (a bare file
+name for RPM, `./<file name>` for DEB), so the directory works at any URL.
+[`sow prune`](/docs/command/prune/) removes older RPMs from the same directory and
+rewrites only the RPM index.
 
-`.sow-plain-rpm-history.json` records the current and previous RPM metadata references.
-Keep it when copying a directory for further `create` or `prune` runs. It does not belong in a client index and is not a recovery journal.
+SOW also keeps a few private files in the directory:
+
+| Path | Purpose | Serve or copy |
+|---|---|---|
+| `.sow-plain-stage-*/` | Staging while `create` runs; a later `create` removes stale ones | Exclude |
+| `.sow-prune-repo-complete` | Tracks the completion marker while `prune` runs | Exclude |
+| `.sow-plain-rpm-history.json` | Current and previous RPM metadata references | Keep it with a copy you will run `create` or `prune` on |
+{.wide .expand}
+
+The history file is not part of any client index and is not a recovery journal.
 
 ## Managed workspace
 
@@ -62,14 +72,24 @@ Keep it when copying a directory for further `create` or `prune` runs. It does n
     dists/
 ```
 
-The database can have SQLite WAL and shared-memory sidecar files.
-`.sow/` and pending directories are private (`0700`). Pending payload files use `0644`
-so they can be promoted to public paths without changing their mode.
+| Path under `.sow/` | Holds |
+|---|---|
+| `workspace.lock`, `repo-locks/<repo>.lock` | Advisory locks; SOW coordinates processes through these fixed paths, so leave them in place |
+| `workspace-ops/` | Workspace lifecycle journal for `init`, `repo new`, and `repo rm` |
+| `<repo>.db` | Repository database: membership, builds, operation journal, publication state. SQLite WAL and shared-memory sidecar files can sit beside it |
+| `<repo>/pending/` | New package files waiting for a build to move them into the pool |
+| `<repo>/stage/`, `recovery/`, `transitions/`, `abandoned/` | Work in progress and recovery material for builds, GC, `retain rm`, and layout migration |
+| `<repo>/retained/` | Records of Generations kept with [`retain`](/docs/command/retain/) |
+{.wide .expand}
 
-SOW 0.9.0 uses database schema v13 and configuration schema `sow/v3` (stored in `sow.yml` or `sow.yaml`). These are separate
-version identifiers. Back up the complete workspace before
-[`repo migrate`](/docs/command/repo/#sow-repo-migrate). Keep the database with its matching
-private and public state; do not edit its schema version or rebuildable cache by hand.
+`.sow/` and the pending directories are private (`0700`). Pending package files are
+`0644`, so a build can move them into public paths without changing their mode.
+
+SOW 0.9.0 uses database schema v13 and configuration schema `sow/v3` (in `sow.yml` or
+`sow.yaml`); the two version numbers are independent. The database only makes sense
+together with the private and public files it describes, so back up and restore the
+workspace as a whole, and do it before [`repo migrate`](/docs/command/repo/#sow-repo-migrate).
+Do not edit the schema version or the rebuildable cache by hand.
 
 <span id="canonical-pool" data-td-print-local></span>
 
@@ -79,20 +99,25 @@ private and public state; do not edit its schema version or rebuildable cache by
 pool/<prefix>/<source>/<filename>
 ```
 
+Each repository stores every package once, in its own pool. Every Dist and architecture
+index points at that one file, so a `noarch` package shared by five views is still one
+copy.
+
 `source` comes from the RPM `SOURCERPM` or DEB `Source` field, normalized to a source
-package name. If absent, SOW uses the binary package name. The prefix is the first
-character converted to lowercase. If the source starts with lowercase `lib`, use its first
-four characters, or the whole name when it is shorter, converted to lowercase.
+package name; without one, SOW uses the binary package name. The prefix is the first
+character in lowercase, except that a source starting with lowercase `lib` uses its first
+four characters (or the whole name, if shorter), also in lowercase.
 
 | Source | Example path |
 |---|---|
 | `postgresql-18` | `pool/p/postgresql-18/libpq5_18.3-1_amd64.deb` |
 | `example` | `pool/e/example/example-1.0-1.x86_64.rpm` |
 | `libfoo` | `pool/libf/libfoo/libfoo1_1.0-1_amd64.deb` |
+{.wide .expand}
 
-Package objects are immutable. Membership removal leaves the bytes available to built,
-retained, recovery, and publication records. [`gc`](/docs/command/gc/) removes them when
-those records no longer need them. Each repository owns its own pool.
+Pool files are immutable. Removing a package from a Dist does not delete its bytes,
+because built, retained, recovery, and publication records can still reference them;
+[`gc`](/docs/command/gc/) deletes them once no record does.
 
 <span id="rpm-metadata-only-views" data-td-print-local></span>
 
@@ -109,18 +134,16 @@ dists/el9/
   aarch64/repodata/
 ```
 
-Architecture views contain metadata only. Each package location points back to the root pool:
+Architecture views hold metadata only. Each package location points back to the pool:
 
 ```xml
 <location href="../../../pool/e/example/example-1.0-1.x86_64.rpm"/>
 ```
 
-Native packages appear in their matching architecture view. `noarch` packages appear in
-all configured views. Previous checksum-named metadata can remain alongside the current
-files; `repomd.xml` selects the active set.
-
-For a self-contained directory with local package paths, use
-[`export rpm-leaf`](/docs/command/export/).
+A native package appears in its own architecture's view; a `noarch` package appears in
+every configured view. Older checksum-named metadata files can remain next to the
+current ones, and `repomd.xml` selects the active set. For a self-contained directory
+with local package paths, use [`export rpm-leaf`](/docs/command/export/).
 
 <span id="deb-views" data-td-print-local></span>
 
@@ -139,16 +162,16 @@ dists/trixie/
     binary-arm64/
 ```
 
-`Packages` entries use root-relative archive paths such as
-`Filename: pool/e/example/example_1.0-1_amd64.deb`.
-`Release` contains SHA-256 manifests and `Acquire-By-Hash: yes`.
-Architecture `all` packages appear in each applicable index.
+`Packages` entries use paths relative to the repository root, such as
+`Filename: pool/e/example/example_1.0-1_amd64.deb`. `Release` lists SHA-256 checksums
+and sets `Acquire-By-Hash: yes`. An architecture `all` package appears in every
+applicable index.
 
 <span id="publication-targets" data-td-print-local></span>
 
 ## Publication paths
 
-Both target providers receive the same public layout:
+Both target providers receive the same public layout under the target's prefix:
 
 ```filetree
 <prefix>/
@@ -156,23 +179,25 @@ Both target providers receive the same public layout:
   dists/
 ```
 
-An export has its own package files, metadata, manifest, and `.sow-export.json` completion
-marker. It is a separate delivery artifact and is not another Managed repository.
+An export is different: it has its own package files, metadata, manifest, and a
+`.sow-export.json` completion marker. It is a separate delivery artifact, not another
+Managed repository.
 
 <span id="names-and-serving-boundary" data-td-print-local></span>
 
 ## Names and case sensitivity
 
-Repository, Dist, and target names use `[a-z0-9][a-z0-9._-]*`.
-Reserved names include `.`, `..`, `.sow`, `pool`, `dists`, `sow.yml`, `workspace.lock`,
-`workspace-ops`, and `repo-locks`.
+Repository, Dist, and target names become path components, so they follow the
+[naming rules](/docs/reference/config/#repository) in the configuration reference; the
+reserved names (`.sow`, `pool`, `dists`, `sow.yml`, and others) keep them from colliding
+with the paths above.
 
-SOW rejects any new pool path that differs only in case from an existing path, even for
+SOW rejects a new pool path that differs only in case from an existing one, even with
 identical bytes. On a case-insensitive filesystem, source directories that differ only
-in case also conflict. On a case-sensitive filesystem those source directories can remain
-distinct, so check them before moving a repository to a case-insensitive volume.
+in case also conflict. On a case-sensitive filesystem they can coexist, so check for them
+before you move a repository to a case-insensitive volume.
 
-See [Views](/docs/feature/views/), [Serving](/docs/tutorial/serving/), and
+See [Views](/docs/feature/views/), [Serve and publish](/docs/tutorial/serving/), and
 [Platforms](/docs/reference/compatibility/).
 
 <span id="see-also" data-td-print-local></span>

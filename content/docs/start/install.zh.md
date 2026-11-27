@@ -1,7 +1,7 @@
 ---
 title: "安装"
 linkTitle: "安装"
-description: "通过归档、RPM/DEB 安装包或源码安装 SOW，并核对二进制与文件系统要求。"
+description: "通过 Pigsty 软件源、发布安装包、归档或源码安装 SOW，并升级已有工作区。"
 categories: [Start]
 tags: [install, rpm, deb]
 url: "/zh/docs/start/install/"
@@ -9,37 +9,49 @@ weight: 100
 icon: fa-solid fa-download
 ---
 
-SOW 是一个可执行文件，不依赖守护进程、数据库服务或语言运行时。发布归档支持 Linux 与 macOS 的 `amd64`、`arm64` 架构。Linux 另有 RPM 与 DEB 安装包。
+SOW 只是一个可执行文件。它不需要守护进程、数据库服务或语言运行时，软件包解析和元数据生成也都由它自己完成，所以同样不需要安装 `createrepo_c` 或 `dpkg`。
+选择一种安装渠道：
 
-[下载页](/zh/download/)提供 SOW 0.9.0 软件包、归档与校验值。
-将所选制品与 `SHA256SUMS` 下载到独立的下载目录。
+| 渠道 | 平台 | 适用场景 |
+|---|---|---|
+| [Pigsty 软件源](#from-the-pigsty-repository) | Linux，`amd64` / `arm64` | 希望用 `apt` 或 `dnf` 安装和更新 SOW |
+| [RPM 或 DEB 安装包](#install-a-linux-package) | Linux，`amd64` / `arm64` | 需要固定版本，或在离线主机上安装 |
+| [归档](#install-an-archive) | Linux 与 macOS，`amd64` / `arm64` | 在 macOS 上使用，或不想安装系统软件包 |
+| [源码](#build-from-source) | 任何能运行 Go 的平台 | 自行构建二进制 |
+{.wide .expand}
 
-## 安装归档 {#install-an-archive}
+SOW 0.9.0 的安装包、归档和 `SHA256SUMS` 见[下载页](/zh/download/)。
 
-以 Linux amd64 为例，先校验归档，再解压并安装：
+## 从 Pigsty 软件源安装 {#from-the-pigsty-repository}
 
-```bash
-set -euo pipefail
-grep -F '  sow_0.9.0_linux_amd64.tar.gz' SHA256SUMS | sha256sum -c -
-tar -xzf sow_0.9.0_linux_amd64.tar.gz
-sudo install -m 0755 sow /usr/local/bin/sow
-```
-
-macOS 选择 `darwin_amd64` 或 `darwin_arm64`，替换上述归档名称，并使用 `shasum -a 256 -c -` 校验。
-
-没有 root 权限时，安装到用户目录：
+SOW 收录在 Pigsty infra 软件源中。这是一个滚动渠道：装到的是软件源当前提供的 SOW 版本，可能比本文档更新。
 
 ```bash
-mkdir -p "$HOME/.local/bin"
-install -m 0755 sow "$HOME/.local/bin/sow"
-export PATH="$HOME/.local/bin:$PATH"
+# Debian / Ubuntu
+sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<'EOF'
+deb [trusted=yes] https://repo.pigsty.io/apt/infra generic main
+EOF
+sudo apt update && sudo apt install -y sow
 ```
 
-把 `export PATH` 这一行加入 shell 配置文件，让新终端也能找到 SOW。
+```bash
+# RHEL / Rocky / Alma 及兼容发行版
+sudo tee /etc/yum.repos.d/pigsty-infra.repo > /dev/null <<'EOF'
+[pigsty-infra]
+name=Pigsty Infra for $basearch
+baseurl=https://repo.pigsty.io/yum/infra/$basearch
+enabled=1
+gpgcheck=0
+module_hotfixes=1
+EOF
+sudo dnf makecache && sudo dnf install -y sow
+```
+
+上面的示例对 Pigsty 软件源跳过了签名检查（`trusted=yes`、`gpgcheck=0`）。中国大陆用户可把 `repo.pigsty.io` 换成镜像 `repo.pigsty.cc`。
 
 ## 安装 Linux 软件包 {#install-a-linux-package}
 
-先用 `SHA256SUMS` 中对应的条目校验下载的软件包，再执行适合本机发行版的命令：
+下载对应架构的安装包和 `SHA256SUMS`，用 `SHA256SUMS` 中对应的那一行校验安装包，然后安装：
 
 ```bash
 # RPM，x86_64
@@ -49,11 +61,30 @@ sudo rpm -Uvh ./sow-0.9.0-1PGSTY.x86_64.rpm
 sudo apt install ./sow_0.9.0-1PGSTY_amd64.deb
 ```
 
-ARM64 主机使用以 `.aarch64.rpm` 或 `_arm64.deb` 结尾的软件包。安装后的可执行文件位于 `/usr/bin/sow`。
+ARM64 主机请使用以 `.aarch64.rpm` 结尾的 RPM 或以 `_arm64.deb` 结尾的 DEB。安装包会把可执行文件装到 `/usr/bin/sow`。
+
+## 安装归档 {#install-an-archive}
+
+把归档和 `SHA256SUMS` 下载到一个空目录。以 Linux amd64 为例：
+
+```bash
+set -euo pipefail
+grep -F '  sow_0.9.0_linux_amd64.tar.gz' SHA256SUMS | sha256sum -c -
+tar -xzf sow_0.9.0_linux_amd64.tar.gz
+sudo install -m 0755 sow /usr/local/bin/sow
+```
+
+在 macOS 上，把归档名换成 `darwin_amd64` 或 `darwin_arm64`，校验命令换成 `shasum -a 256 -c -`。没有 root 权限时，改为安装到家目录：
+
+```bash
+mkdir -p "$HOME/.local/bin"
+install -m 0755 sow "$HOME/.local/bin/sow"
+export PATH="$HOME/.local/bin:$PATH"   # 同时把这一行加入 shell 配置文件
+```
 
 ## 从源码构建 {#build-from-source}
 
-安装 Go 1.27.4 或更新版本，以及 Git。构建使用 `CGO_ENABLED=0`，不需要 C 编译器。
+需要 Go 1.27.4 或更新版本，以及 Git。SOW 以 `CGO_ENABLED=0` 构建，不需要 C 编译器。
 
 ```bash
 set -euo pipefail
@@ -67,6 +98,7 @@ sudo install -m 0755 "$SOW_BUILD_DIR/sow" /usr/local/bin/sow
 ```
 
 <span id="校验" data-td-print-local></span>
+<span id="verify" data-td-print-local></span>
 
 ## 验证安装 {#verify-the-installation}
 
@@ -75,36 +107,48 @@ sow version
 sow help
 ```
 
-`version` 显示产品版本、目标操作系统与架构，以及 Go 工具链版本。`help` 列出命令；用 `sow help COMMAND` 查看某条命令的参数。
+`sow version` 输出版本、平台和 Go 工具链，例如 `sow 0.9.0 linux/amd64 go1.27.4`。`sow help` 列出全部命令，`sow help COMMAND` 显示当前这个二进制实际支持的命令参数。
+
+<span id="权限与可选工具" data-td-print-local></span>
+<span id="存储与可选工具" data-td-print-local></span>
+
+## 存储与可选工具 {#storage-and-optional-tools}
+
+运行 SOW 的用户需要能读取输入软件包、能写入仓库目录。Managed 工作区要放在本地 POSIX 文件系统上（macOS 上用 APFS）：
+SOW 依赖文件锁、`fsync` 和原子重命名，而网络文件系统无法可靠地提供这些能力。
+
+签名是可选的。根据签名方式，可能需要主机上的工具：
+
+| 签名方式 | 所需工具 |
+|---|---|
+| 使用 OpenPGP 密钥文件或密钥内容签名元数据 | 无 |
+| 使用 GPG 密钥 ID 或指纹签名元数据 | `gpg` 与 `gpg-agent` |
+| RPM 软件包签名 | `rpm` 以及可用的 GPG 签名环境 |
+{.wide .expand}
+
+下一步：Plain 模式看[快速上手](/zh/docs/start/quickstart/)，Managed 模式看[第一个工作区](/zh/docs/start/workspace/)。
 
 <span id="升级-03-managed-workspace" data-td-print-local></span>
-
 <span id="升级到-060" data-td-print-local></span>
-
 <span id="升级到-061" data-td-print-local></span>
-
 <span id="升级到-070" data-td-print-local></span>
-
 <span id="upgrade-to-070" data-td-print-local></span>
-
 <span id="upgrade-to-071" data-td-print-local></span>
-
 <span id="upgrade-to-080" data-td-print-local></span>
 
 ## 升级到 0.9.0 {#upgrade-to-090}
 
-0.5.0 至 0.8.0 的工作区已经使用数据库 schema v13，可继续使用原有的 `sow/v3` 配置和公开 URL。此前在 0.7.1 中断且包含空 `manifest` 数组的本地 GC 计划，现在可直接由 0.9.0 恢复。
+SOW 0.5.0 到 0.8.0 创建的工作区已经在使用数据库 schema v13，不需要迁移：安装新版本、重新构建、再检查即可。原有的 `sow/v3` 配置和公开 URL 都保持不变。
 
 > [!WARNING]
-> 升级前请检查是否将发布目标配置为 `max_cache_ttl: 0s`。从 SOW 0.9.0 开始，新建目标 GC 宽限期记录直接遵循 `max_cache_ttl`，不再强制 30 天下限，因此 `0s` TTL 下被取代的对象可能在下次目标 GC 时即满足删除条件；此前已记录的较晚 `NotBefore` 截止时间仍继续生效。
+> **先检查配置了 `max_cache_ttl: 0s` 的发布目标。** 0.9.0 之前，无论 TTL 设成多少，目标 GC 都会把被取代的文件至少保留 30 天。
+> 0.9.0 直接以 `max_cache_ttl` 作为宽限期，所以设为 `0s` 时，下一次 `sow gc TARGET` 可能删除仍被客户端缓存索引引用的文件。升级前已记录的截止时间继续有效。
 
-SOW 0.6.1 及更早版本不支持读取包含 `passfile` 的 `sow.yml`，降级前请先移除 `passfile` 字段。
-
-1. 停止工作区的全部写入任务。
+1. 停止所有写入该工作区的任务。
 2. 用保留硬链接的工具备份完整工作区，例如 `rsync -aH` 或 `tar`。
-3. 检查目标配置中的 `max_cache_ttl: 0s`；如果客户端需要更长的保留窗口，可通过 `sow publish TARGET --rebind` 调整。
+3. 对每个配置了 `max_cache_ttl: 0s` 的目标，判断客户端是否需要更长的保留窗口；如需调整，修改 `sow.yml` 并通过 `sow publish TARGET --rebind` 生效。
 4. 安装 SOW 0.9.0。
-5. 对 `sow.yml`（或 `sow.yaml`）中每个仓库执行构建与检查：
+5. 对 `sow.yml` 中的每个仓库执行构建与检查：
 {.steps .td-steps-compact}
 
 ```bash
@@ -113,14 +157,15 @@ sow build -r REPOSITORY -C /srv/sow
 sow check -r REPOSITORY -C /srv/sow
 ```
 
-把 `REPOSITORY` 换成配置中的仓库名。已是最新状态的仓库会报告空操作。
-没有变化的构建保留原构建快照编号与元数据时间戳。
-新的构建会记录一个发布时间，并在恢复时复用。
+`REPOSITORY` 是 `sow.yml` 中的仓库名。没有待处理变更的仓库会得到一次空构建，构建快照编号和元数据时间戳都保持不变，客户端不会看到任何变化。
+
+在 0.7.1 下中断、且 `manifest` 数组为空的本地 GC 计划，可以直接由 0.9.0 恢复。要降级到 0.6.1 或更早版本，先从 `sow.yml` 中删除 `passfile` 字段，因为这些版本不接受它。
 
 <span id="从-04-升级到-05" data-td-print-local></span>
+
 ### 从 0.3 或 0.4 升级 {#upgrade-from-04-to-05}
 
-这些工作区需要在首次构建前迁移。备份工作区并安装 0.9.0 后，执行：
+这些工作区使用旧版 schema，第一次构建之前必须先迁移。备份并安装 0.9.0 后，对每个仓库执行：
 
 ```bash
 sow repo migrate REPOSITORY -C /srv/sow
@@ -128,28 +173,10 @@ sow build -r REPOSITORY -C /srv/sow
 sow check -r REPOSITORY -C /srv/sow
 ```
 
-对每个仓库重复执行。迁移更新数据库，重建应用当前的 RPM 验签与 APT 元数据规则。
-需要回退到使用旧 schema 的版本时，恢复备份。
-详情见 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 与 [0.9.0 发布说明](/zh/blog/release/sow-v0.9.0/)。
+`repo migrate` 更新数据库，随后的重建会应用当前的 RPM 验签与 APT 元数据规则。如果需要回到使用旧 schema 的版本，请恢复备份。
+详见 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 与 [0.9.0 发布注记](/zh/blog/release/sow-v0.9.0/)。
 
 ## 升级 Plain 仓库 {#upgrade-a-plain-repository}
 
-Plain 模式没有数据库需要迁移。更换现有 YUM 仓库的生成工具前，按[迁移现有 YUM 仓库](/zh/docs/tutorial/yum-migration/)操作。`--metadata-timestamp` 的默认值仍为 `0`。根据仓库发布历史设置时间戳，才能让带缓存的 YUM 客户端接受新索引。
-
-<span id="权限与可选工具" data-td-print-local></span>
-<span id="存储与可选工具" data-td-print-local></span>
-
-## 存储与可选工具 {#storage-and-optional-tools}
-
-执行 SOW 的用户需要读取输入软件包，并能写入仓库目录。Managed 工作区应放在支持文件锁、`fsync` 与原子重命名的本地 POSIX 文件系统上。
-
-软件包解析与元数据生成由 SOW 完成。可选签名功能需要以下主机工具：
-
-| 签名方式 | 所需工具 |
-|---|---|
-| 使用 OpenPGP 密钥文件或密钥内容签署元数据 | 无 |
-| 使用 GPG 密钥标识签署元数据 | `gpg` 与 `gpg-agent` |
-| RPM 软件包签名 | `rpm` 及可用的 GPG 签名环境 |
-{.wide .expand}
-
-接下来用[快速上手](/zh/docs/start/quickstart/)进入 Plain 模式，或用[第一个工作区](/zh/docs/start/workspace/)进入 Managed 模式。
+Plain 模式不保存数据库，升级只需安装新的二进制。如果要把一个现有 YUM 仓库从其他生成工具切换到 SOW，请按[迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)操作：
+`--metadata-timestamp` 的默认值仍是 `0`，而缓存了元数据的客户端需要一个依据仓库发布历史得出的时间戳。

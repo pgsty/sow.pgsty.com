@@ -1,7 +1,7 @@
 ---
 title: "Platforms & Integrations"
 linkTitle: "Platforms"
-description: "Supported platforms, filesystem requirements, repository formats, clients, and integration coverage."
+description: "What SOW runs on, which packages and clients it supports, how that is tested, and what it does not support."
 categories: [Reference]
 tags: [rpm, deb, yum, apt, object-storage]
 url: "/docs/reference/compatibility/"
@@ -11,8 +11,11 @@ weight: 700
 icon: fa-solid fa-circle-check
 ---
 
-SOW builds RPM and DEB repository files on Linux and macOS. Choose a supported local
-filesystem for the workspace, then configure HTTP or storage access for clients.
+Check this page before you deploy SOW or point a new client at it. The first sections
+list what is supported: host platforms, workspace filesystems, package inputs, client
+formats, and publication providers. [How it is tested](#automated-coverage) lists the
+automated checks behind those claims, and [Not supported](#not-supported) lists the gaps
+with their workarounds.
 
 <span id="release-targets" data-td-print-local></span>
 
@@ -22,28 +25,53 @@ filesystem for the workspace, then configure HTTP or storage access for clients.
 |---|---:|---:|---|
 | Linux | Yes | Yes | Archive, RPM, DEB |
 | macOS | Yes | Yes | Archive |
-| Windows | No | No | — |
 {.matrix}
 
-Release binaries use `CGO_ENABLED=0` and need no language runtime. Source builds require
-Go 1.27.4 or later. Archives include the `sow` binary and the Apache-2.0 `LICENSE`;
-Linux packages install `/usr/bin/sow` and the Apache-2.0 license.
-Run `sow version` to inspect the binary version, platform, and build toolchain.
+Release binaries are built with `CGO_ENABLED=0` and need no language runtime. An archive
+contains the `sow` binary and the Apache-2.0 `LICENSE`; the Linux packages install
+`/usr/bin/sow` and the license. Building from source requires Go 1.27.4 or later.
+`sow version` prints the binary's version, platform, and Go toolchain.
 
 ## Workspace filesystem
 
-Use a local POSIX filesystem with advisory locks, `fsync`, and atomic same-filesystem
-rename. Network filesystems such as NFS are not supported workspace locations.
-On macOS, use APFS; SOW rejects builds when required atomic directory exchange is unavailable.
+A Managed workspace needs a local POSIX filesystem with advisory locks, `fsync`, and
+atomic rename within the filesystem, because every build and recovery depends on them.
+On macOS, use APFS: SOW refuses to build when the atomic directory exchange it needs is
+unavailable. Keep the public tree and private staging on the same filesystem.
 
-Keep the workspace's public tree and private staging on the same filesystem.
-Serve only `<workspace>/<repo>/`. You can copy that complete `pool/ + dists/` tree to
-other storage without the private database or journal.
+Serve only `<workspace>/<repo>/`. That `pool/` plus `dists/` tree is complete on its own,
+so you can copy it to other storage without the private database or journal.
 
-SOW rejects full pool paths that differ only in case. On case-insensitive filesystems,
-SOW also rejects source-directory case aliases. A repository created on a case-sensitive
-volume can contain source directories that a case-insensitive destination cannot represent;
-filesystem publication checks this before starting. See [Layout](/docs/reference/layout/).
+SOW rejects pool paths that differ only in case, and on a case-insensitive filesystem it
+also rejects source directories that differ only in case. A repository built on a
+case-sensitive volume can therefore contain source directories that a case-insensitive
+destination cannot hold; filesystem publication checks for this before it starts. See
+[Repository layout](/docs/reference/layout/#names-and-case-sensitivity).
+
+<span id="rpm-signatures" data-td-print-local></span>
+
+## Package inputs {#package-inputs}
+
+**RPM.** SOW reads RPM format v4 and v6 in Plain `create` and `prune` and in Managed
+`add`, `build`, and `check`, including dual- and multi-signed packages. For v6 that means
+lead major versions 3 through 6, `PAYLOADSHA256` without `PAYLOADSHA256ALGO`, and native
+OpenPGP v4 and v6 signature arrays in `RPMSIGTAG_OPENPGP` (tag `278`). SOW also verifies
+RSA, DSA, ECDSA, and EdDSA (Ed25519) signatures in `RPMSIGTAG_DSA` (tag `267`) and the
+legacy PGP tags; when tag `278` is present, it is authoritative. Main-header tags that
+repeat with identical values, such as the duplicate `SOURCERPM` in some EL10 packages,
+are accepted; conflicting main-header tags and duplicate signature-header tags are
+rejected.
+
+**DEB.** SOW reads binary packages whose `control.tar` is uncompressed or compressed with
+gzip, bzip2, xz, or zstd. Legacy Latin-1 bytes (`>= 0x80`) in the `control` file are
+normalized to UTF-8.
+
+**Architectures.** Managed Dists accept `x86_64`, `aarch64`, and neutral packages: RPM
+`x86_64`, `aarch64`, and `noarch`; DEB `amd64`, `arm64`, and `all`. Plain `create`
+indexes whatever architectures the directory contains.
+
+Metadata signing supports RSA, EdDSA (Ed25519, Ed448), ECDSA, and DSA keys; see
+[Signing](/docs/feature/signing/).
 
 <span id="repository-client-contract" data-td-print-local></span>
 
@@ -52,102 +80,111 @@ filesystem publication checks this before starting. See [Layout](/docs/reference
 | Output | Client entry point | Package locations |
 |---|---|---|
 | Plain RPM | `repodata/repomd.xml` | Beside `repodata/` |
-| Plain DEB | `Packages` or `Packages.gz` | Beside the indexes; flat APT source |
-| Managed RPM | `dists/<dist>/<arch>/repodata/repomd.xml` | Relative paths back to root `pool/` |
-| Managed DEB | `dists/<dist>/Release` or signed `InRelease` | Root-relative `pool/` paths |
+| Plain DEB | `Packages` or `Packages.gz` | Beside the indexes; a flat APT source |
+| Managed RPM | `dists/<dist>/<arch>/repodata/repomd.xml` | Relative paths back to the root `pool/` |
+| Managed DEB | `dists/<dist>/Release`, or `InRelease` when signed | Root-relative `pool/` paths |
 {.wide .expand}
 
-Managed APT uses component `main` and SHA-256 by-hash indexes. Metadata signing produces
-RPM `repomd.xml.asc` or APT `InRelease` and `Release.gpg`.
-
-For binary DEBs, SOW reads `control.tar` uncompressed or compressed with gzip, bzip2, xz, or zstd, and normalizes legacy Latin-1 bytes (`>= 0x80`) in binary `control` files to UTF-8. Rebuild packages that use `control.tar.lzma` with a supported control archive (dropped in 0.8.0) before importing them.
+Managed APT indexes use the component `main` and SHA-256 by-hash files. Metadata signing
+adds `repomd.xml.asc` for RPM and `InRelease` plus `Release.gpg` for APT. RPM metadata is
+gzip-compressed `primary`, `filelists`, and `other` XML, which DNF and YUM read directly.
 
 ### Publication times
 
-New Managed operations record one publication time when they build metadata, except `sow repo migrate`.
-APT `Release` dates, RPM `repomd.xml` data timestamps, and metadata signatures use that time.
-RPM `revision` remains the Generation number.
-
-Recovery reuses the recorded time. Older journals without a recorded publication time retain their previous timestamp behavior.
-No-op operations leave publication times unchanged.
-
-### XML and SQLite RPM metadata
-
-SOW generates gzip-compressed `primary`, `filelists`, and `other` XML. It does not generate
-SQLite `primary_db`, `filelists_db`, or `other_db`. These are distinct metadata formats;
-a tool that only accepts `primary_db` needs an XML input path or a separate conversion.
-
-Missing `primary_db` does not by itself prevent YUM from reading the repository. YUM's
-upstream loader falls back to XML and creates its local cache when a suitable SQLite
-index is unavailable. See the [YUM metadata loader](https://github.com/rpm-software-management/yum/blob/master/yum/yumRepo.py).
-SOW's generated XML uses gzip, so zstd support is a separate question when comparing
-other repositories or tools.
-
-SOW does not generate zchunk, modulemd, or source-package indexes. If your clients need
-module profiles or `dnf module install`, keep a tool that provides module metadata.
-For ordinary RPM installation from modular packages, apply the appropriate client
-`module_hotfixes` policy; see the [migration guide](/docs/tutorial/yum-migration/).
-
-### `dnf reposync`
-
-Default `dnf reposync` confines downloads to one repository directory, so it rejects the
-parent-relative package locations in a canonical Managed RPM view. This follows its
-[documented safe-write path](https://dnf-plugins-core.readthedocs.io/en/latest/reposync.html).
-Use [`sow export rpm-leaf`](/docs/command/export/) to generate a self-contained directory
-for that workflow.
+Each Managed operation that builds metadata records one publication time and uses it for
+the APT `Release` date, the RPM `repomd.xml` data timestamps, and the metadata signatures.
+Recovery reuses the recorded time, and an operation that changes nothing leaves it
+untouched; a journal written without a recorded time keeps its earlier timestamp
+behavior. The RPM `revision` stays the Generation number. `sow repo migrate` is the
+exception: it keeps its own timestamp behavior, described below.
 
 <span id="migrating-an-existing-plain-yum-repository" data-td-print-local></span>
 
 ### Existing EL7 caches
 
-EL7 YUM compares metadata data timestamps with its cached repository. Plain
-`create --metadata-timestamp SECONDS` and `prune --metadata-timestamp SECONDS` let you
-preserve and advance an existing publication time. The default is `0`.
+EL7 YUM compares metadata data timestamps with the copy it has cached, so a repository
+whose timestamps go backwards can look stale to existing clients. Plain
+`create --metadata-timestamp SECONDS` and `prune --metadata-timestamp SECONDS` let you keep
+an existing publication time and move it forward; the default is `0`.
 
-Exported RPM leaves and RPM metadata generated during `sow repo migrate` use timestamp `0`, with no timestamp override.
-Later Managed builds use their recorded publication time.
-For these outputs, use a new repository ID if the existing ID has cached a positive timestamp.
-Alternatively, clear that ID's metadata cache. Changing the base URL alone is insufficient.
-To retain the old ID and cache, follow the timestamp procedure with Plain mode in
+Exported RPM leaves and the RPM metadata that `sow repo migrate` writes use timestamp `0`,
+with no override; later Managed builds use their recorded publication time. If clients
+have cached a positive timestamp under their current repository ID, give these outputs a
+new repository ID or clear that ID's metadata cache; changing only the base URL is not
+enough. To keep the old ID and cache, use Plain mode with the timestamp procedure in
 [YUM migration](/docs/tutorial/yum-migration/).
-
-### RPM formats and signatures {#rpm-signatures}
-
-SOW supports RPM format v4 and RPM format v6 (lead major versions 3 through 6, `PAYLOADSHA256` without `PAYLOADSHA256ALGO`, and native `RPMSIGTAG_OPENPGP` tag `278` OpenPGP v4 and v6 signature arrays) across Plain `create` / `prune` and Managed `add` / `build` / `check`, including dual- and multi-signed RPMs. SOW also verifies RSA, DSA, ECDSA, and EdDSA (Ed25519) OpenPGP packets in RPM header signature tag `267` (`RPMSIGTAG_DSA`) and legacy PGP tags; when tag `278` is present it is authoritative. RPM indexing accepts identical duplicate main-header tags (such as EL10 duplicate `SOURCERPM`) while rejecting conflicting main tags and duplicate signature-header tags. Metadata signing supports RSA, EdDSA (Ed25519/Ed448), ECDSA, and DSA keys; see [Signing](/docs/feature/signing/).
 
 ## Publication providers
 
 | Provider | Publication | Target GC |
 |---|---|---|
-| `filesystem` | Writes below an existing canonical `file://` endpoint | Conditional deletion after cache grace, followed by public-absence verification |
-| `r2` | Writes through S3-compatible storage operations | Reports candidates by default. `gc TARGET --delete` rechecks eligible objects, deletes them and verifies absence |
+| `filesystem` | Writes below an existing canonical `file://` endpoint | Deletes conditionally after the cache grace period, then verifies the files are gone from the public endpoint |
+| `r2` | Writes through S3-compatible storage operations | Reports candidates by default; `gc TARGET --delete` rechecks eligible objects, deletes them, and verifies they are gone |
 {.wide .expand}
 
-Both publish the complete repository under the configured prefix. Configure the HTTP
-service, DNS, credentials, access policy, and cache behavior for that storage.
-`public_endpoint` tells SOW where to verify public content; it does not create the service.
-R2 public endpoints must use HTTP(S). Filesystem targets also accept `file://` verification.
+Both providers publish the complete repository under the configured prefix. The HTTP
+service, DNS, credentials, access policy, and caching in front of that storage are yours
+to set up: `public_endpoint` tells SOW where to verify published content but does not
+create a service. R2 public endpoints must use HTTP(S); filesystem targets also accept
+`file://`. Field rules are in [Publication targets](/docs/reference/config/#publication-targets).
 
 <span id="automated-integration-matrix" data-td-print-local></span>
 <span id="deployment-gate" data-td-print-local></span>
 
-## Automated coverage
+## How it is tested {#automated-coverage}
 
-The source tree contains these integration checks:
+These checks run in the source repository's CI:
 
-| Check | Environment | Scope |
+| Check | Environment | What it proves |
 |---|---|---|
-| Core contract tests | Linux and macOS CI | Repository manager, recovery, signing, and patched RPM parser unit and contract suites |
-| CLI clean-room workflow | Linux CI | Shipping binary, mixed Plain output, Managed initialization, RPM/DEB Dists, queries, build, and check |
-| Plain APT client | Ubuntu 22.04 | Update, discovery, download, and installation from an explicitly trusted unsigned source |
-| Signed Managed clients | Ubuntu 22.04 and AlmaLinux 9 | APT and DNF verify signed repository metadata and install a package |
-| RPM signing and detached-signature transitions | AlmaLinux 8, 9, and 10 | Protected-key signing with a password file and DNF behavior while the detached signature changes |
-| S3-compatible publication | Pinned PGSTY Silo container | Object transport, Managed GC deletion, republishing identical bytes, and a subsequent no-op publish |
-| Release packaging | Linux CI | Four archives, two RPMs, two DEBs, checksums, package paths, and license files |
+| Core contract tests | Linux and macOS | Repository manager, recovery, signing, and the patched RPM parser, as unit and contract suites |
+| CLI clean-room workflow | Linux | The shipped binary: mixed Plain output, Managed initialization, RPM and DEB Dists, queries, build, and check |
+| Plain APT client | Ubuntu 22.04 | `apt` updates, discovers, downloads, and installs from an explicitly trusted unsigned flat source |
+| Signed Managed clients | Ubuntu 22.04, AlmaLinux 9 | APT and DNF verify signed repository metadata and install a package |
+| RPM signing with a password file | AlmaLinux 8, 9, 10 | Native `rpm-sign` and GnuPG sign with a protected key whose password comes from a password file |
+| Detached signature transition | AlmaLinux 8, 9, 10 | How real DNF clients behave while `repomd.xml` and its detached signature are replaced |
+| S3-compatible publication | Pinned PGSTY Silo container | Object transport, Managed target GC deletion, republishing identical bytes, and a following no-op publish |
+| Release packaging | Linux | Four archives, two RPMs, two DEBs, checksums, installed paths, and license files |
 {.wide .expand}
 
-Verify conditional multipart completion against the hosted R2 endpoint used in your deployment.
+The S3-compatible check does not run against Cloudflare R2 itself. Verify conditional
+multipart completion against the hosted R2 endpoint your deployment uses.
 
-Before switching clients, run `sow check`, publish to the intended target, then use the
-actual client configuration to refresh indexes and install a package. See
-[Serving](/docs/tutorial/serving/) for client setup.
+Before you switch production clients, run `sow check`, publish to the intended target,
+then refresh indexes and install a package with the real client configuration. See
+[Serve and publish](/docs/tutorial/serving/) for client setup.
+
+## Not supported {#not-supported}
+
+| Not supported | Instead |
+|---|---|
+| Windows hosts | Run SOW on Linux or macOS |
+| A workspace on NFS or another network filesystem | Keep the workspace on a local POSIX filesystem; copy or publish the public tree elsewhere |
+| A macOS workspace on a volume without atomic directory exchange | Use APFS |
+| Managed packages for other CPU architectures, such as `i686` (`add` rejects them) | Use Plain `create` for such a directory |
+| DEB packages with `control.tar.lzma` | Rebuild them with a gzip, bzip2, xz, zstd, or uncompressed control archive |
+| SQLite (`primary_db`), zchunk, modulemd, and source-package RPM indexes | See [XML and SQLite RPM metadata](#xml-and-sqlite-rpm-metadata) |
+| Default `dnf reposync` against a Managed RPM view | See [`dnf reposync`](#dnf-reposync) |
+{.wide .expand}
+
+### XML and SQLite RPM metadata
+
+SOW writes gzip-compressed XML only, not the SQLite `primary_db`, `filelists_db`, or
+`other_db`. That does not stop YUM: when no suitable SQLite index exists, the upstream
+[YUM metadata loader](https://github.com/rpm-software-management/yum/blob/master/yum/yumRepo.py)
+reads the XML and builds its own local cache. A tool that accepts only `primary_db` needs
+an XML input path or a separate conversion. Because the XML is gzip-compressed, zstd
+support is a separate question when you compare SOW's output with other repositories.
+
+SOW also writes no zchunk, modulemd, or source-package indexes. If clients need module
+profiles or `dnf module install`, keep a tool that provides module metadata. To install
+packages from modular builds as ordinary RPMs, set the client's `module_hotfixes` policy;
+see the [migration guide](/docs/tutorial/yum-migration/).
+
+### `dnf reposync`
+
+By default `dnf reposync` confines downloads to one repository directory, following its
+[documented safe-write rule](https://dnf-plugins-core.readthedocs.io/en/latest/reposync.html),
+so it rejects the parent-relative package locations in a Managed RPM view. Use
+[`sow export rpm-leaf`](/docs/command/export/) to produce a self-contained directory for
+that workflow.

@@ -1,7 +1,7 @@
 ---
 title: "平台与集成"
 linkTitle: "平台"
-description: "支持的平台、文件系统要求、仓库格式、客户端与集成测试覆盖。"
+description: "SOW 能在哪些系统上运行，支持哪些软件包与客户端，如何测试，以及哪些情况不支持。"
 categories: [Reference]
 tags: [rpm, deb, yum, apt, object-storage]
 url: "/zh/docs/reference/compatibility/"
@@ -11,8 +11,8 @@ weight: 700
 icon: fa-solid fa-circle-check
 ---
 
-SOW 在 Linux 和 macOS 上构建 RPM、DEB 仓库文件。工作区使用受支持的本地文件系统，
-再为客户端配置 HTTP 或存储访问。
+部署 SOW 或让新客户端接入之前，先查这一页。前面几节列出受支持的范围：主机平台、工作区文件系统、输入软件包、客户端格式和发布 Provider。
+[如何测试](#automated-coverage)列出支撑这些结论的自动化检查，[不支持的情况](#not-supported)列出缺口及替代做法。
 
 <span id="release-目标" data-td-print-local></span>
 <span id="平台" data-td-print-local></span>
@@ -23,28 +23,40 @@ SOW 在 Linux 和 macOS 上构建 RPM、DEB 仓库文件。工作区使用受支
 |---|---:|---:|---|
 | Linux | 是 | 是 | 归档、RPM、DEB |
 | macOS | 是 | 是 | 归档 |
-| Windows | 否 | 否 | — |
 {.matrix}
 
-发布二进制使用 `CGO_ENABLED=0`，不需要语言运行时。源码构建要求 Go 1.27.4 或更新版本。
-归档包含 `sow` 可执行文件与 Apache-2.0 `LICENSE`；
-Linux 软件包安装 `/usr/bin/sow` 与 Apache-2.0 许可证。用 `sow version` 查看版本、平台和构建工具链。
+发布二进制以 `CGO_ENABLED=0` 构建，不需要语言运行时。归档包含 `sow` 可执行文件与 Apache-2.0 `LICENSE`；
+Linux 软件包安装 `/usr/bin/sow` 与许可证。从源码构建需要 Go 1.27.4 或更新版本。`sow version` 输出二进制的版本、平台和 Go 工具链。
 
 <span id="工作区文件系统" data-td-print-local></span>
 
 ## 工作区文件系统 {#workspace-filesystem}
 
-使用支持建议锁、`fsync` 和同文件系统原子重命名的本地 POSIX 文件系统。
-NFS 等网络文件系统不是受支持的工作区位置。
-macOS 上使用 APFS；所需原子目录交换不可用时，SOW 会拒绝构建。
+Managed 工作区需要本地 POSIX 文件系统，支持建议锁、`fsync` 以及同一文件系统内的原子重命名，因为每次构建和恢复都依赖这些能力。
+macOS 上请使用 APFS：所需的原子目录交换不可用时，SOW 拒绝构建。公开目录树与私有暂存区放在同一文件系统上。
 
-工作区公开目录和私有暂存区放在同一文件系统。
-只对外服务 `<workspace>/<repo>/`。你可以把完整的 `pool/ + dists/` 复制到其他存储，
-无需附带私有数据库或日志。
+只对外服务 `<workspace>/<repo>/`。这棵 `pool/` 加 `dists/` 的目录树本身是完整的，可以直接复制到其他存储，不需要附带私有数据库或日志。
 
-SOW 拒绝仅大小写不同的包池完整路径。在大小写不敏感文件系统上，SOW 还会拒绝源码目录的大小写别名。
-大小写敏感卷上创建的仓库可能包含目标卷无法区分的源码目录，filesystem 发布会在开始前检查。
-详见[布局](/zh/docs/reference/layout/)。
+SOW 拒绝仅大小写不同的包池路径；在大小写不敏感的文件系统上，还会拒绝仅大小写不同的源码目录。
+因此在大小写敏感卷上构建的仓库，可能包含大小写不敏感的目标位置无法容纳的源码目录；filesystem 发布会在开始前检查这一点。
+详见[仓库布局](/zh/docs/reference/layout/#names-and-case-sensitivity)。
+
+<span id="rpm-signatures" data-td-print-local></span>
+
+## 输入软件包 {#package-inputs}
+
+**RPM。** Plain `create`、`prune` 与 Managed `add`、`build`、`check` 都能读取 RPM 格式 v4 和 v6，包括双签与多签的包。
+对 v6 而言，这包括 lead 主版本 3 至 6、不带 `PAYLOADSHA256ALGO` 的 `PAYLOADSHA256`，以及 `RPMSIGTAG_OPENPGP`（tag `278`）中原生的
+OpenPGP v4、v6 签名数组。SOW 还会验证 `RPMSIGTAG_DSA`（tag `267`）与旧版 PGP 标签中的 RSA、DSA、ECDSA 和 EdDSA（Ed25519）签名；
+存在 tag `278` 时以它为准。取值完全相同的重复主头标签（例如部分 EL10 包中重复的 `SOURCERPM`）可以接受；
+取值冲突的主头标签和重复的签名头标签会被拒绝。
+
+**DEB。** SOW 读取 `control.tar` 未压缩或以 gzip、bzip2、xz、zstd 压缩的二进制包，并把 `control` 文件中遗留的 Latin-1 字节（`>= 0x80`）规范化为 UTF-8。
+
+**架构。** Managed Dist 接受 `x86_64`、`aarch64` 与架构无关包：RPM 为 `x86_64`、`aarch64`、`noarch`，DEB 为 `amd64`、`arm64`、`all`。
+Plain `create` 会为目录中的任何架构生成索引。
+
+元数据签名支持 RSA、EdDSA（Ed25519、Ed448）、ECDSA 与 DSA 密钥，详见[签名](/zh/docs/feature/signing/)。
 
 <span id="仓库客户端契约" data-td-print-local></span>
 
@@ -55,94 +67,89 @@ SOW 拒绝仅大小写不同的包池完整路径。在大小写不敏感文件�
 | Plain RPM | `repodata/repomd.xml` | 与 `repodata/` 同级 |
 | Plain DEB | `Packages` 或 `Packages.gz` | 与索引同级，使用平面 APT 源 |
 | Managed RPM | `dists/<dist>/<arch>/repodata/repomd.xml` | 通过相对路径回到根 `pool/` |
-| Managed DEB | `dists/<dist>/Release` 或已签名的 `InRelease` | 相对于仓库根的 `pool/` 路径 |
+| Managed DEB | `dists/<dist>/Release`，签名后为 `InRelease` | 相对于仓库根的 `pool/` 路径 |
 {.wide .expand}
 
-Managed APT 使用 component `main` 和 SHA-256 by-hash 索引。
-元数据签名生成 RPM `repomd.xml.asc` 或 APT `InRelease`、`Release.gpg`。
-
-对于二进制 DEB，SOW 支持未压缩的 `control.tar`，以及 gzip、bzip2、xz 和 zstd 压缩格式，并自动将二进制 `control` 文件中遗留的 Latin-1 字节（`>= 0x80`）规范化为 UTF-8。使用 `control.tar.lzma` 的包（自 0.8.0 起不再支持）需要用受支持的控制归档重新打包后再导入。
+Managed APT 索引使用 component `main` 与 SHA-256 by-hash 文件。元数据签名为 RPM 增加 `repomd.xml.asc`，为 APT 增加 `InRelease` 和 `Release.gpg`。
+RPM 元数据是 gzip 压缩的 `primary`、`filelists`、`other` XML，DNF 和 YUM 都能直接读取。
 
 <span id="发布时间" data-td-print-local></span>
 
 ### 发布时间 {#publication-times}
 
-新的 Managed 操作在构建元数据时，会记录本次操作的发布时间；`sow repo migrate` 保持原有时间戳行为。
-APT `Release` 日期、RPM `repomd.xml` 的 data timestamp 与元数据签名使用同一时间。
-RPM `revision` 仍为构建快照（Generation）编号。
-
-恢复操作复用已记录的时间。没有记录发布时间的旧日志保持原有时间戳行为。
-没有实际变更的操作不会刷新发布时间。
-
-### RPM 的 XML 与 SQLite 元数据 {#xml-and-sqlite-rpm-metadata}
-
-SOW 生成 gzip 压缩的 `primary`、`filelists`、`other` XML，不生成 SQLite 格式的
-`primary_db`、`filelists_db`、`other_db`。两者是不同元数据格式；
-只读取 `primary_db` 的工具需要增加 XML 输入支持或单独转换。
-
-缺少 `primary_db` 本身不会阻止 YUM 读取仓库。上游 YUM 在没有可用 SQLite 索引时，
-会读取 XML 并生成本地缓存，见 [YUM 元数据加载实现](https://github.com/rpm-software-management/yum/blob/master/yum/yumRepo.py)。
-SOW 输出的 XML 使用 gzip，因此比较其他仓库或工具时，zstd 支持是另一个问题。
-
-SOW 不生成 zchunk、modulemd 或源码包索引。客户端需要模块 profile 或
-`dnf module install` 时，应保留提供模块元数据的工具。
-将模块化包作为普通 RPM 安装时，按需配置客户端 `module_hotfixes`，详见
-[迁移指南](/zh/docs/tutorial/yum-migration/)。
-
-### `dnf reposync` {#dnf-reposync}
-
-默认 `dnf reposync` 将下载限制在单仓库目录，因此会拒绝规范 Managed RPM 视图中指向父目录
-的包路径。这符合其[安全写入路径规则](https://dnf-plugins-core.readthedocs.io/en/latest/reposync.html)。
-该工作流使用 [`sow export rpm-leaf`](/zh/docs/command/export/) 生成自包含目录。
+每个构建元数据的 Managed 操作都会记录一个发布时间，APT `Release` 日期、RPM `repomd.xml` 的 data timestamp 和元数据签名都使用这个时间。
+恢复时复用已记录的时间，没有实际变更的操作不会改动它；没有记录发布时间的旧日志保持原来的时间戳行为。
+RPM `revision` 仍是构建快照（Generation）编号。`sow repo migrate` 例外，它有自己的时间戳规则，见下文。
 
 <span id="迁移已有-plain-yum-仓库" data-td-print-local></span>
 
 ### 已有 EL7 缓存 {#existing-el7-caches}
 
-EL7 YUM 会把元数据 data timestamp 与已缓存仓库比较。
-Plain `create --metadata-timestamp SECONDS` 和 `prune --metadata-timestamp SECONDS` 可以保留并推进已有发布时间，默认值为 `0`。
+EL7 YUM 会把元数据的 data timestamp 与已缓存的副本比较，所以时间戳倒退的仓库在已有客户端看来可能是过期的。
+Plain `create --metadata-timestamp SECONDS` 和 `prune --metadata-timestamp SECONDS` 可以沿用已有的发布时间并向前推进，默认值为 `0`。
 
-导出的 RPM 仓库，以及 `sow repo migrate` 本次生成的 RPM 元数据，使用时间戳 `0`，没有覆盖选项。
-之后的 Managed 构建使用其记录的发布时间。
-对这些输出，如果现有客户端仓库 ID 已缓存正数时间戳，使用新仓库 ID，或清理该 ID 的元数据缓存。
-只改变 base URL 不够。需要保留旧 ID 和缓存时，使用 Plain 模式，按
-[YUM 迁移](/zh/docs/tutorial/yum-migration/) 的时间戳流程操作。
-
-### RPM 格式与签名 {#rpm-signatures}
-
-SOW 在 Plain `create` / `prune` 与 Managed `add` / `build` / `check` 中全面支持 RPM 格式 v4 与 v6（lead 主版本 3 至 6、不带 `PAYLOADSHA256ALGO` 的 `PAYLOADSHA256`，以及原生 `RPMSIGTAG_OPENPGP` tag `278` 的 OpenPGP v4/v6 签名数组），包括双签与多签 RPM。同时继续支持验证 RPM 签名头标签 267（`RPMSIGTAG_DSA`）中的 RSA、DSA、ECDSA 和 EdDSA（Ed25519）数据包及旧版 PGP 标签；当 tag `278` 存在时，以其验证结果为准。RPM 索引兼容取值完全相同的重复主头标签（如 EL10 的重复 `SOURCERPM`），同时拒绝冲突主头标签和重复签名头标签。元数据签名支持 RSA、EdDSA（Ed25519/Ed448）、ECDSA 与 DSA 密钥，详见[签名](/zh/docs/feature/signing/)。
+导出的 RPM 仓库，以及 `sow repo migrate` 生成的 RPM 元数据，使用时间戳 `0`，且没有覆盖选项；之后的 Managed 构建使用各自记录的发布时间。
+如果客户端已经在当前仓库 ID 下缓存了正数时间戳，就给这些输出换一个新的仓库 ID，或清理该 ID 的元数据缓存；只改 base URL 不够。
+需要保留旧 ID 和缓存时，使用 Plain 模式，按 [YUM 迁移](/zh/docs/tutorial/yum-migration/)中的时间戳流程操作。
 
 ## 发布 Provider {#publication-providers}
 
-| Provider | 发布 | 目标 GC |
+| Provider | 发布 | 目标端 GC |
 |---|---|---|
-| `filesystem` | 写入已有规范 `file://` endpoint 之下 | 缓存宽限期后条件删除，再验证公开入口已不可获取 |
-| `r2` | 通过 S3 兼容存储操作写入 | 默认报告候选。`gc TARGET --delete` 复核并删除合格对象，再验证对象已无法访问 |
+| `filesystem` | 写入已有的规范 `file://` endpoint 之下 | 缓存宽限期过后条件删除，再验证公开入口已取不到这些文件 |
+| `r2` | 通过 S3 兼容的存储操作写入 | 默认只报告候选；`gc TARGET --delete` 复核合格对象、删除并验证已不可访问 |
 {.wide .expand}
 
-两者都在配置前缀下发布完整仓库。存储对应的 HTTP 服务、DNS、凭据、访问策略和缓存行为
-需要另行配置。`public_endpoint` 告诉 SOW 从哪里验证公开内容，不会创建服务。
-R2 公开 endpoint 必须使用 HTTP(S)，filesystem 还支持 `file://` 验证。
+两种 Provider 都在配置的前缀下发布完整仓库。存储前面的 HTTP 服务、DNS、凭据、访问策略和缓存需要你自己配置：
+`public_endpoint` 只告诉 SOW 去哪里验证已发布的内容，不会创建服务。R2 的公开 endpoint 必须使用 HTTP(S)，filesystem 目标还接受 `file://`。
+字段规则见[发布目标](/zh/docs/reference/config/#publication-targets)。
 
 <span id="自动化集成矩阵" data-td-print-local></span>
 <span id="部署门禁" data-td-print-local></span>
 
-## 自动化覆盖 {#automated-coverage}
+## 如何测试 {#automated-coverage}
 
-源码包含以下集成检查：
+源码仓库的 CI 运行以下检查：
 
-| 检查 | 环境 | 范围 |
+| 检查 | 环境 | 验证内容 |
 |---|---|---|
-| 核心契约测试 | Linux 与 macOS CI | 仓库引擎、恢复、签名及补丁 RPM 解析器的单元与契约测试集 |
-| CLI 干净环境流程 | Linux CI | 交付二进制、混合 Plain 输出、Managed 初始化、RPM/DEB Dist、查询、构建与检查 |
-| Plain APT 客户端 | Ubuntu 22.04 | 显式信任未签名源时的索引更新、包发现、下载与安装 |
-| 已签名的 Managed 仓库 | Ubuntu 22.04 与 AlmaLinux 9 | APT、DNF 验证元数据签名并安装软件包 |
-| RPM 签名与分离签名切换 | AlmaLinux 8、9、10 | 通过口令文件使用受保护的密钥签名，验证分离签名切换时的 DNF 行为 |
-| S3 兼容发布 | 固定版本的 PGSTY Silo 容器 | 对象传输、Managed GC 删除、重新发布相同内容，以及后续发布返回空操作 |
-| 发布打包 | Linux CI | 四个归档、两个 RPM、两个 DEB、校验和、包内路径与许可文件 |
+| 核心契约测试 | Linux 与 macOS | 仓库引擎、恢复、签名以及打过补丁的 RPM 解析器的单元与契约测试集 |
+| CLI 干净环境流程 | Linux | 交付的二进制：混合 Plain 输出、Managed 初始化、RPM 与 DEB Dist、查询、构建与检查 |
+| Plain APT 客户端 | Ubuntu 22.04 | `apt` 对显式信任的未签名平面源完成索引更新、包发现、下载与安装 |
+| 已签名的 Managed 客户端 | Ubuntu 22.04、AlmaLinux 9 | APT 与 DNF 验证仓库元数据签名并安装一个包 |
+| 使用口令文件的 RPM 签名 | AlmaLinux 8、9、10 | 原生 `rpm-sign` 与 GnuPG 使用受口令保护的密钥签名，口令来自口令文件 |
+| 分离签名切换 | AlmaLinux 8、9、10 | `repomd.xml` 及其分离签名被替换期间，真实 DNF 客户端的行为 |
+| S3 兼容发布 | 固定版本的 PGSTY Silo 容器 | 对象传输、Managed 目标端 GC 删除、重新发布相同字节，以及随后的空操作发布 |
+| 发布打包 | Linux | 四个归档、两个 RPM、两个 DEB、校验和、安装路径与许可证文件 |
 {.wide .expand}
 
-在实际部署使用的托管 R2 端点上，另行验证条件式分段上传的完成操作。
+S3 兼容检查并不针对 Cloudflare R2 本身运行。请在实际部署使用的托管 R2 端点上，另行验证条件式分段上传的完成操作。
 
-切换客户端前，运行 `sow check`，发布到目标，再使用实际客户端配置刷新索引并安装一个包。
-客户端设置见[对外服务](/zh/docs/tutorial/serving/)。
+切换生产客户端之前，运行 `sow check`，发布到目标位置，再用真实的客户端配置刷新索引并安装一个包。客户端配置见[服务与发布](/zh/docs/tutorial/serving/)。
+
+## 不支持的情况 {#not-supported}
+
+| 不支持 | 替代做法 |
+|---|---|
+| Windows 主机 | 在 Linux 或 macOS 上运行 SOW |
+| 工作区位于 NFS 或其他网络文件系统 | 工作区放在本地 POSIX 文件系统上，再把公开目录树复制或发布到别处 |
+| macOS 工作区所在卷不支持原子目录交换 | 使用 APFS |
+| Managed 模式接收其他 CPU 架构的包，例如 `i686`（`add` 会拒绝） | 对这样的目录使用 Plain `create` |
+| 使用 `control.tar.lzma` 的 DEB 包 | 用 gzip、bzip2、xz、zstd 或不压缩的控制归档重新打包 |
+| SQLite（`primary_db`）、zchunk、modulemd 与源码包 RPM 索引 | 见 [RPM 的 XML 与 SQLite 元数据](#xml-and-sqlite-rpm-metadata) |
+| 对 Managed RPM 视图使用默认的 `dnf reposync` | 见 [`dnf reposync`](#dnf-reposync) |
+{.wide .expand}
+
+### RPM 的 XML 与 SQLite 元数据 {#xml-and-sqlite-rpm-metadata}
+
+SOW 只生成 gzip 压缩的 XML，不生成 SQLite 格式的 `primary_db`、`filelists_db`、`other_db`。这不影响 YUM：
+没有可用的 SQLite 索引时，上游 [YUM 元数据加载实现](https://github.com/rpm-software-management/yum/blob/master/yum/yumRepo.py)会读取 XML 并自行生成本地缓存。
+只接受 `primary_db` 的工具需要增加 XML 输入支持或单独转换。由于 XML 使用 gzip 压缩，与其他仓库比较时，zstd 支持是另一个问题。
+
+SOW 也不生成 zchunk、modulemd 或源码包索引。客户端需要模块 profile 或 `dnf module install` 时，应保留能提供模块元数据的工具。
+要把模块化构建中的包当作普通 RPM 安装，请配置客户端的 `module_hotfixes` 策略，详见[迁移指南](/zh/docs/tutorial/yum-migration/)。
+
+### `dnf reposync` {#dnf-reposync}
+
+默认情况下 `dnf reposync` 按其[安全写入路径规则](https://dnf-plugins-core.readthedocs.io/en/latest/reposync.html)把下载限制在单个仓库目录内，
+因此会拒绝 Managed RPM 视图中指向父目录的包路径。这种工作流请用 [`sow export rpm-leaf`](/zh/docs/command/export/) 生成自包含目录。

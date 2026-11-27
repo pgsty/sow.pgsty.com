@@ -1,7 +1,7 @@
 ---
 title: "sow ls"
 linkTitle: "ls"
-description: "List Desired packages and their Built locations."
+description: "List the packages Dists should contain, with exact references and where each one is built."
 categories: [Command]
 tags: [cli, managed]
 url: "/docs/command/ls/"
@@ -9,7 +9,11 @@ weight: 800
 icon: fa-solid fa-list
 ---
 
-`sow ls` lists packages in the selected Dists' Desired membership. Each row also shows the package's Desired and Built locations across the Repository. Use it to obtain package references for `show` or `rm`.
+`sow ls` lists the packages in the selected Dists' Desired membership and shows, for each one,
+which Dists want it and which already contain it in the current Built Generation. Use it to copy
+exact references for [`show`](/docs/command/show/) or [`rm`](/docs/command/rm/), or to spot
+packages that are waiting for a build. To find a package anywhere in the workspace, use
+[`sow where`](/docs/command/where/).
 
 ## Synopsis
 
@@ -34,6 +38,9 @@ SHA256	COORDINATE	DISTS	BUILT_DISTS	POOL_PATH
 sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab	rpm:epel-release-0:7-5.noarch	el9	el9	pool/e/epel-release/epel-release-7-5.noarch.rpm
 ```
 
+The first line says whether the selected Dists are dirty; a configuration change can make them
+dirty even when membership is unchanged. Each package then appears once:
+
 | Column | Meaning |
 |---|---|
 | `SHA256` | Immutable content identity; valid input to `show` and `rm` |
@@ -43,23 +50,11 @@ sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab	rpm:epel
 | `POOL_PATH` | Repository-relative immutable payload path |
 {.wide .expand}
 
-The first line reports whether the selected Dists are dirty. Configuration changes can make them dirty even when membership counts match.
-
-`-d` selects rows by Desired membership. The `DISTS` and `BUILT_DISTS` columns then show all locations of each returned package in the Repository. A package that you removed with `rm --skip` is absent from this list even while an older Built index still contains it. An empty `BUILT_DISTS` means no local Built Dist currently includes that package.
-
-Each package appears once, with multiple Dists separated by commas. An empty Dist produces a successful result with no package rows.
-
-## Selection
-
-`ls` requires an unambiguous Dist set. In a multi-Dist Repository, pass one or more `-d` values or
-run from inside `<repo>/dists/<dist>/`.
-
-```console
-sow ls -r pigsty
-workspace discovery error: managed: workspace discovery error: repository "pigsty" has multiple Dists (el9, trixie); select one or more with --dist
-```
-
-With `--json`, the same rows appear in `result.packages`.
+`-d` chooses which packages are listed, by Desired membership; the `DISTS` and `BUILT_DISTS`
+columns then show every place in the Repository that package appears, comma-separated. An empty
+`BUILT_DISTS` means no local Built Dist includes the package yet. A package removed with
+`rm --skip` is already gone from this list, even while an older Built index still contains it. An
+empty Dist succeeds with no package rows. With `--json`, the rows are in `result.packages`.
 
 ## Examples
 
@@ -74,6 +69,16 @@ List pool paths in deterministic order:
 
 ```bash
 sow ls -r pgsql -d el9 --json | jq -r '.result.packages[].pool_path' | sort
+```
+
+## Selection
+
+`ls` needs a definite set of Dists. In a Repository with several Dists, pass one or more `-d`
+values or run it from inside `<repo>/dists/<dist>/`:
+
+```console
+sow ls -r pigsty
+workspace discovery error: managed: workspace discovery error: repository "pigsty" has multiple Dists (el9, trixie); select one or more with --dist
 ```
 
 ## Exit codes

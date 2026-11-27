@@ -1,7 +1,7 @@
 ---
 title: "Your First Workspace"
 linkTitle: "First Workspace"
-description: "Create a workspace, organize RPM and DEB packages, and check the repository."
+description: "Build a managed repository that serves EL9 and Debian clients from one tree, then check it."
 categories: [Start]
 tags: [managed, repository, dist, generation]
 url: "/docs/start/workspace/"
@@ -9,9 +9,14 @@ weight: 300
 icon: fa-solid fa-layer-group
 ---
 
-This example creates a Managed repository with two named package sets, called Dists:
-`el9` for RPMs and `bookworm` for DEBs. Use an empty, writable `/srv/sow` directory, or
-substitute another path.
+This walkthrough builds one Managed repository that serves two kinds of clients: EL9 hosts
+through a YUM index and Debian hosts through an APT index. Along the way you will meet what
+Managed mode adds over a plain directory: named package sets (Dists), a shared package pool,
+and a recorded build that you can verify before anyone downloads from it.
+
+You need SOW, some RPM or DEB files (one of each format is enough), and an empty writable
+directory. The examples use `/srv/sow`; substitute a path under your home directory if you
+don't have write access to `/srv`.
 
 {{% steps %}}
 
@@ -22,16 +27,15 @@ sow init /srv/sow
 cd /srv/sow
 ```
 
-`init` creates:
+`init` creates the configuration file and the private state directory:
 
 ```filetree
 /srv/sow/
-├── sow.yml   # configuration; schema: sow/v3
-└── .sow/     # private state managed by SOW
+├── sow.yml   # configuration you edit (schema: sow/v3)
+└── .sow/     # databases, locks, and recovery records, managed by SOW
 ```
 
-Edit `sow.yml` when you need to change configuration. SOW manages the private `.sow/`
-directory. You can repeat `init` without resetting existing packages or state.
+Running `init` again is safe: it fills in anything missing and never resets packages or history.
 
 ## Create a repository and two Dists {#2-create-a-repository-and-two-dists}
 
@@ -41,14 +45,16 @@ sow dist new el9 --format rpm
 sow dist new bookworm --format deb
 ```
 
-Each Dist has one package format. `dist new` creates empty indexes for `x86_64` and
-`aarch64` by default. Both Dists share the Repository's `pool/` directory.
+`local` is the repository, the directory you will serve. `el9` and `bookworm` are Dists:
+named package sets of one format each. The names are labels you choose; for APT clients,
+`bookworm` will also be the suite name. These commands record both Dists in `sow.yml` for you.
 
-The public layout is now:
+Each Dist starts with valid, empty indexes for `x86_64` and `aarch64`, so a client can already
+point at it:
 
 ```filetree
 /srv/sow/local/
-├── pool/
+├── pool/                       # package files, shared by every Dist
 └── dists/
     ├── el9/
     │   ├── x86_64/repodata/
@@ -57,63 +63,77 @@ The public layout is now:
         ├── Release
         └── main/
             ├── binary-amd64/   # Packages, Packages.gz, by-hash/
-            └── binary-arm64/   # Packages, Packages.gz, by-hash/
+            └── binary-arm64/
 ```
 
 ## Add packages {#3-add-packages}
 
-Select the target Dist explicitly:
+Tell `add` which Dist each batch belongs to:
 
 ```bash
 sow add /path/to/packages/*.rpm -d el9
 sow add /path/to/packages/*.deb -d bookworm
 ```
 
-Replace the input paths with real package files. SOW reads package identity and architecture, stores each accepted file in `local/pool/`, updates membership, and builds the affected Dists. Later builds use the pool, so SOW no longer needs the original input files.
+For each file, SOW reads the name, version, and architecture from the package header, copies
+the file into `local/pool/` once, adds it to the Dist, and rebuilds that Dist's indexes. The
+summary line tells you how it went, followed by one `item` line per input:
+
+```text
+add repository=local operation=3572843618681363018 accepted=2 failed=0 memberships=+2/-0 revision=1 generation=3 dirty=false
+```
+
+From now on SOW works from its pool; you can delete or move the original files.
 
 ## Inspect and verify {#4-inspect-and-verify}
 
 ```bash
 sow status
 sow ls -d el9
-sow ls -d bookworm
 sow check
 ```
 
-`ls` lists the packages in each Dist. `status` should report `clean` and
-`ready_to_copy=true`. A successful `check` confirms that the files match the recorded build.
+`status` should report `status=clean ready_to_copy=true`: membership and the built files
+agree, and the tree is ready to serve. `ls` lists each Dist's packages with their pool paths.
+`check` re-reads every package and index, compares them with the recorded build, and exits
+`0` only if everything matches. Run it before you ship a build.
 
 ## Serve the repository {#5-serve-the-repository}
 
-Publish the complete `/srv/sow/local` directory so clients can reach both indexes and package files. Keep the workspace configuration and `.sow/` outside the server root.
+Serve the repository directory `/srv/sow/local`, never the workspace root: `sow.yml` and
+`.sow/` must not be reachable over HTTP. Clients need both `dists/` and `pool/`, because the
+indexes point into the pool.
 
-Follow [Serve Repositories](/docs/tutorial/serving/) to publish with Nginx. The [YUM](/docs/tutorial/yum-repo/) and [APT](/docs/tutorial/apt-repo/) tutorials show client configuration, including the trust settings for unsigned repositories.
+[Serve and publish](/docs/tutorial/serving/) sets this up with Nginx. The [YUM](/docs/tutorial/yum-repo/)
+and [APT](/docs/tutorial/apt-repo/) tutorials show the client configuration.
 
 {{% /steps %}}
 
-## Batch later updates
+## Batch later updates {#batch-later-updates}
 
-When you need to add several batches, use `--skip` and build once at the end:
+Each `add` rebuilds the affected Dists. When you import several batches, skip the build on
+each one and build once at the end:
 
 ```bash
 sow add /path/to/more/*.rpm -d el9 --skip
+sow add /path/to/more/*.deb -d bookworm --skip
 sow build
 ```
 
-While membership changes await a build, `sow status` reports `dirty` and `ready_to_copy=false`.
+Between the `--skip` imports and the build, `sow status` reports `dirty` and
+`ready_to_copy=false`, while the served tree still holds the previous build.
 
+## Selection rules {#selection-rules}
 
-## Selection rules
+The commands above did not name a workspace or repository because SOW found them: it looks for
+`sow.yml` in the current directory and its parents, and a workspace with a single repository
+selects it automatically. From another directory, add `-C /srv/sow`. Once a workspace holds
+several repositories, add `-r local`. `-d NAME` selects a Dist and can be repeated.
+The full rules are in [Commands](/docs/command/#repository-selection).
 
-The commands above find the workspace from the current directory and select its only
-Repository. From another directory, use `-C /srv/sow`. With multiple Repositories, add
-`-r local`. Use `-d NAME` to select a Dist; repeat it to select several.
+## Next {#next}
 
-See [selection rules](/docs/command/#repository-selection) for discovery and defaults.
-
-## Next
-
-- [Core Concepts](/docs/start/concepts/)
-- [Build a YUM Repository](/docs/tutorial/yum-repo/)
-- [Build an APT Repository](/docs/tutorial/apt-repo/)
-- [`sow.yml` Reference](/docs/reference/config/)
+- [Core concepts](/docs/start/concepts/) — why packages, membership, and builds are kept apart.
+- [Build a YUM repository](/docs/tutorial/yum-repo/) — filters, version limits, and a DNF client.
+- [Build an APT repository](/docs/tutorial/apt-repo/) — by-hash indexes and an APT client.
+- [`sow.yml` reference](/docs/reference/config/) — every configuration field.

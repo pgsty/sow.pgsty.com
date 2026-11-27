@@ -104,22 +104,72 @@ it does not install that version in Cloudflare. Without the environment variable
 an older default Hugo can reject OINK's translation files. See the
 [Cloudflare Hugo guide](https://developers.cloudflare.com/pages/framework-guides/deploy-a-hugo-site/).
 
-## Writing conventions
+## Writing guide
 
-This repository maintains SOW's user and design documentation. Use the writing rules of
-[ASD-STE100](https://www.asd-ste100.org/about_STE.html), with SOW terms for software concepts.
-Use natural Chinese with the same meaning and sequence.
+The docs have two readers: an engineer deciding whether SOW fits their problem and learning
+to run it, and a coding agent that will run the steps. Both need the same things: a reason
+to read the page, the normal path first, commands that work as written, and a way to check
+the result. A page that is accurate but never says why it exists fails both of them.
 
-- Start with the task and its result. Present the normal workflow before alternatives.
-- Introduce concepts when the reader needs them. Explain what changes, what to do next, and why.
-- Use complete, active sentences. Keep necessary articles and connecting words.
-- In English, use at most 20 words per instruction and 25 words per descriptive sentence.
-- Give one instruction per sentence. Put conditions before the action and explanations outside the steps.
-- Keep each paragraph on one topic. Remove repetition that adds no action or explanation.
-- Use one term for each concept. In Chinese, use 工作区, 仓库, 包池, and 构建快照（Generation）.
-  Keep command and field names unchanged. Dist is a named package set; Desired and Built identify its selected and built states.
-- Keep local builds, HTTP serving, and target publication distinct. Put a limit next to the operation it affects.
-- Use sentence case in English headings. Prefer concrete verbs to abstract nouns.
+### Shape every page around the reader's problem
+
+- **Open with the problem.** The first paragraph says what the page is for and what goes
+  wrong without it, in the reader's terms. Then say how SOW handles it. Then show how to use it.
+- **Lead with the common path.** The body covers what most readers need. Rare failure modes,
+  legacy behavior, and corner cases go to a closing *Details* section, the command page, or
+  the reference. A reader should reach a working result before meeting an edge case.
+- **Explain choices.** Where the reader must choose (Plain or Managed, `fill` or `always`,
+  copy or hard link), say what each option costs and when to pick it.
+- **End procedures with a check:** the command to run and what success looks like.
+- **Describe the current release.** Version history lives in release notes and the upgrade
+  section. Keep "since 0.x" and "0.7.1 plans now resume" notes out of the body.
+
+### Write like an engineer explaining to a colleague
+
+- Connect ideas with *because*, *so*, and *but*. A paragraph should carry one argument,
+  not a pile of unrelated facts.
+- Keep sentences short where that helps, but do not chop every clause into its own
+  sentence. Clarity matters more than a word count.
+- State each limit once, next to the step it affects, and only if a reader is likely to hit
+  it. Do not stack caveats or pre-empt every possible misreading.
+- Do not narrate the page ("This page describes…"), restate the title, or end with a summary
+  of what was just said.
+
+### One fact, one home
+
+| Kind of fact | Home |
+|---|---|
+| Why and how a mechanism works | Feature pages |
+| End-to-end procedures | Tutorials |
+| Flags, output, exit status | Command pages |
+| `sow.yml` fields and defaults | Configuration reference |
+| Paths and file names | Layout reference |
+
+Other pages summarize in a sentence and link to the home instead of copying the paragraph.
+
+### Make pages safe for agents
+
+- Commands must run as written after placeholder substitution. Use uppercase placeholders
+  (`REPO`, `TARGET`) and say once what each one means.
+- State preconditions (paths, tools, permissions) before the steps and the expected output
+  or exit status after them.
+- Keep terms, headings, and anchors stable. Never drop an existing anchor: when a heading
+  changes, keep the old ID with `<span id="old-id" data-td-print-local></span>` above it.
+- Verify commands, defaults, and output against SOW source and `sow help` of the documented
+  version. Use real output from that binary in transcripts.
+
+### Terms
+
+Use one term per concept, and keep command and field names unchanged. A **Dist** is a named
+package set; **Desired** and **Built** name its selected and built states; a **Generation**
+is one completed build. In Chinese, use 工作区, 仓库, 包池, 架构视图, 期望成员, 构建快照（Generation）,
+发布目标, and 平面仓库. Keep local builds, HTTP serving, and target publication distinct.
+
+### Chinese pages
+
+Write Chinese for Chinese readers. Keep the English page's structure, facts, examples, and
+anchors, but not its sentence shapes. Avoid translationese such as stacked passives,
+"进行……操作", and "对……进行……". Use sentence case in English headings.
 
 ## Content maintenance
 

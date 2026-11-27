@@ -1,7 +1,7 @@
 ---
 title: "sow build"
 linkTitle: "build"
-description: "Build local indexes from Desired membership and current configuration."
+description: "Turn Desired state and current configuration into a new Built Generation, or finish an interrupted operation."
 categories: [Command]
 tags: [cli, managed, generation]
 url: "/docs/command/build/"
@@ -9,7 +9,11 @@ weight: 1200
 icon: fa-solid fa-hammer
 ---
 
-`sow build` updates local indexes to match Desired membership and current configuration. Run it after `add --skip`, `rm --skip`, or a policy change. It recovers unfinished local Repository operations before starting the next build.
+`sow build` turns Desired state into a new Built Generation: it re-applies the current `limit` and
+`exclude` policy, renders and signs the indexes of every affected Dist, and updates the client entry
+points last. `add` and `rm` build on their own, so you run `build` yourself after `add --skip` or
+`rm --skip`, after editing `sow.yml`, or to finish an interrupted operation. Run
+[`sow check`](/docs/command/check/) afterwards before you deliver the tree.
 
 ## Synopsis
 
@@ -19,34 +23,32 @@ sow build [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `-j, --jobs N` | Parallel workers; must be at least `1` | logical CPU count |
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
+| `-j, --jobs N` | Parallel package inspection and render workers; at least `1` | logical CPU count |
+| `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
 | `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
-| `-d, --dist NAME` | Build named Dists; repeatable | all affected Dists |
-| `-T, --timeout DUR` | Maximum lock wait; `0` waits indefinitely | `0` |
+| `-d, --dist NAME` | Build only these Dists; repeatable | all affected Dists |
+| `-T, --timeout DUR` | Maximum [lock](/docs/command/#locking) wait; `0` waits indefinitely | `0` |
 | `-N, --no-wait` | Fail immediately when the lock is held | false |
-| `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
+| `--passfile PATH` | Signing password file for this run; overrides per-key config ([Password files](/docs/reference/config/#passfile)) | — |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-Without `-d`, SOW builds every affected Dist in the selected Repository. With `-d`, SOW builds
-only the named Dists; unselected changes remain dirty.
+Without `-d`, SOW builds every affected Dist in the Repository. With `-d`, it builds only the named
+Dists, and changes to the others stay dirty.
 
 ## Result
-
-Without `--json`, `build` prints one human-readable summary:
 
 ```console
 sow build -r demo -d el9
 built repository=demo operation=2769214987359113555 dists=el9 revision=4 generation=00000000000000000005 dirty=false
 ```
 
-Use `--json` to read the result in a script.
+`dirty=false` means nothing is left to build. Use `--json` to read the result in a script.
 
-## No-op builds
+<span id="no-op-builds" data-td-print-local></span>
 
 When membership, relevant policy, renderer settings, and signing configuration already match the
-Built Generation, `build` is an idempotent no-op and does not increment the Generation:
+Built Generation, `build` is a no-op and keeps the current Generation:
 
 ```console
 sow build -r demo -d el9
@@ -55,66 +57,71 @@ build repository=demo dists=el9 already current (noop) revision=4 generation=000
 
 ## Apply policy changes {#policy-convergence}
 
-`build` re-evaluates the current `exclude` and `limit` policy. Tightening policy may remove Desired
-Membership. Loosening policy does not reconstruct historical members from leftover pool bytes; run
-[`sow add`](/docs/command/add/) again for packages you want to restore.
-
-## Commit and recovery
-
-SOW moves required pending packages into `pool/`, writes the indexes, then updates client entry points such as `repomd.xml` and `Release`. One build can include several Dists. They share the resulting Generation; unselected dirty Dists still need a build. SOW blocks a build if it would withdraw any client-visible entry point (`pointer`-phase file) published to a configured target.
-
-If a build stops, rerun it. SOW selects an unfinished operation by pending state rather than wall-clock timestamp order, then uses the operation journal to finish or roll back the work. If the journal, database, and files disagree, the command reports an integrity error. Use `sow check` and `sow log` to identify the affected state.
-
-## Publication time
-
-Each new build records one UTC publication time, with whole-second precision.
-APT `Release` dates, RPM data timestamps, and metadata signatures use this time across the affected Dists.
-Recovery reuses it; a no-op build leaves it unchanged.
-
-The chosen time cannot precede the recorded time of an existing build or the selected key's activation time.
-A key that is not yet usable causes an error. Keep the host clock correct.
-
-Older journals and `repo migrate` keep their previous timestamp behavior.
-An `rm --check` preview chooses its own time, so its predicted hashes and sizes can differ from execution.
-See [Publication times](/docs/reference/compatibility/#publication-times).
-
-## Progress events
-
-Long builds append structured `build_progress` records to the Operation log. Each event
-contains `phase`, `completed`, `total`, and `jobs`. Current phases are:
-
-- `rendering`;
-- `promoting_payload`;
-- `publishing_dists`;
-- `normalizing_public_tree`;
-- `finalizing`.
-
-Inspect the events with [`sow log OPERATION`](/docs/command/log/#one-operation-in-detail).
+`build` re-evaluates the current `exclude` and `limit` policy against Desired membership. Tightening
+policy can remove members. Loosening it does not bring back earlier members from leftover pool files;
+run [`sow add`](/docs/command/add/) again for the packages you want to restore.
 
 ## Metadata signing
 
-Configure metadata signing in `sow.yml`.
-Changing a configured key reference or fingerprint makes affected Dists dirty, and the next build
-re-signs their metadata.
+Configure metadata signing in [`sow.yml`](/docs/reference/config/#signing). Changing a configured key
+reference or fingerprint makes the affected Dists dirty, and the next build re-signs their metadata.
 
-- RPM: always writes `repodata/repomd.xml`; writes `repomd.xml.asc` when configured.
-- DEB: always writes `Release`; writes `InRelease` and `Release.gpg` when configured.
+- RPM: always writes `repodata/repomd.xml`; adds `repomd.xml.asc` when signing is configured.
+- DEB: always writes `Release`; adds `InRelease` and `Release.gpg` when signing is configured.
+
+## Commit and recovery
+
+SOW moves the packages the build needs from the pending area into `pool/`, writes the new indexes,
+and only then replaces client entry points such as `repomd.xml` and `Release`, so an entry point
+never refers to a file that is not there yet. One build can cover several Dists; they share the
+resulting Generation, and Dists you did not select stay dirty until a later build.
+
+If a build stops, run it again. SOW finds the unfinished operation by its pending state, not by
+timestamp order, and uses the operation journal to finish or roll back the work. If the journal,
+database, and files disagree, the command reports an integrity error; use `sow check` and `sow log`
+to find the affected state.
+
+A build refuses to withdraw a client entry point (a `pointer`-phase file) that a configured target
+has published. See [Removing a published view](/docs/command/publish/#removing-a-published-view).
+
+## Publication time
+
+Each new build records one UTC publication time with whole-second precision. APT `Release` dates,
+RPM data timestamps, and metadata signatures across the affected Dists all use it. Recovery reuses
+the recorded time, and a no-op build leaves it unchanged.
+
+The time cannot precede the recorded time of an earlier build or the activation time of the selected
+signing key; a key that is not usable yet makes the build fail. Keep the host clock correct.
+
+## Progress events
+
+Long builds append structured `build_progress` records to the Operation log. Each record has
+`phase`, `completed`, `total`, and `jobs`; the phases are `rendering`, `promoting_payload`,
+`publishing_dists`, `normalizing_public_tree`, and `finalizing`. Read them with
+[`sow log OPERATION`](/docs/command/log/#one-operation-in-detail).
+
+## Details
+
+- `repo migrate` and journals without a recorded publication time keep their earlier timestamp
+  behavior; see [Publication times](/docs/reference/compatibility/#publication-times).
+- An `rm --check` preview picks its own publication time, so the hashes and sizes it predicts can
+  differ from those of the real run.
 
 ## Exit codes
 
 | Code | Trigger |
 |---|---|
-| `0` | Build completed or nothing to do |
+| `0` | Build completed, or nothing to do |
 | `1` | Renderer, signing, or filesystem failure |
 | `2` | Usage error, Workspace not found, or implicit Repository selection is ambiguous |
 | `4` | Repository write lock unavailable |
-| `5` | Recovery cannot complete safely, or Repository is in `error` |
-| `6` | Explicit scope is not configured, or current configuration rejects existing state |
+| `5` | Recovery cannot complete safely, or the Repository is in `error` |
+| `6` | Explicit scope is not configured, the current configuration rejects existing state, or the build would withdraw a published entry point |
 {.wide .expand}
 
 ## See also
 
-- [`sow status`](/docs/command/status/) — determine whether a build is needed
+- [`sow status`](/docs/command/status/) — see whether a build is needed
 - [`sow check`](/docs/command/check/) — verify the resulting tree
-- [`sow changes`](/docs/command/changes/) — inspect the resulting file delta
+- [`sow changes`](/docs/command/changes/) — list the files the build changed
 - [Transactions & Recovery](/docs/feature/transactions/) — full commit protocol

@@ -1,7 +1,7 @@
 ---
 title: "sow.yml Reference"
 linkTitle: "Configuration"
-description: "Workspace fields, defaults, validation rules, signing references, and publication targets."
+description: "Every sow.yml field with its default and validation rule, plus key references, the password-file contract, and publication targets."
 categories: [Reference]
 tags: [config, managed]
 url: "/docs/reference/config/"
@@ -9,123 +9,180 @@ weight: 200
 icon: fa-solid fa-file-code
 ---
 
-`sow.yml` configures a Managed workspace. It declares repositories, Dists, package policy,
-signing, and publication targets. Plain `sow create` and `sow prune` do not read it.
+`sow.yml` declares a Managed workspace: which repositories it holds, which Dists each
+repository serves and with what package policy, how indexes and packages are signed, and
+where builds are published. Look here when you edit the file by hand or need the exact
+default or validation rule for a field. Plain `sow create` and `sow prune` do not read it.
 
-After editing the file, validate it and inspect the effective settings:
+## Complete example {#complete-example}
+
+This file uses every section. Comments give the default that applies when a field is
+omitted. Only `schema` and each Dist's `format` are required: `schema: sow/v3` alone is a
+valid, empty workspace.
+
+```yaml
+schema: sow/v3                         # required
+architectures: [x86_64, aarch64]       # default; amd64 and arm64 are accepted aliases
+
+repos:
+  pgsql:                               # public tree at <workspace>/pgsql/
+    protected: true                    # refuse `sow repo rm`; default false
+    signing:                           # omit for unsigned indexes and untouched packages
+      rpm:
+        packages:                      # sign RPM files with the host rpm and GPG
+          mode: fill                   # default: fill with a key, never without
+          key: agent://7F721C4AD40F4A9D8CA578BFAC7E4690B50CCF3B
+          passfile: /run/secrets/rpm-password
+          trusted_keys: [keys/upstream.asc]
+        metadata:                      # writes repodata/repomd.xml.asc
+          key: keys/repo-signing.asc
+          passfile: /run/secrets/gpg-password
+      deb:
+        metadata:                      # writes InRelease and Release.gpg
+          key: keys/repo-signing.asc
+          passfile: /run/secrets/gpg-password
+    dists:
+      el9:
+        format: rpm                    # required: rpm or deb; fixed after creation
+        limit: 2                       # newest versions kept; default 0 keeps all
+        exclude:
+          - kind: [debuginfo, debugsource, llvmjit]
+      el10:
+        format: rpm
+        architectures: [x86_64]        # default: the workspace list
+      bookworm:
+        format: deb
+        exclude:
+          - kind: [dbgsym, dbg]
+          - name: ["*-experimental"]
+            arch: [aarch64]
+
+targets:
+  mirror:                              # copy to a local directory
+    repository: pgsql
+    provider: filesystem
+    endpoint: file:///srv/www          # must already exist
+    prefix: pgsql
+    public_endpoint: https://repo.example.com/pgsql/
+    max_cache_ttl: 5m
+  cdn:                                 # upload to Cloudflare R2
+    repository: pgsql
+    provider: r2
+    endpoint: https://0123456789abcdef.r2.cloudflarestorage.com
+    bucket: packages                   # region defaults to auto
+    prefix: pgsql
+    credential: env://SOW_R2_CREDENTIAL
+    public_endpoint: https://cdn.example.com/pgsql/
+    max_cache_ttl: 24h
+```
+
+Check the file after every edit, then look at what SOW will actually use:
 
 ```bash
 sow config check
-sow config show --all
+sow config show -r pgsql
 ```
 
-`config check` validates the YAML, compares it with initialized repository state, and
-resolves signing references. `--all` expands defaults in `config show`.
+`config check` parses the file, compares it with the recorded state of each repository,
+and resolves every signing reference. It exits `0` when the file is usable, and otherwise:
+
+- `2`: the file itself is invalid, such as a YAML error, an unknown field, a bad name, or a
+  value outside its rule.
+- `6`: the file is valid but cannot be applied. A signing reference does not resolve,
+  the file drops a repository or Dist that already has state, or it drops an architecture
+  that members or built Generations still use.
+- `5`: a Dist's `format` differs from the one it was created with.
+
+`config show` prints the effective configuration with every default filled in and the
+resolved key fingerprints added. In a workspace with several repositories, select one
+with `-r`, or print the whole workspace with `--all`.
 
 <span id="how-the-file-is-read" data-td-print-local></span>
 
 ## File rules
 
-- Use one YAML document and `schema: sow/v3`. Read-only inspection (`config check`, `repo ls`, `repo show`, `dist ls`, `dist show`) also accepts frozen `sow/v2` workspaces before migration.
-- Unknown fields and duplicate keys are errors.
-- Name the file `sow.yml` or `sow.yaml` and keep it at the workspace root as a regular file of at most 16 MiB (`sow init` creates `sow.yml` and rejects a symlink; discovery and reads follow a symlink to a regular file). Having both `sow.yml` and `sow.yaml` as regular files is an error. With `sow.yml`, an existing repository directory named `sow.yaml` remains supported.
-- `init`, `repo new/rm`, and `dist new/rm` update the file as part of their operations.
-- Edit policy, signing, and target settings in the file. SOW applies defaults when reading
-  the file and does not rewrite the source.
-
-Use [`repo migrate`](/docs/command/repo/#sow-repo-migrate) to upgrade an older repository database or layout.
+- The file is one YAML document with `schema: sow/v3`. Unknown fields, duplicate keys,
+  and a second document are errors.
+- It is named `sow.yml` or `sow.yaml` and sits at the workspace root as a regular file of
+  at most 16 MiB. Reads follow a symlink to a regular file; `sow init` creates `sow.yml`
+  and refuses a symlink. Having both `sow.yml` and `sow.yaml` as regular files is an
+  error. With `sow.yml`, a repository directory named `sow.yaml` is allowed.
+- `sow init`, `repo new`/`rm`, and `dist new`/`rm` edit the file as part of their work.
+  Policy, signing, and target settings are yours to edit. SOW applies defaults when it
+  reads the file and never writes them back.
+- A repository or Dist you add by hand is only declared. Run `sow init` to create its
+  state, or use `sow repo new` and `sow dist new`, which do both. To remove one, use
+  `sow repo rm` or `sow dist rm`; deleting it from the file instead fails
+  `config check` with exit `6`, because its state still exists.
+- A frozen `sow/v2` workspace is readable by `config check`, `repo ls`, `repo show`,
+  `dist ls`, and `dist show` until you upgrade it with
+  [`repo migrate`](/docs/command/repo/#sow-repo-migrate).
 
 <span id="top-level" data-td-print-local></span>
 <span id="architectures" data-td-print-local></span>
-<span id="complete-example" data-td-print-local></span>
 
 ## Workspace
-
-```yaml
-schema: sow/v3
-architectures: [x86_64, aarch64]
-repos: {}
-targets: {}
-```
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `schema` | string | Required | Must be `sow/v3` |
-| `architectures` | string list | `[x86_64, aarch64]` | Architecture families allowed in this workspace |
+| `architectures` | string list | `[x86_64, aarch64]` | CPU families that Dists in this workspace may build |
 | `repos` | map | Empty | Repository names and settings |
 | `targets` | map | Empty | Publication target names and settings |
+{.wide .expand}
 
-Architecture aliases normalize as follows:
-
-| Input | Canonical family |
-|---|---|
-| `x86_64`, `amd64` | `x86_64` |
-| `aarch64`, `arm64` | `aarch64` |
-
-A specified architecture list must not be empty or contain duplicate families after
-normalization. `noarch` and `all` are package architectures, not configuration families.
-SOW includes those neutral packages in each applicable view.
+SOW knows two architecture families, `x86_64` and `aarch64`. It accepts `amd64` for
+`x86_64` and `arm64` for `aarch64`, and stores the canonical name. A list you write must
+not be empty or name the same family twice after that normalization. `noarch` and `all`
+are package architectures, not families, so they are rejected here; SOW adds those
+neutral packages to every view of a Dist on its own.
 
 <span id="protected" data-td-print-local></span>
 <span id="repository-names" data-td-print-local></span>
 
-## Repository
-
-```yaml
-repos:
-  demo:
-    protected: false
-    signing: {}
-    dists:
-      el9:
-        format: rpm
-```
+## Repositories {#repository}
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `protected` | boolean | `false` | Blocks `repo rm`, including `-f` |
-| `signing` | map | Unsigned metadata; package mode `never` | Repository signing settings |
+| `protected` | boolean | `false` | Refuses `repo rm`, even with `-f` |
+| `signing` | map | Unsigned metadata; package `mode: never` | [Signing settings](#signing) |
 | `dists` | map | Empty | Dist names and settings |
+{.wide .expand}
 
-`protected` does not block package changes or Dist removal. To remove a protected
-repository, set it to `false`, validate the configuration, then run `repo rm`.
+`protected` guards against deleting the whole repository by mistake. It does not block
+package changes or `dist rm`. To remove a protected repository, set it to `false`, run
+`sow config check`, then `sow repo rm`.
 
-Repository, Dist, and target names must match `[a-z0-9][a-z0-9._-]*`.
-Reserved names are `.`, `..`, `.sow`, `pool`, `dists`, `sow.yml`, `workspace.lock`,
-`workspace-ops`, and `repo-locks`. Repository names must also have distinct private state
-paths; for example, `db` and `db.db` cannot coexist.
+Repository, Dist, and target names must match `[a-z0-9][a-z0-9._-]*` and must not be one
+of the reserved names `.`, `..`, `.sow`, `pool`, `dists`, `sow.yml`, `workspace.lock`,
+`workspace-ops`, or `repo-locks`. Because each repository keeps a database at
+`.sow/<name>.db`, two repository names cannot map to the same state file: `db` and `db.db`
+cannot coexist.
 
 <span id="format" data-td-print-local></span>
 <span id="architectures-1" data-td-print-local></span>
 <span id="limit" data-td-print-local></span>
 
-## Dist
-
-```yaml
-dists:
-  el9:
-    format: rpm
-    architectures: [x86_64]
-    limit: 2
-    exclude:
-      - kind: [debuginfo, debugsource, llvmjit]
-```
+## Dists {#dist}
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `format` | string | Required | `rpm` or `deb`; cannot change after initialization |
-| `architectures` | string list | Workspace list | A nonempty subset of workspace families |
-| `limit` | integer | `0` | Newest versions to keep per binary name and canonical architecture; `0` keeps all |
-| `exclude` | rule list | Empty | Package exclusion rules |
+| `format` | string | Required | `rpm` or `deb`; cannot change after the Dist is created |
+| `architectures` | string list | Workspace list | Nonempty subset of the workspace families |
+| `limit` | integer | `0` | Newest versions to keep per binary package name and canonical architecture; `0` keeps all |
+| `exclude` | rule list | Empty | [Exclusion rules](#exclusion-rules) |
 {.wide .expand}
 
-Adding an architecture makes the Dist dirty; run `build` to generate its view.
-SOW rejects removing an architecture that membership or built state still references.
+Adding an architecture marks the Dist dirty; `sow build` then generates the new view.
+Removing an architecture is rejected while members or built Generations still use it, or
+while a configured target still publishes that view (see
+[Published files stay put](#published-files-stay-put)).
 
-`limit` must be non-negative. RPM uses epoch-version-release ordering (sorting caret `^`
-snapshot versions before point releases, such as `2.0^20250611 < 2.0.1`); DEB uses Debian
-version ordering. Neutral packages form a separate group. Relaxing policy does not
-restore removed members; add their package files again.
+`limit` must be zero or positive. RPM versions compare by epoch-version-release, with a
+caret snapshot sorting before the next point release (`2.0^20250611 < 2.0.1`); DEB
+versions use Debian ordering. Neutral packages (`noarch`, `all`) form their own group.
+`limit` removes older members when newer ones arrive, and relaxing it later does not
+bring them back: add their package files again.
 
 <span id="exclude" data-td-print-local></span>
 
@@ -138,45 +195,40 @@ exclude:
     arch: [aarch64]
 ```
 
-Fields within one rule use AND. Patterns within one field use OR. Rules use OR.
-`exclude` runs before `limit` over the complete candidate membership of each selected Dist.
+A package is excluded when any rule matches. A rule matches when all of its fields match,
+and a field matches when any of its patterns does. In the example, every debug package is
+excluded, and so is any `test-*` or `*-experimental` package built for `aarch64`.
+Exclusion runs before `limit`, over every candidate member of the Dist.
 
 | Field | Matches |
 |---|---|
 | `name` | Binary package name |
 | `source` | Normalized RPM `SOURCERPM` or DEB `Source` name |
 | `arch` | `x86_64`, `aarch64`, or `neutral` |
-| `kind` | RPM: `debuginfo`, `debugsource`, `llvmjit`; DEB: `dbgsym`, `dbg`; otherwise `main` |
+| `kind` | From the package-name suffix. RPM: `debuginfo`, `debugsource`, `llvmjit`; DEB: `dbgsym`, `dbg`; all others: `main` |
 | `format` | `rpm` or `deb` |
+{.wide .expand}
 
-Patterns are case-sensitive strings or shell globs (`*`, `?`, `[...]`). Empty rules,
-empty or untrimmed patterns, duplicates within one field, and invalid globs are errors.
-Pattern values are not checked against the possible package values; a typo can match
-nothing. `kind` comes from the corresponding package-name suffix.
-
-See [Membership policy](/docs/feature/policy/) for examples and result interpretation.
+Patterns are case-sensitive exact strings or shell globs (`*`, `?`, `[...]`). An empty
+rule, an empty or untrimmed pattern, a pattern repeated within one field, or an invalid
+glob is an error. Values are not checked against what packages can contain, so a typo
+such as `kind: [debuginf]` is accepted and matches nothing. See
+[Membership policy](/docs/feature/policy/) for how to read the results.
 
 ## Signing
 
-Signing applies to a repository. RPM packages, RPM metadata, and DEB metadata have
-separate settings:
+Signing is configured per repository, in three independent blocks. Leave all three out
+and SOW publishes unsigned indexes and stores package files exactly as they arrived.
 
-```yaml
-signing:
-  rpm:
-    packages:
-      mode: fill
-      key: agent://7F721C4AD40F4A9D8CA578BFAC7E4690B50CCF3B
-      passfile: /run/secrets/rpm-password
-      trusted_keys: [keys/upstream.asc]
-    metadata:
-      key: keys/repo-signing.asc
-      passfile: /run/secrets/metadata-password
-  deb:
-    metadata:
-      key: keys/repo-signing.asc
-      passfile: /run/secrets/metadata-password
-```
+| Block | Signs | Output |
+|---|---|---|
+| `signing.rpm.metadata` | RPM index manifest | `repodata/repomd.xml.asc` |
+| `signing.deb.metadata` | APT release manifest | `InRelease`, `Release.gpg` |
+| `signing.rpm.packages` | RPM package files | Signature embedded in each RPM |
+{.wide .expand}
+
+DEB package files are never re-signed; APT trusts them through the signed `Release`.
+[Signing](/docs/feature/signing/) explains key rotation, package reuse, and client setup.
 
 <span id="rpmpackages" data-td-print-local></span>
 
@@ -185,89 +237,75 @@ signing:
 | `rpm.packages` field | Default | Meaning |
 |---|---|---|
 | `mode` | `never` without a key; `fill` with a key | `never`, `fill`, or `always` |
-| `key` | None | Signing-key reference; required for `fill` and `always` |
-| `passfile` | None | Password-file path; requires `key` |
-| `trusted_keys` | Empty | Additional public-key references accepted by `fill` |
+| `key` | None | [Key reference](#key-references) for the signer; required by `fill` and `always` |
+| `passfile` | None | [Password file](#passfile); requires `key` |
+| `trusted_keys` | Empty | Further public-key references whose signatures `fill` keeps |
 {.wide .expand}
 
-`never` preserves input bytes. `fill` preserves packages whose signatures verify with
-the current or trusted keys and signs the rest. `always` requires the current key,
-re-signing packages when needed. The public half of `key` is trusted automatically.
-Duplicate trusted-key reference strings are rejected.
+| Mode | Behavior | Use when |
+|---|---|---|
+| `never` | Store input bytes unchanged | You do not sign packages, or must keep upstream bytes exactly |
+| `fill` | Keep packages whose signature verifies with `key` or a trusted key; sign the rest | You mix upstream-signed packages with your own builds |
+| `always` | Keep packages already signed by `key`; re-sign every other package | Every package must carry your signature |
+{.wide .expand}
 
-Package signing calls the host `rpm` command on a staged copy. Its GPG environment must
-already contain the private key. A configured key file alone does not provision it.
+The public half of `key` is trusted automatically. A reference listed twice in
+`trusted_keys` is an error.
+
+Package signing runs the host `rpm` command on a staged copy, so the private key must
+already be in the GPG environment that `rpm` uses. Naming a key file in `key` identifies
+the signer; it does not import the private key into that environment.
 
 <span id="rpmmetadata-and-debmetadata" data-td-print-local></span>
 
 ### Metadata settings
 
-Both `rpm.metadata` and `deb.metadata` accept:
+`rpm.metadata` and `deb.metadata` take the same fields:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `key` | None | Metadata signing-key reference |
-| `passfile` | None | Password-file path; requires `key` |
-| `passphrase` | None | Legacy password reference; mutually exclusive with `passfile` |
-
-RPM signing creates `repodata/repomd.xml.asc`. DEB signing creates `InRelease` and
-`Release.gpg`. Without a key, indexes are unsigned. DEB package files are not re-signed.
+| `key` | None | [Key reference](#key-references); without it the index is unsigned |
+| `passfile` | None | [Password file](#passfile); requires `key` |
+| `passphrase` | None | [Legacy password reference](#passphrase-references); requires `key`; cannot be combined with `passfile` |
+{.wide .expand}
 
 ### Key references
 
-| Form | Example | Value |
+| Form | Example | Resolves to |
 |---|---|---|
-| Path | `keys/repo.asc` | OpenPGP key file; relative paths start at the workspace root |
+| Path | `keys/repo.asc` | OpenPGP key file; a relative path starts at the workspace root |
 | `file://` | `file:///secure/repo.asc` | OpenPGP key file |
-| `env://` | `env://SOW_METADATA_KEY` | Variable containing armored key material, a file path, or a GPG key identifier |
+| `env://` | `env://SOW_METADATA_KEY` | Variable holding armored key material, a file path, or a GPG key identifier |
 | `agent://` | `agent://7F721C4AD40F4A9D8CA578BFAC7E4690B50CCF3B` | Key in the local GPG environment |
 {.wide .expand}
 
-Environment names use `[A-Za-z_][A-Za-z0-9_]*`. A GPG key identifier is a 16-digit key ID
-or a 40- or 64-digit fingerprint. Hexadecimal letters are case-insensitive.
+Environment variable names match `[A-Za-z_][A-Za-z0-9_]*`. A GPG key identifier is a
+16-digit key ID or a 40- or 64-digit fingerprint, in either letter case.
 
-Key files accept ASCII-armored (tolerating human-readable comment lines outside armor fences) or binary OpenPGP data in a regular file of up to 16 MiB. Relative paths resolve from the workspace root. Regular files and symlinks (including Kubernetes Secret mounts) are supported.
-Metadata signing accepts RSA, EdDSA (Ed25519/Ed448), ECDSA, and DSA keys and uses the supplied private-key material inside SOW. A GPG key identifier
-uses external `gpg`, whether supplied through `agent://` or an environment variable.
+A key file holds ASCII-armored or binary OpenPGP data, at most 16 MiB; comment lines
+outside the armor are tolerated. It can be a regular file or a symlink to one, such as a
+Kubernetes Secret mount. When SOW has the private key material, it signs metadata itself
+and supports RSA, EdDSA (Ed25519, Ed448), ECDSA, and DSA keys. When a reference resolves
+to a GPG key identifier, through `agent://` or an environment variable, SOW calls
+external `gpg` instead.
 
-A signing `key` reference must resolve to exactly one primary key.
-A `trusted_keys` file can contain several complete public keys, including consecutive armored blocks.
-SOW reads the complete bundle and rejects malformed or truncated input. It does not silently use only the first key.
+A signing `key` must resolve to exactly one primary key. A `trusted_keys` file can hold
+several complete public keys, including consecutive armored blocks; SOW reads the whole
+bundle and rejects malformed or truncated input rather than silently using the first key.
 
 ### Password files {#passfile}
 
-This interface requires SOW 0.7.0 or later. Check
-`sow help create` or `sow help config check` for support in an installed binary.
+A protected private key needs its password at signing time. SOW reads it from a file you
+name, so the password never appears in `sow.yml`, in a command line, or in an environment
+variable value. The same mechanism serves RPM packages, RPM metadata, and APT metadata,
+for key files and `agent://` keys alike.
 
-Use one password-file interface for RPM packages, RPM metadata, and APT metadata,
-including protected private-key files and `agent://` keys. The sources are selected
-in this order, separately for each signing key:
+**Which source applies.** For each signing key, SOW takes the first source that is set:
 
-1. `--passfile PATH`: override every signing key used by this invocation.
-2. The key's configured `passfile`, or its legacy `passphrase` reference.
-3. `SOW_GPG_PASSFILE`: default file path for keys without a configured source.
-4. Existing key/GPG/RPM credential handling when no source is set.
-
-Configure `passfile` next to `key` under `repos.<name>.signing.rpm.packages`,
-`signing.rpm.metadata`, or `signing.deb.metadata`; it is not a top-level setting.
-An empty YAML `passfile: ""` is treated as unset. A CLI override does not bypass
-configuration validation: two nonempty `passfile` and `passphrase` values on the
-same metadata key are still rejected.
-
-`passfile` takes a literal filesystem path, not a URL or an environment-variable name.
-CLI and environment paths are relative to the process working directory, even with
-`-C`. Config paths are relative to the workspace root. SOW does not expand `~` or
-`$VARIABLE` in config or environment values; the shell can expand them in CLI arguments.
-No default file is searched. Set `SOW_GPG_PASSFILE` to an absolute path to reuse a source
-across commands. An empty `SOW_GPG_PASSFILE` is an error if that source is selected
-when credentials are needed; CLI or per-key configuration can override it. Unset
-the variable to return to existing behavior.
-
-Without a source, an encrypted metadata key file still needs a password reference.
-External metadata GPG can use an already unlocked agent key but runs with pinentry
-disabled; RPM retains its existing agent and macro behavior. An unprotected key
-does not require a password file. The environment variable only supplies a password
-source: Plain `create` still needs `--sign-with` to enable signing.
+1. `--passfile PATH` on the command line, for every key the invocation uses.
+2. The key's own `passfile` in `sow.yml`, or its legacy `passphrase` reference.
+3. `SOW_GPG_PASSFILE`, a default path for keys without a configured source.
+4. None: unlocking is left to the existing key, GPG, or RPM setup.
 
 ```bash
 sow create ./packages -S 0123456789ABCDEF --passfile /run/secrets/gpg-password
@@ -276,165 +314,186 @@ sow config check
 sow build -r demo
 ```
 
-The file contains the password itself, with these exact rules:
+`passfile` sits next to `key` under `repos.<name>.signing.rpm.packages`,
+`signing.rpm.metadata`, or `signing.deb.metadata`; there is no top-level setting.
+`passfile: ""` counts as unset. The command-line override does not bypass validation: a
+metadata key with both `passfile` and `passphrase` set is still rejected.
 
-- One nonempty line, at most 64 KiB including an optional terminator; an optional UTF-8 BOM is removed.
-- No final newline is required. Exactly one final LF or CRLF is removed.
-- No trimming: leading/trailing spaces and tabs are password bytes. Quotes, `#`, and
-  backslashes are literal; there are no comments, escapes, or `NAME=value` syntax.
-- Empty files, an empty line, NUL, embedded CR/LF, a bare final CR, and extra blank
-  lines are rejected. A password consisting only of spaces is not empty.
-- Regular files, symlinks (including Kubernetes Secret mounts), and named pipes (FIFOs) are supported. A FIFO writer has two seconds to supply the line and close its end. Keep credentials outside published paths.
+**Paths.** `passfile` takes a literal filesystem path, not a URL such as `file://` and not
+a variable name. Paths from the command line or `SOW_GPG_PASSFILE` are relative to the
+process working directory, even with `-C`; paths in `sow.yml` are relative to the
+workspace root. SOW does not expand `~` or `$VARIABLE` in configuration or environment
+values (your shell expands them in command-line arguments), and it searches no default
+location. To reuse one file across commands, set `SOW_GPG_PASSFILE` to an absolute path.
+An empty `SOW_GPG_PASSFILE` is an error when it is the selected source and a password is
+needed; unset the variable instead.
 
-Keep the file outside the repository and public document root, normally with mode
-`0600` and a private parent directory. SOW does not require exactly `0600`, so a
-read-only secret mounted with suitable access controls also works. File paths do not
-hide the password from processes or users that can read the file.
+**File format.** The file contains the password itself:
 
-SOW reads the selected source only for signing or a signing preflight. A missing,
-unreadable, or malformed selected source fails without trying another source or
-opening a password prompt. With an explicit source, external GPG uses [batch loopback mode](https://www.gnupg.org/documentation/manuals/gnupg/GPG-Esoteric-Options.html), which must be
-allowed by the agent; hardware keys that require interaction retain that requirement.
-No new raw-password flag or environment variable is provided.
+- One nonempty line, at most 64 KiB including an optional line ending. An optional UTF-8
+  BOM is removed.
+- A final newline is optional; exactly one final LF or CRLF is removed.
+- Nothing is trimmed: leading and trailing spaces and tabs belong to the password. Quotes,
+  `#`, and backslashes are literal; there are no comments, escapes, or `NAME=value` lines.
+- Rejected: an empty file, an empty line, NUL, a CR or LF inside the password, a bare final
+  CR, and extra blank lines. A password made only of spaces is not empty.
+- The path can be a regular file, a symlink (including a Kubernetes Secret mount), or a
+  named pipe. A pipe writer has two seconds to write the line and close its end.
 
-The option is available on `create` (with `--sign-with`), `init`, `config check`,
-`repo new/rm/migrate`, `dist new/rm`, `add`, `rm`, `build`, and `export rpm-leaf`.
-`add --skip` can still sign packages; `rm --check` can render signed preview metadata.
-`publish`, local/target `gc`, and `log prune` also accept it because recovery of an
-interrupted mutation can need a signer. Query commands, `config show`, and signature
-verification with `check` do not read password files. `retain` and Plain `prune` do not
-accept `--passfile`. Recovery selects the source
-again from the current invocation and configuration; SOW never journals password values.
+Keep the file outside the repository and any public document root, normally with mode
+`0600` in a private directory. SOW does not insist on exactly `0600`, so a read-only
+secret mount with suitable access control also works. Anyone who can read the file can
+read the password.
 
-Changing only a `passfile` path does not change a signing identity or make a Dist dirty.
-Password values never enter logs, config output, repository state, or public files.
-External metadata signing passes the password through a private descriptor. RPM signing
-uses a temporary `0600` file in a private `sow-gpg-pass-*` directory under `$TMPDIR` (falling back to `/tmp`) because RPM
-may invoke GPG repeatedly. SOW zero-overwrites and removes it when the signing call returns; forced process
-termination can leave it behind. On failure, SOW can surface a bounded diagnostic from up to 4 KiB of helper stderr.
+**When it is read and how it fails.** SOW reads the selected source only to sign or to
+run a signing check. A missing, unreadable, or malformed source fails the command; SOW
+does not try the next source or open a password prompt. With an explicit source, external
+GPG runs in [batch loopback mode](https://www.gnupg.org/documentation/manuals/gnupg/GPG-Esoteric-Options.html),
+which the agent must allow; a hardware key that requires a touch or PIN still requires it.
 
-### Passphrase references
+Without any source, an encrypted metadata key file still needs a password reference.
+External GPG metadata signing can use a key the agent has already unlocked, but runs with
+pinentry disabled. RPM package signing keeps its usual agent and macro behavior. An
+unprotected key needs no password file. `SOW_GPG_PASSFILE` only supplies a password:
+Plain `create` still needs `--sign-with` to sign anything.
 
-Existing metadata `passphrase` fields remain supported, including paths, `file://`, and
-`env://` references. They now also work with GPG key identifiers. They take priority over
-`SOW_GPG_PASSFILE`; `--passfile` overrides them. Nonempty `passfile` and `passphrase`
-values on one key are a configuration error. New configuration should use `passfile`.
-Moving from `passphrase` to `passfile` can require one metadata rebuild, because
-historical configuration identities include the legacy reference.
+**Commands that accept `--passfile`.** `create` (with `--sign-with`), `init`,
+`config check`, `repo new`/`rm`/`migrate`, `dist new`/`rm`, `add`, `rm`, `build`, and
+`export rpm-leaf`. `add --skip` can still sign packages, and `rm --check` can render signed
+preview metadata. `publish`, local and target `gc`, and `log prune` accept it too, because
+finishing an interrupted operation can need a signer; recovery selects the source again
+from the current invocation and configuration. Query commands, `config show`, and `check`
+(which only verifies public signatures) never read password files. `retain` and Plain
+`prune` do not accept `--passfile`.
 
-Legacy references keep their byte-oriented behavior: at most 64 KiB, nonempty, no NUL,
-remove one final LF and then one final CR. In-process legacy keys retain support for
-other bytes; external GPG requires a single line. Legacy file paths resolve from the
-workspace root and follow the same path rules as key files.
+**What SOW does with the password.** It never writes the value to logs, journals,
+configuration output, repository state, or public files. External GPG metadata signing
+receives it through a private file descriptor. RPM may call GPG several times per
+package, so RPM signing writes it to a `0600` file in a private `sow-gpg-pass-*` directory
+under `$TMPDIR` (or `/tmp`), then overwrites the file with zeros and removes it when the
+call returns; a process killed by force can leave it behind. If a signing tool fails, SOW
+reports a diagnostic drawn from at most 4 KiB of its stderr. Changing only a `passfile`
+path does not change a signing identity or mark any Dist dirty.
 
-For `config check`, reference syntax errors return `2`; unresolved or unusable
-signing references return `6`. Metadata key files are unlocked and checked for
-signing suitability; external GPG metadata keys also perform a signing probe.
-RPM package checks validate the selected password file's format, the tools, and
-secret-key availability. They do not sign a package or prove its password is
-correct; actual RPM signing and verification happen when a package needs signing.
+### Passphrase references (legacy) {#passphrase-references}
 
-`config show` can include `key_fingerprint` even without `--all`. Active RPM package
-settings can also include `key_snapshot_sha256`, `trusted_key_fingerprints`, and
-`trusted_key_snapshot_sha256s`. Fingerprint and snapshot arrays are independently sorted;
-do not pair them by index. These fields describe public identities and are output fields,
-not accepted `sow.yml` keys.
+Metadata keys still accept the older `passphrase` field, as a path, `file://`, or
+`env://` reference, including with GPG key identifiers. It has the same priority as a
+per-key `passfile`: it beats `SOW_GPG_PASSFILE` and loses to `--passfile`. Setting both
+`passfile` and `passphrase` on one key is an error. Prefer `passfile` in new
+configuration. Switching an existing key from `passphrase` to `passfile` can trigger one
+metadata rebuild, because the recorded configuration identity includes the old reference.
 
-See [Signing](/docs/feature/signing/) for rotation and package reuse.
+Legacy references keep their byte-oriented rules: at most 64 KiB, nonempty, no NUL; one
+final LF and then one final CR are removed. In-process signing accepts other bytes in such
+a password; external GPG requires a single line. Relative legacy file paths resolve from
+the workspace root, like key files.
+
+### Check signing settings {#check-signing-settings}
+
+`config check` exits `2` for a malformed reference and `6` for one that does not resolve
+or cannot sign. It unlocks metadata key files and checks that they can sign; external GPG
+metadata keys also sign a probe. A wrong or missing password for an encrypted metadata
+key is reported as the key being unusable for signing. For RPM package signing, the check
+covers the password file's format, the tools, and whether the secret key is available. It
+signs no package, so it cannot prove the password is correct; that happens when a package
+first needs signing.
+
+`config show` adds public identities to the signing settings: `key_fingerprint`, and for
+active RPM package signing also `key_snapshot_sha256`, `trusted_key_fingerprints`, and
+`trusted_key_snapshot_sha256s`. The fingerprint and snapshot arrays are sorted
+independently, so do not pair them by index. These are output fields only; `sow.yml` does
+not accept them.
 
 ## Publication targets
 
-```yaml
-targets:
-  mirror:
-    repository: demo
-    provider: filesystem
-    endpoint: file:///srv/mirror
-    prefix: demo
-    public_endpoint: file:///srv/mirror/demo/
-    max_cache_ttl: 0s
-    authoritative_workspace: true
-    single_writer: true
-    exclusive_write_authority: true
-```
+A target copies one repository's public tree (`pool/` and `dists/`) to a directory or an
+R2 bucket, so clients can install from somewhere other than the workspace host.
+[`sow publish TARGET`](/docs/command/publish/) uploads packages before the indexes that
+reference them and verifies the result at `public_endpoint`.
 
-| Field | Required | Meaning |
-|---|---|---|
-| `repository` | Yes | Existing repository name |
-| `provider` | Yes | `filesystem` or `r2` |
-| `endpoint` | Yes | `file:///absolute/path`, or `https://host` (or `http://localhost`) for R2; case and trailing slash are normalized |
-| `region` | No (R2 only) | Defaults to `auto`; lowercase `[a-z0-9-]{1,64}`; forbidden for filesystem |
-| `bucket` | R2 only | Lowercase DNS-safe bucket name (`a-z`, `0-9`, `-`, and `.` without `..`); forbidden for filesystem |
-| `prefix` | No | Relative storage prefix; empty uses the storage namespace root |
-| `credential` | R2 only | `env://NAME` or `file:///absolute/path`; forbidden for filesystem |
-| `public_endpoint` | Yes | Verification URL (normalized to end in `/`); filesystem accepts HTTP(S) or `file://`, R2 accepts HTTP(S) |
-| `max_cache_ttl` | Yes | Non-negative Go duration (such as `0`, `0s`, `5m`, or `24h`), normalized to canonical form |
-| `authoritative_workspace` | No | Defaults to `true`; explicit `false` or `null` is rejected |
-| `single_writer` | No | Defaults to `true`; explicit `false` or `null` is rejected |
-| `exclusive_write_authority` | No | Defaults to `true`; explicit `false` or `null` is rejected |
+| Field | Provider | Required | Rule |
+|---|---|---|---|
+| `repository` | Both | Yes | A repository defined in `repos` |
+| `provider` | Both | Yes | `filesystem` or `r2` |
+| `endpoint` | Both | Yes | Filesystem: `file:///absolute/path`, not `/`. R2: `https://host` with no path; `http://` only for `localhost`, `127.0.0.1`, or `::1` |
+| `region` | R2 | No | Default `auto`; letters, digits, and `-`, 1–64 characters, case-insensitive |
+| `bucket` | R2 | Yes | DNS-safe name: 1–63 characters of `a-z`, `0-9`, `.`, `-`, starting and ending with a letter or digit, no `..` |
+| `prefix` | Both | No | Relative path under the endpoint; empty means the storage root |
+| `credential` | R2 | Yes | `env://NAME` or `file:///absolute/path` |
+| `public_endpoint` | Both | Yes | URL where SOW verifies published files. R2: `http(s)://`; filesystem: `http(s)://` or `file://` |
+| `max_cache_ttl` | Both | Yes | Go duration from `0` up, such as `0s`, `5m`, or `24h` |
+| `authoritative_workspace` | Both | No | Default `true`; `false` or `null` is rejected |
+| `single_writer` | Both | No | Default `true`; `false` or `null` is rejected |
+| `exclusive_write_authority` | Both | No | Default `true`; `false` or `null` is rejected |
 {.wide .expand}
 
-The last three fields state that this workspace owns publication and is the only writer
-for the target namespace; they default to `true` when omitted. Targets on the same storage
-cannot have overlapping prefixes—for R2, two targets on the same `(endpoint, bucket)` with
-overlapping prefixes are rejected regardless of region spelling (such as `auto` vs `us-east-1`).
-Filesystem targets cannot resolve to overlapping directories.
+A filesystem target rejects `region`, `bucket`, and `credential`. SOW normalizes what it
+can: scheme and host case, default ports, a trailing slash on `endpoint`, the trailing
+`/` that `public_endpoint` always gets, and durations (`24h` becomes `24h0m0s`). The rest
+must already be canonical:
 
-Shorthand Go durations such as `0`, `5m`, or `24h` are accepted and normalized (for example,
-`24h0m0s`). Durations are bounded below Go's maximum duration to leave room for the cache-grace
-margin. Set `max_cache_ttl` to cover the longest cache lifetime used by the public service:
-starting in SOW 0.9.0, new target GC grace records use `max_cache_ttl` directly without a
-30-day floor, so `0s` gives superseded objects zero grace.
+- `prefix` has no leading or trailing `/`, no empty, `.`, or `..` segment, no backslash, `?`,
+  `#`, or percent-encoded separator, and only visible ASCII characters.
+- `endpoint` and `public_endpoint` carry no user name, query, or fragment, and the
+  `public_endpoint` path has no `.` or empty segments.
+- A `file://` `public_endpoint` must name the published directory itself, the endpoint
+  path plus `prefix`; `publish` rejects any other directory.
 
-Create the filesystem endpoint directory before publishing. It must be a real canonical
-directory, not a symlink. SOW creates the prefix beneath it.
+**Cache lifetime.** `max_cache_ttl` is the longest time a client, proxy, or CDN may keep a
+published file. Target GC keeps the files a publication superseded for at least that long
+after the publication, so stale indexes in caches still find their packages. Set it to
+the longest cache lifetime your HTTP service uses. `0s` makes superseded files eligible
+at the next target GC. The value must stay below Go's maximum duration minus 24 hours.
 
-An R2 target adds storage and credential fields:
+**Ownership.** The three authority fields state the assumption target GC depends on:
+this workspace is the only writer under the target's prefix. They default to `true` and
+cannot be turned off. For the same reason two targets cannot overlap. On the same storage,
+their prefixes must not be equal or nested, and an empty prefix overlaps everything; two
+R2 targets with the same endpoint and bucket count as the same storage whatever their
+`region`. Filesystem targets must not resolve to the same or nested directories.
 
-```yaml
-targets:
-  prod:
-    repository: demo
-    provider: r2
-    endpoint: https://0123456789abcdef.r2.cloudflarestorage.com
-    region: auto
-    bucket: packages
-    prefix: demo
-    credential: env://SOW_R2_CREDENTIAL
-    public_endpoint: https://repo.example.com/demo/
-    max_cache_ttl: 24h0m0s
-    authoritative_workspace: true
-    single_writer: true
-    exclusive_write_authority: true
-```
+**Filesystem endpoint.** Create the endpoint directory before the first publish. It must
+be a real directory, not a symlink; SOW creates the prefix below it.
 
-The referenced environment variable or file contains one JSON document:
+**R2 credentials.** The variable or file named by `credential` holds one JSON document:
 
 ```json
 {"access_key_id":"YOUR_ACCESS_KEY_ID","secret_access_key":"YOUR_SECRET_ACCESS_KEY"}
 ```
 
-It can also contain `session_token`. Unknown fields, trailing data, missing credentials,
-and values larger than 64 KiB are rejected. Credential files must resolve to regular files;
-a symlink to a regular file is accepted. Credentials are not included in the public tree
-or configuration output.
+`session_token` is also accepted. Unknown fields, trailing data, missing keys, and
+values over 64 KiB are rejected. A credential file must resolve to a regular file; a
+symlink to one is accepted. `config check` validates only the form of the reference; an
+unset variable or unreadable file shows up when `publish` or target `gc` runs, which then
+exits `5`. Credentials never appear in the public tree or in `config show`.
 
-The first publication binds the repository, provider, storage identity, and prefix.
-To change the target name, `public_endpoint`, or `max_cache_ttl`, use
-[`publish --rebind`](/docs/command/publish/#rebind-mutable-target-settings).
-Provider, endpoint, region, bucket, prefix, and repository identity cannot be rebound;
-configure a new target. Pending maintenance can block changes to cache TTL or the public
-endpoint until that maintenance completes.
+<span id="published-files-stay-put" data-td-print-local></span>
+
+**Published files stay put.** As long as a target is configured, every index and
+signature file it has published for a Dist must stay in the local tree. So `dist rm`, or
+a `build` after you remove an architecture or turn off metadata signing for that Dist,
+exits `6` with `mutation would withdraw published pointer`. Remove the target from
+`sow.yml`, or move it to a new target and prefix, before such a change.
+
+**Changing a target.** The first publish binds the target to its repository, provider,
+storage identity (endpoint, region, bucket), and prefix. To change the target name,
+`public_endpoint`, or `max_cache_ttl` afterwards, edit the file and accept the change with
+[`publish --rebind`](/docs/command/publish/#rebind-mutable-target-settings). The
+repository, provider, endpoint, region, bucket, and prefix cannot be rebound; configure a
+new target instead. Pending target maintenance can block a TTL or `public_endpoint`
+change until it completes.
 
 <span id="what-is-not-in-sowyml" data-td-print-local></span>
 
 ## Fixed settings
 
-Repository paths are always `<workspace>/<name>`. APT components are always `main`.
-Architecture views are derived from Dist configuration and package headers. Generation
-retention is managed with [`retain`](/docs/command/retain/), not a configuration count.
+Some things have no field because SOW derives them. A repository always lives at
+`<workspace>/<name>`. APT indexes always use the component `main`. Architecture views
+follow from Dist configuration and package headers. Generation retention is managed
+with [`retain`](/docs/command/retain/), not with a count in the file.
 
-See [Layout](/docs/reference/layout/), [Publication](/docs/command/publish/), and
-[Exit codes](/docs/reference/exit-codes/).
+See [Repository layout](/docs/reference/layout/) for where these paths land and
+[Exit codes](/docs/reference/exit-codes/) for scripting against `config check`.
 
 <span id="see-also" data-td-print-local></span>

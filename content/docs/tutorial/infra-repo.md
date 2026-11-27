@@ -9,12 +9,25 @@ weight: 500
 icon: fa-solid fa-hammer
 ---
 
-[`pgsty/infra-pkg`](https://github.com/pgsty/infra-pkg) is the upstream build source for Pigsty Infra packages.
-This tutorial uses already-built RPMs and DEBs for x86-64 and ARM64. It creates an `infra` Repository with rolling channels, stable releases, and monthly snapshots. Install SOW, `jq`, and Docker first. The installation examples use `pg-exporter`; include that package and any dependencies not already in the client images.
+[`pgsty/infra-pkg`](https://github.com/pgsty/infra-pkg) builds the Pigsty Infra packages as
+RPMs and DEBs for x86-64 and ARM64. Users of those packages want three kinds of channel: a
+rolling *latest* that gets every new version, a *stable* channel that moves only when you
+promote a release, and *monthly snapshots* that stay fixed. This tutorial builds that
+`infra` Repository from already-built packages, serves every channel from one shared
+package pool, and proves each stage with real `dnf` and `apt` clients in containers.
+
+You need:
+
+- SOW 0.9.0, `jq`, and Docker. The client tests run `rockylinux:9`, `ubuntu:24.04`, and
+  `nginx:alpine` containers.
+- Built RPMs and DEBs for both architectures in an `infra-pkg` checkout at
+  `~/pgsty/infra-pkg/dist/`. The install tests use `pg-exporter`, so include it and any
+  dependencies the client images lack.
+- A new, empty `~/repo` directory for the workspace.
 
 ## 1. Put the packages under ~/repo
 
-Use a new `~/repo` directory for this workspace. Copy packages from your `infra-pkg` checkout into two input directories:
+Copy packages from your `infra-pkg` checkout into two input directories:
 
 ```bash
 mkdir -p ~/repo/packages/rpm ~/repo/packages/deb
@@ -53,8 +66,10 @@ repos:
         limit: 1
 ```
 
-`limit: 1` keeps only the newest version for each package name and native architecture. SOW follows native RPM (`rpmvercmp`, including `~` and `^` caret operators) and Debian version sorting, so post-release snapshots such as `2.0^20250611` sort below `2.0.1`. The `rpm` and `deb`
-Dists are therefore rolling latest channels while still retaining both x86-64 and ARM64.
+`limit: 1` keeps only the newest version for each package name and native architecture, so
+the `rpm` and `deb` Dists become rolling latest channels that still carry both x86-64 and
+ARM64. "Newest" follows native RPM (`rpmvercmp`, including `~` and `^`) and Debian version
+ordering, so a post-release snapshot such as `2.0^20250611` sorts below `2.0.1`.
 
 ```bash
 sow config check
@@ -357,3 +372,10 @@ Stop the temporary service when the lab is complete:
 docker rm --force infra-nginx
 docker network rm infra-lab
 ```
+
+## Next {#next}
+
+The lab serves the Repository through a read-only bind mount. For real clients, publish it
+to a filesystem or R2 target with [Serve and publish](/docs/tutorial/serving/), which keeps
+old files available while clients still cache older indexes, and add signatures with
+[Sign your repository](/docs/tutorial/signing/).

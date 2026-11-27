@@ -1,7 +1,7 @@
 ---
 title: "Features"
 linkTitle: "Features"
-description: "Choose a repository mode, then add package policies, signing, publication, and audit."
+description: "The repository-maintenance problems SOW solves, what Plain and Managed mode each provide, and which page explains each mechanism."
 categories: [Feature]
 tags: [plain, managed, policy, signing]
 url: "/docs/feature/"
@@ -11,12 +11,34 @@ weight: 300
 icon: fa-solid fa-cubes
 ---
 
-SOW creates repository indexes in two modes. Choose Plain for a directory you can rebuild.
-Choose Managed for ongoing package updates, policy, signing, and publication.
+Generating an index once is easy. The work is in keeping a repository correct while it
+changes: new builds arrive every day, old versions and debug packages pile up, the same
+package is needed by several distributions, clients expect signatures, and an update must
+never leave `dnf` or `apt` reading an index whose packages are missing. Each page in this
+section takes one of those problems, explains how SOW handles it, and why it is built that way.
+
+<span id="read-by-question" data-td-print-local></span>
+
+## Find the page for your problem {#learn-a-feature}
+
+| Problem | Read |
+|---|---|
+| You have a directory of packages and need `dnf` or `apt` to install from it, with no configuration or database | [Plain repositories](/docs/feature/plain/) |
+| You need to decide what each distribution gets, remove packages safely, and know what clients currently see | [Managed workspaces](/docs/feature/managed/) |
+| The same package is needed by several Dists and architectures, and copies waste space and drift apart | [Pool and views](/docs/feature/views/) |
+| Old versions, debug packages, and unwanted builds accumulate | [Membership policy](/docs/feature/policy/) |
+| Clients must verify packages and indexes, and keys change over time | [Signing](/docs/feature/signing/) |
+| A command or an upload was interrupted halfway | [Transactions and recovery](/docs/feature/transactions/) |
+| You need to know what changed, prove the tree is intact, and read the history | [Observability and audit](/docs/feature/audit/) |
+{.wide .expand}
 
 <span id="capability-matrix" data-td-print-local></span>
 
-## Capabilities
+## Plain and Managed compared {#capabilities}
+
+Most features depend on the mode. Read the matrix by row: a dash means that mode does not
+provide the capability at all, so if you need a row that shows a dash under Plain, use
+Managed. [Core concepts](/docs/start/concepts/#plain-or-managed) explains how to choose.
 
 | Capability | Plain | Managed |
 |---|---|---|
@@ -32,13 +54,17 @@ Choose Managed for ongoing package updates, policy, signing, and publication.
 | Publication targets | — | Filesystem and R2 |
 {.matrix .wide .expand}
 
-SOW parses packages and generates indexes itself. It does not require `createrepo_c`,
-`dpkg-scanpackages`, or `reprepro`. RPM package signing uses the host `rpm` and GPG
-environment. Metadata signing uses `gpg` when a key reference resolves to a GPG key identifier.
+SOW parses packages and writes the indexes itself, so it needs no `createrepo_c`,
+`dpkg-scanpackages`, or `reprepro`. Only signing uses host tools: RPM package signing runs
+the host `rpm` command with its GPG environment, and metadata signing calls `gpg` when a key
+reference resolves to a GPG key identifier.
 
 <span id="repository-formats" data-td-print-local></span>
 
 ## Generated formats
+
+The Plain column lists the index files `sow create` writes into a directory. Managed mode
+writes the same index files for every architecture view, plus the additions in the last column.
 
 | Format | Plain | Managed additions |
 |---|---|---|
@@ -47,19 +73,6 @@ environment. Metadata signing uses `gpg` when a key reference resolves to a GPG 
 {.wide .expand}
 
 RPM XML is gzip-compressed. SOW does not generate SQLite rpm-md, zchunk, modulemd, or
-source-package indexes. Use your HTTP server or object-storage service to serve the
-output. See [Platforms and integrations](/docs/reference/compatibility/) for client details.
-
-<span id="read-by-question" data-td-print-local></span>
-
-## Learn a feature
-
-| Task | Read |
-|---|---|
-| Generate indexes beside existing packages | [Plain repositories](/docs/feature/plain/) |
-| Manage repeated package updates | [Managed workspaces](/docs/feature/managed/) |
-| Share package bytes across Dist views | [Pool and views](/docs/feature/views/) |
-| Exclude packages or keep recent versions | [Membership policy](/docs/feature/policy/) |
-| Sign packages and indexes | [Signing](/docs/feature/signing/) |
-| Continue after an interruption | [Transactions and recovery](/docs/feature/transactions/) |
-| Inspect state, validate output, and read history | [Observability and audit](/docs/feature/audit/) |
+source-package indexes; [Platforms and integrations](/docs/reference/compatibility/)
+explains what that means for each client. SOW writes files only: serve them with your own
+HTTP server or object storage.

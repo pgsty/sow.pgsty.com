@@ -1,7 +1,7 @@
 ---
 title: "sow check"
 linkTitle: "check"
-description: "Verify repository files, indexes, state, and signatures before delivery."
+description: "Verify package bytes, indexes, signatures, and state before you deliver a Repository."
 categories: [Command]
 tags: [cli, audit, signing]
 url: "/docs/command/check/"
@@ -9,7 +9,11 @@ weight: 1300
 icon: fa-solid fa-list-check
 ---
 
-`sow check` verifies a managed Repository before delivery. It checks package hashes, stored state, indexes, signatures, and the Generation manifest. The command is read-only; run `sow build` first if Desired state differs from the Built Generation.
+`sow check` is the gate before you copy or publish a managed Repository. It hashes every package
+file again, verifies every declared signature, confirms that each index matches the membership it
+claims, and compares the Built Generation's manifest with the files on disk. It is read-only and
+exits `0` only when the Repository is deliverable, so a script can use it as a go/no-go test. For a
+quick state query that reads no files, use [`sow status`](/docs/command/status/).
 
 ## Synopsis
 
@@ -20,34 +24,16 @@ sow check [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 | Flag | Meaning | Default |
 |---|---|---|
 | `-j, --jobs N` | Parallel verification workers; at least `1` | logical CPU count |
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
+| `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
 | `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
-| `-d, --dist NAME` | Verify named Dists; repeatable | all Dists |
+| `-d, --dist NAME` | Verify only these Dists; repeatable | all Dists |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-## Verification layers
+## Output
 
-For a Repository with no unfinished layout migration, `check` reports nine layers:
-
-| Layer | Verification | `checked` counts |
-|---|---|---|
-| `config` | `sow.yml` parses and validates for the Repository | configuration objects |
-| `state` | SQLite `quick_check`, foreign keys, journal, and recovery evidence | one state database |
-| `public-modes` | File and directory permissions across the served tree | inspected paths |
-| `retained` | Retained records and their saved Generation manifests; see [`retain rm`](/docs/command/retain/#retain-rm) to handle a damaged record | retained records |
-| `package-bytes` | SHA-256 of pool and private pending payloads | Package Objects |
-| `desired-membership` | Membership rows resolve under current policy | memberships |
-| `index` | Rendered indexes match the membership they claim | Dists |
-| `signature` | Every declared metadata and package signature verifies | signatures |
-| `generation-manifest` | Built Generation manifest matches files on disk | one manifest |
-{.wide .expand}
-
-During an unfinished layout migration, `check` reports `config`, `state`, `public-modes`, and `layout-transition`, then stops. Follow the reported [`repo migrate`](/docs/command/repo/#sow-repo-migrate) instruction to complete or abort that migration.
-
-### Package verification {#physical-evidence-and-io-contract}
-
-Each run hashes the package files again. Hard links to the same physical file share one hash check. Signed RPMs also undergo signature verification, including RPM v6 native `RPMSIGTAG_OPENPGP` tag 278 (including dual- and multi-signed RPMs) and RSA, DSA, ECDSA, and EdDSA packets in header signature tag 267 (`RPMSIGTAG_DSA`). APT `by-hash` files fall back to content-digest verification when hard links were broken (for example after copying), and `.DS_Store` files under `.sow/` are tolerated. The `checked` count refers to package objects, not file reads.
+The first line summarizes the Repository state as [`status`](/docs/command/status/) does; each
+further line is one verification layer:
 
 ```console
 sow check
@@ -63,9 +49,30 @@ signature	ok=true	checked=9
 generation-manifest	ok=true	checked=1
 ```
 
+## Verification layers
+
+| Layer | Verification | `checked` counts |
+|---|---|---|
+| `config` | `sow.yml` parses and validates for the Repository | configuration objects |
+| `state` | SQLite `quick_check`, foreign keys, journal, and recovery evidence | one state database |
+| `public-modes` | File and directory permissions across the served tree | inspected paths |
+| `retained` | Retained records and their saved Generation manifests | retained records |
+| `package-bytes` | SHA-256 of pool and private pending payloads | packages |
+| `desired-membership` | Membership rows resolve under current policy | memberships |
+| `index` | Rendered indexes match the membership they claim | Dists |
+| `signature` | Every declared metadata and package signature verifies | signatures |
+| `generation-manifest` | Built Generation manifest matches files on disk | one manifest |
+{.wide .expand}
+
+If a retained record is damaged, the `retained` layer names the Generation; see
+[`retain rm`](/docs/command/retain/#retain-rm) for how to discard it.
+
 ## Dirty is not deliverable
 
-A dirty Repository—including one whose `sow.yml` `limit` or `exclude` policy changed since the last build—needs a build before it can pass `check`. The old Built Generation and new Desired state can each pass their own checks while differing from each other:
+A dirty Repository fails `check` even when every file is intact. This includes one whose
+`limit` or `exclude` policy in `sow.yml` changed since the last build. The old Built Generation and
+the new Desired state can each be internally consistent, but they differ, so the tree on disk is not
+what you asked for:
 
 ```console
 sow check
@@ -76,6 +83,24 @@ integrity or recovery error: managed: repository is not ready to copy: repositor
 
 The exit code is `5`. Run [`sow build`](/docs/command/build/), then run `sow check` again.
 
+## Details
+
+### Package verification {#physical-evidence-and-io-contract}
+
+Every run hashes the package files again; `checked` counts packages, not file reads, and hard links
+to the same physical file share one hash. Signed RPMs are also signature-verified, including RPM v6
+native `RPMSIGTAG_OPENPGP` (tag 278, with dual- and multi-signed RPMs) and RSA, DSA, ECDSA, and
+EdDSA packets in header signature tag 267 (`RPMSIGTAG_DSA`). When copying broke the hard links of
+APT `by-hash` files, `check` verifies them by content digest instead. `.DS_Store` files under `.sow/`
+are tolerated.
+
+### Unfinished layout migration
+
+During an unfinished layout migration, `check` reports `config`, `state`, `public-modes`, and
+`layout-transition`, then stops. Follow the reported
+[`repo migrate`](/docs/command/repo/#sow-repo-migrate) instruction to complete or abort the
+migration.
+
 ## Exit codes
 
 | Code | Trigger |
@@ -83,7 +108,7 @@ The exit code is `5`. Run [`sow build`](/docs/command/build/), then run `sow che
 | `0` | Every layer passes and the Repository is ready to copy |
 | `1` | I/O failure during verification |
 | `2` | Usage error, Workspace not found, or implicit Repository selection is ambiguous |
-| `5` | A verification layer failed, or Repository is not deliverable |
+| `5` | A verification layer failed, or the Repository is not deliverable |
 | `6` | Explicit Repository or Dist is not configured |
 {.wide .expand}
 
@@ -92,4 +117,4 @@ The exit code is `5`. Run [`sow build`](/docs/command/build/), then run `sow che
 - [`sow status`](/docs/command/status/) — cheap state query
 - [`sow build`](/docs/command/build/) — build indexes from Desired state
 - [Exit Codes](/docs/reference/exit-codes/) — why a dirty Repository maps to `5`
-- [Observability & Audit](/docs/feature/audit/) — operating checks and audit together
+- [Observability & Audit](/docs/feature/audit/) — using checks and the log together

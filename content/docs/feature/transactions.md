@@ -1,7 +1,7 @@
 ---
 title: "Transactions & Recovery"
 linkTitle: "Transactions & Recovery"
-description: "Recover interrupted Managed operations and understand local build order and lock behavior."
+description: "Find out what state a repository is in after an interruption, finish the update with one command, and see why clients never read a half-written repository."
 categories: [Feature]
 tags: [transaction, generation, audit]
 url: "/docs/feature/transactions/"
@@ -9,15 +9,17 @@ weight: 700
 icon: fa-solid fa-shield-halved
 ---
 
-<span id="the-invariant" data-td-print-local></span>
-
-Managed mode records changes before it applies them. After an interruption, SOW uses
-these records to finish or roll back the operation. The recovery command depends on the
-operation that stopped.
+A repository update rewrites many files: package files, per-architecture indexes, signatures,
+and the pointer files (`repomd.xml`, `InRelease`) that clients read first. If an update stops
+halfway, through Ctrl-C, a crash, or a full disk, or if two writers run at once, a copy-and-index
+script can leave indexes that name packages that are not there, and nobody knows what state the
+repository is in. SOW records each change in a journal before applying it, installs files in an
+order that clients cannot observe half-done, and lets one writer at a time change a
+repository. After an interruption, recovery is usually a single command.
 
 <span id="crash-recovery" data-td-print-local></span>
 
-## Recover an interrupted operation
+## Recover an interrupted operation {#recover-an-interrupted-operation}
 
 Start with the recorded state:
 
@@ -26,42 +28,96 @@ sow status -r demo
 sow log -r demo
 ```
 
-| State | Next step |
-|---|---|
-| `clean` | Run `sow check` before delivery |
-| `dirty` | Run `sow build` to apply pending membership or configuration changes |
-| `recovering` | Use the recovery command for the interrupted operation, listed below |
-| `error` | Inspect the reported file or operation in the diagnostic and log |
+| `status` | Meaning | Next step |
+|---|---|---|
+| `clean` | Desired and built state agree; nothing is pending | Run `sow check` before delivery |
+| `dirty` | Committed membership or configuration changes wait for a build | Run `sow build` |
+| `recovering` | An operation stopped before it finished | Run the recovery command for that operation, listed below |
+| `error` | Recorded state or files need attention | Read the diagnostic, then inspect `sow check` and `sow log` |
 {.wide .expand}
 
 | Interrupted operation | Recovery command |
 |---|---|
 | `add`, `rm`, Dist change, or build | `sow build -r demo` |
-| `init`, `repo new`, or `repo rm` | Rerun the corresponding lifecycle command |
+| `init`, `repo new`, or `repo rm` | Rerun the same lifecycle command |
 | Publication | `sow publish TARGET` |
-| Local or target garbage collection | `sow gc -r demo`, `sow gc TARGET`, or `sow gc TARGET --delete` (for an interrupted R2 conditional delete) |
+| Local or target garbage collection | `sow gc -r demo` or `sow gc TARGET`; an interrupted R2 conditional delete resumes with `sow gc TARGET --delete` |
 | Retained generation removal | `sow retain rm GENERATION -r demo` |
 | Plain index generation or RPM pruning | Rerun `sow create` or `sow prune` with the original options |
 {.wide .expand}
 
-SOW selects an active repository mutation by its pending state rather than its recorded timestamp, so system clock adjustments never hide an unfinished operation behind an older completed record. When local or target `gc` or `retain rm` stops after freezing its plan, SOW preserves that plan so rerunning the command finishes the interrupted cleanup.
+Repository writers such as `add`, `rm`, `build`, and `gc` first settle whatever the journal
+left pending, so the recovery command is usually what you would run next anyway. An operation
+stopped while it was only `planned` is rolled back; once its inputs are staged, recovery
+completes it. Local or target `gc` and `retain rm` keep their frozen plan, so rerunning them
+finishes the cleanup. Afterwards `sow log` shows which way it went. Here an `add` was killed
+right after it was planned:
 
-Recovery that must regenerate signed metadata needs access to the signing key and
-password again. SOW does not store password values in journals. Use `--passfile PATH`,
-the per-key configuration, or `SOW_GPG_PASSFILE`; see
-[Password files](/docs/reference/config/#passfile) for availability and priority.
-For a pending Workspace lifecycle journal, supply a CLI/environment override without
-editing the recorded `sow.yml`, whose digest is part of recovery validation.
+```console
+sow status -r demo
+repository=demo status=recovering ready_to_copy=false revision=3 generation=5 dirty_dists= pending=0/0 locked=false
 
-First correct any reported input, configuration, or storage error. Keep the workspace
-configuration, database, and private state together during recovery. After a local recovery,
-run `sow check -r demo`. See [Troubleshooting](/docs/reference/troubleshooting/) for common errors
-and [`publish`](/docs/command/publish/) for publication recovery.
+sow build -r demo
+build repository=demo dists=el9 already current (noop) revision=3 generation=00000000000000000005 dirty=false
+
+sow log -r demo
+repository=demo operations=7
+ID	KIND	STATE	CREATED	UPDATED
+7292569097943274424	build	done	2026-11-27T08:38:25Z	2026-11-27T08:38:25Z
+5457885375845821029	add	rolled_back	2026-11-27T08:38:20Z	2026-11-27T08:38:25Z
+...
+```
+
+A `rolled_back` or `failed` operation committed nothing, so run it again. `done` or
+`done_dirty` means it took effect; for `done_dirty`, run `sow build`.
+
+First correct whatever stopped the command, such as a bad input, a configuration error, or a
+full disk, and keep the workspace configuration, database, and `.sow/` state together. If
+recovery has to sign metadata, it needs the key's password again, because SOW never stores
+passwords in its journals: pass `--passfile PATH`, rely on the key's configured `passfile`, or
+set `SOW_GPG_PASSFILE` (see [Password files](/docs/reference/config/#passfile)). For a pending
+`init`, `repo new`, or `repo rm`, supply the password through the command line or the
+environment and leave `sow.yml` as it is, because recovery compares it with the journal.
+
+After a local recovery, run `sow check -r demo`. See [Troubleshooting](/docs/reference/troubleshooting/#a-command-was-interrupted)
+for common causes and [`publish`](/docs/command/publish/#abort-and-recovery) for publication recovery.
+
+<span id="the-invariant" data-td-print-local></span>
+<span id="the-commit-order" data-td-print-local></span>
+
+## Build order: packages first, pointers last {#local-build-order}
+
+Clients read a repository from the top down: a pointer file names the metadata files, and the
+metadata names the package files and their checksums. SOW stages and validates the new tree on
+the same filesystem, then installs it from the bottom up:
+
+```text
+package bytes → metadata → client pointers → obsolete metadata cleanup
+```
+
+1. Put package bytes in the canonical `pool/` path.
+2. Install checksum-named RPM metadata and APT direct and by-hash indexes.
+3. Install RPM `repomd.xml` and its configured signature, or APT `Release`, `InRelease`, and
+   `Release.gpg` as applicable.
+4. Remove obsolete metadata after the replacement is durable.
+{.steps .td-steps-compact}
+
+Until step 3, clients read the old pointer, which names old metadata and old packages that are
+all still present. After step 3, the new pointer names files that are already in place. So a
+client never follows a pointer to a file that does not exist yet, wherever the build stops.
+The build also keeps the previous build's immutable RPM metadata and APT by-hash files, so a
+client that fetched the old pointer just before the switch can finish reading. Keeping older
+builds is a separate, explicit feature; see [`retain`](/docs/command/retain/).
+
+A dirty repository keeps serving its last built generation, and in a multi-Dist operation each
+Dist's view can switch at a different moment. This order protects the local tree. Remote HTTP
+requests and caches have their own lifetimes, so use `sow publish` to update a live target;
+`sow changes` only lists the local file changes.
 
 <span id="two-durable-journals" data-td-print-local></span>
 <span id="the-operation-lifecycle" data-td-print-local></span>
 
-## What SOW records
+## What SOW records {#what-sow-records}
 
 | Record | Location | Purpose |
 |---|---|---|
@@ -70,11 +126,36 @@ and [`publish`](/docs/command/publish/) for publication recovery.
 | Publication state | `.sow/<repo>.db` | Records target bindings, frozen publication plans, and progress |
 {.wide .expand}
 
-Workspace lifecycle recovery compares the current `sow.yml` digest with the journal's old
-and new configurations. The configuration replacement decides whether to roll back or
-finish that lifecycle change. A digest that matches neither configuration causes an integrity error.
+Each repository operation writes its intended scope to the journal before touching anything,
+then records its progress as it moves through `planned → staged → applied → built → done`.
+That record is what lets recovery decide between rolling back and finishing, and it is what
+`sow log` shows. Read one operation's transitions and timestamps with
+`sow log OPERATION -r demo`.
 
-Repository mutations record their own state transitions:
+<span id="the-lock-model" data-td-print-local></span>
+
+## Locks and waiting {#locks-and-waiting}
+
+Two writers on one repository would interleave their files, so SOW lets only one writer at a
+time change a repository; a second writer waits for the lock. The wait is unbounded by
+default, which scripts usually want to limit:
+
+| Option | Behavior |
+|---|---|
+| `-T 30s` | Wait up to 30 seconds for a write lock |
+| `-T 0` | Wait until the lock is available; default |
+| `-N` | Try once; exit immediately if another writer holds the lock |
+{.wide .expand}
+
+A failed lock attempt exits `4`. Combining `-N` with a nonzero `-T` exits `2`. Only write
+commands accept these options. Read commands that need a consistent snapshot take a shared lock
+and wait for the writer; `status` instead reports `locked=true` without waiting. See
+[Exit codes](/docs/reference/exit-codes/) for scripted responses to interruption, lock
+contention, and integrity errors.
+
+## Details {#details}
+
+### Operation states {#operation-states}
 
 ```text
 planned → staged → applied → built → done
@@ -91,79 +172,43 @@ planned → staged → applied → built → done
 | `done_dirty` | SOW committed the Desired state and left a build pending |
 {.wide .expand}
 
-Other terminal outcomes include `rolled_back` and `failed`. Read transitions and timestamps
-with `sow log OPERATION -r demo`.
+Other outcomes are `rolled_back` and `failed`, and an operation that recovery is finishing shows
+`recovering`; [Operation lifecycle](/docs/command/log/#operation-lifecycle) defines each one.
+`--skip` normally ends at `done_dirty`. A recognized signing-policy change, a configuration
+change before a build plan freezes, or a supported contract upgrade can also leave a committed
+operation dirty; the log records the reason. Correct the configuration if needed, then run
+`build` again. SOW finds the active operation by its pending state, not its timestamp, so a
+clock adjustment cannot hide an unfinished operation behind an older completed one.
 
-`--skip` normally ends at `done_dirty`. A recognized signing-policy change, configuration
-change before a build plan freezes, or supported contract upgrade can also leave a
-committed operation dirty. The log records the reason. Correct the configuration if
-needed, then run `build` again.
+### Errors after a committed change {#errors-after-a-committed-change}
 
-<span id="the-commit-order" data-td-print-local></span>
+Database commit and later maintenance are separate steps, so a checkpoint or cleanup error can
+occur after package membership or a build has committed. SOW keeps the committed result in the
+command output and does not report those items as rolled back. Read the result and
+`sow status`, inspect the operation with `sow log`, and resume the command named in the
+diagnostic. Keep the original input files until you have confirmed the result.
 
-## Errors after a committed change
+### Workspace lifecycle recovery {#workspace-lifecycle-recovery}
 
-Database commit and later maintenance are separate steps. A checkpoint or cleanup error can occur after package membership or a build has committed.
-SOW keeps the committed result in command output. It does not report those items as rolled back.
+Recovery of `init`, `repo new`, or `repo rm` compares the current `sow.yml` digest with the old
+and new configurations recorded in the journal. Which one matches decides whether SOW rolls the
+change back or finishes it. A digest that matches neither is an integrity error.
 
-Read the result and `sow status`, then inspect the recorded operation with `sow log`.
-Resume the command named in the diagnostic. Keep original input files until you have confirmed the result.
+### Lock files {#lock-files}
 
-## Local build order
-
-SOW stages and validates output on the same filesystem, then applies it in this order:
-
-```text
-package bytes → metadata → client pointers → obsolete metadata cleanup
-```
-
-1. Put package bytes in the canonical `pool/` path.
-2. Install checksum-named RPM metadata and APT direct and by-hash indexes.
-3. Install RPM `repomd.xml` and configured signatures, or APT `Release`, `InRelease`, and
-   `Release.gpg` as applicable.
-4. Remove obsolete metadata after the replacement is durable.
-{.steps .td-steps-compact}
-
-The build keeps the immediately preceding RPM immutable metadata and APT by-hash objects
-available for readers of the previous pointer. Explicit generation retention is separate;
-see [`retain`](/docs/command/retain/).
-
-A dirty repository still serves its last built generation. A multi-Dist operation can
-switch views at different times. Remote HTTP requests and caches also have their own
-lifetimes; use `sow publish` for live target updates. `sow changes` lists local file
-changes and does not perform publication or target cleanup.
-
-<span id="the-lock-model" data-td-print-local></span>
-
-## Locks and waiting
-
-SOW uses advisory locks to coordinate its processes. Workspace lifecycle uses
-`.sow/workspace.lock`; repository writes use `.sow/repo-locks/<repo>.lock`.
-When a command needs both locks, it acquires the workspace lock first.
-
-Read commands that need a consistent snapshot use shared locks. `status` probes the
-repository writer lock so it can report activity without waiting for that writer.
-Plain `create` and `prune` lock their target directory and release the parent lock immediately after binding, so sibling flat directories do not block each other.
-
-| Option | Behavior |
-|---|---|
-| `-T 30s` | Wait up to 30 seconds for a write lock |
-| `-T 0` | Wait until the lock is available; default |
-| `-N` | Try once; exit immediately if another writer holds the lock |
-
-A failed lock attempt exits `4`. Combining `-N` with a nonzero `-T` exits `2`.
-Use only the lock options accepted by the command; read-only commands do not accept them.
+Workspace lifecycle commands use `.sow/workspace.lock`, and repository writes use
+`.sow/repo-locks/<repo>.lock`. A command that needs both acquires the workspace lock first.
+Plain `create` and `prune` lock their target directory and release the parent lock right after
+binding it, so sibling flat directories do not block each other.
 
 <span id="fail-closed-path-safety" data-td-print-local></span>
 
-## Filesystem requirements
+### Filesystem requirements {#filesystem-requirements}
 
-Use a local POSIX filesystem with advisory locks, `fsync`, and atomic rename. On macOS,
-use APFS. Keep public files and private staging on the same filesystem. SOW rejects symlinked
-control paths, unexpected file types, and path escapes. It checks file identity before
-replacing or removing controlled objects. Do not place a workspace on a network filesystem.
-
-Repository and Dist names use `[a-z0-9][a-z0-9._-]*`; [Repository layout](/docs/reference/layout/) lists reserved names. For script responses to interruption, lock
-contention, or integrity errors, see [Exit codes](/docs/reference/exit-codes/).
+The ordering above relies on advisory locks, `fsync`, and atomic rename, so use a local POSIX
+filesystem that provides them; on macOS, use APFS. Do not place a workspace on a network
+filesystem. Keep public files and private staging on the same filesystem. SOW rejects
+symlinked control paths, unexpected file types, and path escapes, and checks file identity
+before it replaces or removes a controlled object.
 
 <span id="next" data-td-print-local></span>

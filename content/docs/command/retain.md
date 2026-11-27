@@ -1,7 +1,7 @@
 ---
 title: "sow retain"
 linkTitle: "retain"
-description: "Keep or release the package files needed by a Generation."
+description: "Keep the package files and manifest of a Generation so local GC cannot reclaim them, or release them again."
 categories: [Command]
 tags: [cli, retention, generation]
 url: "/docs/command/retain/"
@@ -9,7 +9,12 @@ weight: 1600
 icon: fa-solid fa-box-archive
 ---
 
-`sow retain` protects the package files needed by a selected Generation from local GC. Add the current Built Generation before a later build replaces it. Retention preserves package files and a frozen manifest; it does not restore or publish an older repository view.
+Each build replaces the current Generation, and once nothing else refers to them,
+[`sow gc`](/docs/command/gc/) may delete packages that only the old Generation used. `sow retain`
+marks a Generation to keep: it verifies the Generation, saves a frozen copy of its manifest and
+metadata references in private state, and makes local GC keep every package file it needs. The
+packages stay in the shared pool, so retention copies nothing. It does not restore or publish the
+old view; it keeps the bytes and the record of what that Generation contained.
 
 ## Synopsis
 
@@ -19,22 +24,40 @@ sow retain ls             [-C|--workdir DIR] [-r|--repo NAME] [--json]
 sow retain rm GENERATION  [-C|--workdir DIR] [-r|--repo NAME] [-T|--timeout DUR | -N|--no-wait] [--json]
 ```
 
-`GENERATION` must be a decimal integer greater than zero.
+`GENERATION` is a decimal integer greater than zero.
+
+## Options
+
+| Flag | Commands | Meaning |
+|---|---|---|
+| `-C, --workdir DIR` | all | [Workspace discovery](/docs/command/#workspace-discovery) start directory |
+| `-r, --repo NAME` | all | Select a Repository ([selection rules](/docs/command/#repository-selection)) |
+| `-T, --timeout DUR` | `add`, `rm` | Maximum [lock](/docs/command/#locking) wait; `0` (default) waits indefinitely |
+| `-N, --no-wait` | `add`, `rm` | Fail immediately when the lock is held |
+| `--json` | all | Output JSON |
+{.wide .expand}
 
 ## retain add
 
-Pass the current Built Generation number. SOW verifies the Generation, saves its manifest, and records that GC must keep its package files. Add this record before building a newer Generation.
+`retain add` accepts only the current Built Generation, so run it right after the build you want to
+keep and before the next build replaces it. Take the number from `sow status` or the build output:
 
 ```console
 sow retain add 12 -r pgsql
 retained generation 00000000000000000012: /srv/sow/.sow/pgsql/retained/00000000000000000012
 ```
 
-Adding the same Generation again changes nothing if its retained record still passes verification.
+Any other Generation is rejected with exit `6`:
+
+```console
+sow retain add 5
+operation rejected: managed: operation rejected: retained/v1 add requires the current Built Generation
+```
+
+Adding the same Generation again changes nothing, provided its retained record still passes
+verification.
 
 ## retain ls
-
-`sow retain ls` lists retained records for the Repository.
 
 ```console
 sow retain ls -r pgsql
@@ -46,18 +69,30 @@ An empty list is a successful result.
 
 ## retain rm
 
-`sow retain rm` removes the retention record for a Generation:
+`retain rm` releases a Generation by removing its retained record:
 
 ```console
 sow retain rm 12 -r pgsql
 removed retained generation 00000000000000000012
 ```
 
-It does not delete package bytes. Removing a Generation that is not retained is an idempotent no-op.
-Before deleting a retention record, SOW writes a removal plan (`.sow/<repo>/stage/retain-remove-<GENERATION>.plan.json`) and moves the record to a removal tombstone (`.sow/<repo>/stage/retain-remove-<GENERATION>`). If an interruption occurs before the removal finishes, rerunning `retain rm` or running local [`sow gc`](/docs/command/gc/) replays the tombstone cleanly (`sow check` surfaces unfinished removal stages in its `retained` layer).
-A later local [`sow gc`](/docs/command/gc/) can reclaim these packages when no other state or operation needs them.
+It deletes no package files. A later local [`sow gc`](/docs/command/gc/) reclaims them once no other
+record or operation needs them. Removing a Generation that is not retained is a no-op that succeeds.
 
-If a retained record is damaged, `retain rm`, `retain ls`, local `gc`, and `check` report the error. The `retained` layer in `check` identifies the affected Generation. To discard that damaged record:
+## Details
+
+### Interrupted removal
+
+Before deleting a record, SOW writes a removal plan
+(`.sow/<repo>/stage/retain-remove-<GENERATION>.plan.json`) and moves the record to a tombstone
+(`.sow/<repo>/stage/retain-remove-<GENERATION>`). If the removal stops halfway, rerun `retain rm`
+or run local `sow gc`; either replays the tombstone and finishes the job. Until then, the `retained`
+layer of `sow check` reports the unfinished removal.
+
+### Damaged records
+
+If a retained record is damaged, `retain rm`, `retain ls`, local `gc`, and `check` report an error,
+and the `retained` layer of `check` names the Generation. To discard the damaged record:
 
 1. Stop Workspace writers.
 2. Move `.sow/<repo>/retained/<GENERATION>` to a backup location outside the Workspace.
@@ -65,22 +100,11 @@ If a retained record is damaged, `retain rm`, `retain ls`, local `gc`, and `chec
 
 Moving the record also removes its protection against GC.
 
-## Options
-
-| Flag | Commands | Meaning |
-|---|---|---|
-| `-C, --workdir DIR` | all | Workspace discovery start directory |
-| `-r, --repo NAME` | all | Select a Repository |
-| `-T, --timeout DUR` | `add`, `rm` | Maximum write-lock wait |
-| `-N, --no-wait` | `add`, `rm` | Fail immediately when locked |
-| `--json` | all | Output JSON |
-{.wide .expand}
-
 ## Exit behavior
 
 | Code | Trigger |
 |---|---|
-| `0` | Requested operation completed, including an empty list |
+| `0` | Operation completed, including an empty list or a no-op |
 | `1` | Filesystem or runtime I/O failure |
 | `2` | Invalid Generation syntax, discovery error, or implicit Repository selection is ambiguous |
 | `4` | Write lock unavailable for `add` or `rm` |
@@ -90,6 +114,6 @@ Moving the record also removes its protection against GC.
 
 ## See also
 
-- [`sow gc`](/docs/command/gc/) — reclaim packages that no retained state needs
-- [`sow changes`](/docs/command/changes/) — inspect a Built Generation delta
-- [Repository Layout](/docs/reference/layout/) — private retained-record location
+- [`sow gc`](/docs/command/gc/) — reclaim packages that no retained Generation needs
+- [`sow changes`](/docs/command/changes/) — compare a Generation with an earlier one
+- [Repository Layout](/docs/reference/layout/) — where retained records live

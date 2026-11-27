@@ -1,7 +1,7 @@
 ---
 title: "sow gc"
 linkTitle: "gc"
-description: "Reclaim unused local packages or maintain a publication target."
+description: "Reclaim local package files nothing needs any more, and delete superseded target files once client caches have expired."
 categories: [Command]
 tags: [cli, gc, retention, publish]
 url: "/docs/command/gc/"
@@ -9,7 +9,11 @@ weight: 1700
 icon: fa-solid fa-recycle
 ---
 
-Run `sow gc` to reclaim unused local package files. For an R2 target, `sow gc TARGET` records eligible objects and `sow gc TARGET --delete` removes those that still qualify.
+SOW never deletes a file the moment it stops being current. Old packages stay in the local pool
+while a build, a retained Generation, a publication, or a recovery record still needs them, and
+superseded files stay on a target until client caches have expired. `sow gc` removes what nothing
+needs any more: without arguments it collects the local package pool; with `TARGET` it cleans up
+that publication target.
 
 ## Synopsis
 
@@ -18,73 +22,135 @@ sow gc          [-C|--workdir DIR] [-r|--repo NAME] [-T|--timeout DUR | -N|--no-
 sow gc TARGET [--delete] [-C|--workdir DIR]         [-T|--timeout DUR | -N|--no-wait] [--json] [--passfile PATH]
 ```
 
-`--passfile` supplies signing credentials when recovering an interrupted local mutation. Collection itself does not sign files. See [Password files](/docs/reference/config/#passfile) for source selection and format.
+`sow help gc` prints both forms as one line, `sow gc [TARGET [--delete]] ...`.
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a Repository for local GC only | selection rules |
-| `--delete` | Allow physical deletion on an R2 target, including resuming an interrupted deletion | false |
-| `-T, --timeout DUR` | Maximum Repository-lock wait; `0` waits indefinitely | `0` |
+| `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
+| `-r, --repo NAME` | Repository for local GC; a target already names its Repository | [selection rules](/docs/command/#repository-selection) |
+| `--delete` | Delete eligible objects on an R2 target, or resume an interrupted R2 deletion | false |
+| `-T, --timeout DUR` | Maximum [lock](/docs/command/#locking) wait; `0` waits indefinitely | `0` |
 | `-N, --no-wait` | Fail immediately when the lock is held | false |
-| `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
+| `--passfile PATH` | Signing password file, needed only if SOW must first recover an interrupted local operation ([Password files](/docs/reference/config/#passfile)) | — |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-`gc TARGET -r NAME` is a usage error because the target already binds a Repository. Passing `--delete` without `TARGET` is also a usage error. Neither mode accepts `--dist`.
+`gc TARGET -r NAME` and `--delete` without `TARGET` are usage errors (exit `2`). Neither form
+accepts `--dist`.
 
 ## Local GC
 
-Run local GC after the Repository has a completed, clean build. If it is dirty, run `sow build` first. GC deletes a pool package only when none of these records references it:
+Local GC deletes pool files that no record refers to. A package is kept while any of these needs it:
 
-- current Desired or Built membership, or prior Built membership kept for older clients;
-- explicit [`retain`](/docs/command/retain/) records;
-- recovery and non-terminal Operation state;
-- publication records;
+- current Desired or Built membership, or the previous Built membership kept for clients that still
+  hold the old indexes;
+- an explicit [`retain`](/docs/command/retain/) record;
+- recovery records and unfinished Operations;
+- publication records: attempts in progress and publications that target GC has not finished with;
 - active maintenance work.
 
-SOW first replays any interrupted `retain-remove-*` tombstones, then journals the operation and persists a local GC plan (`.sow/<repo>/recovery/<operation-id>/plan.json`) before unlinking pool payloads. Large unreachable backlogs execute in bounded batches below the 64 MiB plan limit. If an interruption occurs after some files are deleted, a subsequent recovery replays the recorded plan, verifies that every active current, previous, and retained Generation pointer is withdrawn before retiring a Generation, and completes the new Generation. When payloads are removed, the Repository advances to a new Generation. When nothing is eligible, the command is an idempotent no-op.
+Run it on a clean Repository whose last build completed. A dirty Repository, packages waiting in the
+pending area, or an unfinished Operation make it exit `5`; run `sow build` first.
 
 ```console
-sow gc -r pgsql
-local gc pgsql: generation=00000000000000000013 objects=4 bytes=1834200
+sow gc
+local gc demo: generation=00000000000000000006 objects=1 bytes=19776
+sow gc
+local gc demo: no unreachable payloads (noop)
 ```
 
-## Target GC
+`objects` and `bytes` count the package files removed. `pool/` is part of the served tree, so
+removing files from it advances the Repository to a new Generation. When nothing is eligible, the
+command changes nothing.
 
-Target GC waits for the target's configured cache grace period (`max_cache_ttl` directly for new grace records in SOW 0.9.0; existing later deadlines remain effective) and checks which objects are still needed:
+## Target GC {#target-gc}
+
+### Cache grace
+
+A client or CDN may keep an old `repomd.xml` or `InRelease` for up to the target's `max_cache_ttl`,
+and it keeps fetching the files that old entry point lists. Deleting those files too early turns a
+routine update into 404s. So every successful [`publish`](/docs/command/publish/) records a grace
+deadline for the files it superseded: the time the publication was verified plus `max_cache_ttl`,
+but never earlier than a deadline already recorded for that target.
+
+Target GC acts only on publications whose deadline has passed. Even then it deletes only objects that
+neither the target's current Generation nor any publication still in grace refers to. With
+`max_cache_ttl: 0s`, a publication adds no grace of its own, so the files it superseded can be
+deleted at the next target GC.
+
+> [!NOTE]
+> Upgrading a target configured with `max_cache_ttl: 0s`? Read the
+> [upgrade guide](/docs/start/install/#upgrade-to-090) first: grace periods recorded from 0.9.0 on
+> follow `max_cache_ttl` directly, while deadlines recorded earlier stay in force.
+
+### What each provider does
 
 | Provider | Behavior |
 |---|---|
-| `filesystem` | After the grace period, conditionally delete eligible objects, verify that their public URLs are absent, and record the result |
-| `r2` | Save a candidate report by default. Pass `--delete` to reclaim eligible objects after grace |
+| `filesystem` | After grace, conditionally deletes eligible files, confirms that their public URLs no longer serve them, and records the result |
+| `r2` | Saves a candidate report by default and deletes nothing. With `--delete`, deletes the objects that are eligible after grace |
 {.wide .expand}
 
-For `filesystem` targets, SOW scopes the prospective target path check so sibling targets that share a parent directory (such as `/srv/www/pgsql` and `/srv/www/pigsty`) do not block each other.
-
-Use a target prefix written exclusively by this workspace. R2 deletion can follow a candidate report or run directly. SOW rechecks protected publications and each object's size, SHA-256 metadata, and ETag before calling `DeleteObject`. The identity check and delete are separate storage requests. SOW then verifies storage absence and a public HTTP 404 or 410 and records a causal-epoch deletion receipt. If the run stops partway through, rerun `sow gc TARGET --delete`; running without `--delete` rejects an unfinished conditional-delete report with exit `6`.
+R2 deletion can follow a report you reviewed, or run directly. Before each `DeleteObject`, SOW rechecks
+the protected publications and the object's size, SHA-256 metadata, and ETag. It then confirms that
+the object is gone from storage and that the public URL returns HTTP 404 or 410, and records a
+deletion receipt tied to the publication that superseded the object. Use a target prefix that only
+this Workspace writes.
 
 ```console
-sow gc prod
-target gc pgsql/prod (filesystem): phase=done candidates=14 deleted=8 retained=6 pending=0
+sow gc local
+target gc demo/local (filesystem): phase=done candidates=3 deleted=3 retained=0 pending=0
+sow gc local
+target gc demo/local: no due maintenance (noop)
 ```
 
-A no-op means no maintenance is due.
+| Field | Meaning |
+|---|---|
+| `candidates` | Objects found eligible in this run |
+| `deleted` | Objects deleted and confirmed absent |
+| `retained` | R2 candidates recorded in a report without `--delete` |
+| `pending` | Publications whose grace deadline has not passed yet |
+{.wide .expand}
+
+When every recorded publication is still in grace, the text output also reads `no due maintenance
+(noop)`; `--json` shows `"phase": "pending_grace"` and the `pending_grace` count.
+
+## Details
+
+### Interrupted GC
+
+- **Local GC** first replays any interrupted `retain-remove-*` tombstones, then journals the
+  operation and saves its plan to `.sow/<repo>/recovery/<operation-id>/plan.json` before deleting
+  pool files. A large backlog runs in batches that keep each plan under 64 MiB. If the run stops
+  after deleting some files, the next run replays the saved plan and completes the new Generation.
+- **R2 deletion**: rerun `sow gc TARGET --delete`. Without `--delete`, target GC refuses to touch
+  an unfinished deletion report and exits `5`.
+- The R2 identity check and the delete are separate storage requests, not one atomic operation.
+
+### Other preconditions
+
+- Target GC refuses (exit `5`) while a publication attempt on that target is in progress; finish it
+  with `sow publish TARGET` or abandon it with `--abort`.
+- Filesystem target paths are checked as for
+  [`publish`](/docs/command/publish/#filesystem-target-paths): sibling targets that share a parent
+  directory, such as `/srv/www/pgsql` and `/srv/www/pigsty`, do not block each other.
+- Both forms first finish any interrupted local operation in the Repository; pass `--passfile` if that
+  recovery must re-sign metadata. Collection itself signs nothing.
 
 ## Exit behavior
 
 | Code | Trigger |
 |---|---|
-| `0` | GC completed or nothing was eligible |
+| `0` | GC completed, or nothing was eligible |
 | `1` | Filesystem, provider, network, or runtime failure |
-| `2` | Usage, Workspace discovery, invalid `sow.yml`, or implicit Repository ambiguity |
+| `2` | Usage error, Workspace discovery error, invalid `sow.yml`, or implicit Repository ambiguity |
 | `4` | Repository write lock unavailable |
-| `5` | Recovery, state, receipt, or manifest evidence is inconsistent |
-| `6` | Explicit Repository/target is not configured or safe, or deletion is rejected by a safety precondition |
+| `5` | Local GC preconditions not met, a publication or deletion must be finished first, or recovery, state, receipt, or manifest evidence is inconsistent |
+| `6` | Explicit Repository or target is not configured or not safe, or a safety precondition rejects the deletion |
 {.wide .expand}
 
 ## See also
 
-- [`sow retain`](/docs/command/retain/) — protect package files from local GC
-- [`sow publish`](/docs/command/publish/) — create target checkpoints and receipts
+- [`sow retain`](/docs/command/retain/) — protect a Generation's package files from local GC
+- [`sow publish`](/docs/command/publish/) — create target checkpoints and grace deadlines
 - [Publication Model](/blog/design/publication/) — provider guarantees and cache grace

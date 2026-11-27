@@ -1,7 +1,7 @@
 ---
 title: "包池与元数据视图"
 linkTitle: "包池与视图"
-description: "在 RPM 与 APT 视图间共用包文件，导出独立 RPM 仓库，并交付完整仓库。"
+description: "Managed 仓库如何让每个包只存一份，同时为每个 Dist、每种架构提供各自的索引，以及这对对外服务、复制和 dnf reposync 意味着什么。"
 categories: [Feature]
 tags: [pool, dist, rpm, deb]
 url: "/zh/docs/feature/views/"
@@ -11,15 +11,36 @@ icon: fa-solid fa-layer-group
 
 <span id="不变式" data-td-print-local></span>
 
-Managed 仓库将每个包对象保存在 `pool/` 中。Dist 和架构视图只包含引用这些包字节的索引。
+同一个包经常要出现在好几个地方。一个发给 el8 和 el9、同时覆盖 x86_64 与 aarch64 的 `noarch` 工具包，
+在传统目录结构里要放进四个架构目录。每处复制一份，存储和上传量都成倍增长；一旦只替换了其中一份，各份副本就开始走样。
 
-```text
-<repo>/pool/                              包文件
-<repo>/dists/<rpm-dist>/<arch>/repodata/   RPM 元数据
-<repo>/dists/<deb-dist>/main/binary-*/     APT 元数据
+Managed 仓库把每个包只在 `pool/` 下存一份，以文件内容的 SHA-256 标识。Dist 和架构视图只包含元数据：索引条目全部指回包池。
+把一个包加入另一个 Dist，写入的只是索引条目，而不是又一份文件；所以包池只随不同的包增长，发布时每个包也只上传一次。
+
+```mermaid
+flowchart LR
+  subgraph dists["dists/ — 只有元数据"]
+    v1["el9/x86_64/repodata"]
+    v2["el9/aarch64/repodata"]
+    v3["el8/x86_64/repodata"]
+    v4["el8/aarch64/repodata"]
+  end
+  pkg["pool/e/epel-release/<br/>epel-release-7-5.noarch.rpm"]
+  v1 --> pkg
+  v2 --> pkg
+  v3 --> pkg
+  v4 --> pkg
 ```
 
-存储范围是一个仓库。同一个包放入其他仓库或发布目标后，分别占用相应仓库或目标的命名空间。
+包池里已经有的包，`sow add` 会报告为 `reused`，不会再存一份：
+
+```console
+sow add /srv/incoming/epel-release-7-5.noarch.rpm -r demo -d el8
+add repository=demo operation=2410550866181340919 accepted=1 failed=0 memberships=+1/-0 revision=2 generation=4 dirty=false
+item input="/srv/incoming/epel-release-7-5.noarch.rpm" status=reused format=rpm coordinate="epel-release-0:7-5.noarch" sha256:d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab dists=el8:accepted
+```
+
+包池属于单个仓库。另一个仓库或者某个发布目标，会各自保存一份该包。包池路径的命名规则见[仓库布局](/zh/docs/reference/layout/#package-pool)。
 
 <span id="构建完成的-repository" data-td-print-local></span>
 <span id="rpm-view-使用计算出的父级相对-href" data-td-print-local></span>
@@ -29,13 +50,13 @@ Managed 仓库将每个包对象保存在 `pool/` 中。Dist 和架构视图只�
 
 ## RPM 视图 {#rpm-views}
 
-RPM Dist 为每个配置架构生成一个元数据目录：
+RPM Dist 为每个配置的架构生成一个元数据目录：
 
 ```filetree
 demo/
 ├── pool/
-│   ├── e/example/example-1.0-1.x86_64.rpm
-│   └── d/demo-data/demo-data-1.0-1.noarch.rpm
+│   ├── c/centos-release/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm
+│   └── e/epel-release/epel-release-7-5.noarch.rpm
 └── dists/el9/
     ├── x86_64/repodata/
     │   ├── <sha256>-primary.xml.gz
@@ -46,17 +67,15 @@ demo/
         └── ...
 ```
 
-`x86_64` 视图包含 `x86_64` 和 `noarch` 包，`aarch64` 视图包含 `aarch64` 和 `noarch` 包。
-两个视图引用同一份 `noarch` 文件。
-
-包位置相对于架构目录：
+`x86_64` 视图列出 `x86_64` 和 `noarch` 包，`aarch64` 视图列出 `aarch64` 和 `noarch` 包，两者引用的是同一份 `noarch` 文件。
+包的位置相对于架构目录，所以要一路回到仓库根：
 
 ```xml
-<location href="../../../pool/d/demo-data/demo-data-1.0-1.noarch.rpm"/>
+<location href="../../../pool/e/epel-release/epel-release-7-5.noarch.rpm"/>
 ```
 
-客户端指向 `dists/el9/x86_64/`，服务端提供完整 `demo/` 目录，使相对包路径可以解析。
-`sow check` 检查索引路径没有逃出仓库，并指向预期包对象。
+YUM 客户端以架构目录作为 base URL，例如 `baseurl=https://repo.example.com/demo/dists/el9/$basearch/`。
+`sow check` 会检查每个索引位置都没有跑出仓库，并且指向预期的包对象。
 
 <span id="apt-view" data-td-print-local></span>
 <span id="apt-视图" data-td-print-local></span>
@@ -66,49 +85,68 @@ demo/
 APT 索引使用相对于仓库根的路径：
 
 ```text
-Filename: pool/e/example/example_1.0-1_amd64.deb
+Filename: pool/libp/libpqtypes/libpqtypes0_1.5.1-9.pgdg22.04+1_arm64.deb
 ```
 
-每个配置架构在 `dists/<dist>/main/binary-<arch>/` 下有 `Packages`、`Packages.gz`
-和 SHA-256 by-hash 条目。Dist 根包含 `Release`，已签名时还有 `InRelease`、`Release.gpg`。
+每个配置的架构在 `dists/<dist>/main/binary-<arch>/` 下有 `Packages`、`Packages.gz` 和 SHA-256 by-hash 条目。
+Dist 根目录放 `Release`，配置了元数据签名时还有 `InRelease` 和 `Release.gpg`。
+因此 APT 源的 `URIs` 写仓库根，suite 写 Dist 名称。
 
-`all` 包出现在每个适用架构索引中，包体仍只有一份包池对象。
-SOW 不生成每视图包副本，也不生成每架构 `Release` 文件。
-
-<span id="普通客户端与-reposync-是两份契约" data-td-print-local></span>
-<span id="为-dnf-reposync-导出" data-td-print-local></span>
-
-## 为 `dnf reposync` 导出 {#export-for-dnf-reposync}
-
-默认 `dnf reposync` 会拒绝越过其单仓库下载目录的 Managed RPM 路径。
-此工作流可使用独立仓库导出：
-
-RPM Dist 必须属于当前构建快照且处于干净状态。即使后续构建只更新了其他 Dist，只要该 RPM Dist 状态干净，也可以直接导出，因为 SOW 会把未变更的视图沿用到当前构建快照中。运行前先检查[导出前提](/zh/docs/command/export/)。
-
-```bash
-sow export rpm-leaf el9 x86_64 /srv/exports/el9-x86_64 -r demo
-```
-
-导出包含本地包路径、独立 repodata、清单和 `.sow-export.json` 完成标记。
-目标目录应位于仓库和所有已配置 filesystem 发布目标的预期路径（`endpoint + prefix`）之外。
-
-> [!WARNING]
-> 默认复制文件。`--hardlink` 要求同一文件系统，使导出包与源包共用 inode，因此应保持导出文件只读。导出不会创建 Dist 成员或保留构建快照，也不是 `sow publish` 的输入。
+架构为 `all` 的包出现在每个适用的架构索引中，文件本身仍然只是包池里的一个对象。SOW 不为视图复制包，也不生成按架构划分的 `Release` 文件。
 
 <span id="复制与发布" data-td-print-local></span>
 <span id="交付完整仓库" data-td-print-local></span>
 
 ## 交付完整仓库 {#deliver-the-complete-repository}
 
-在线更新使用已配置的发布目标。删除某个 Dist 或架构后，先运行覆盖整库的 `sow build -r REPO` 再发布，使当前构建快照覆盖完整仓库并允许 `sow publish` 安全撤下远端已移除的入口指针。需要其他传输方式时，先将完整、已稳定的
-`pool/ + dists/` 复制到单独暂存目录，检查副本后再切换上线。缓存中的索引所引用的包 URL
-应保持可访问，直到缓存过期。完整传输流程见[对外服务](/zh/docs/tutorial/serving/)。
-只复制某个 RPM 架构目录，会使包路径无法解析。
+共享包池只带来一条规矩：客户端必须能按磁盘上相同的相对位置访问到 `pool/` 和 `dists/`。
+RPM 的位置从架构目录往上走，APT 的 `Filename` 从仓库根开始算，所以只提供或只复制 `dists/el9/x86_64/`，甚至只复制 `dists/`，
+所有包都会下载失败。要对外提供仓库目录本身，这里是 `demo/`，复制时也整个复制。
 
-`sow changes 0` 在 `pool/` 下列出每个包一次，再列元数据和客户端入口。
-它描述本地文件；目标进度与缓存处理由 `sow publish` 管理。
+在线更新使用已配置的发布目标。`sow publish` 先上传软件包和不可变元数据，再切换客户端入口，旧文件的缓存宽限期也由它处理；
+见[服务与发布](/zh/docs/tutorial/serving/)。
 
-继续阅读[仓库布局](/zh/docs/reference/layout/)、
-[对外服务](/zh/docs/tutorial/serving/)和 [`export`](/zh/docs/command/export/)。
+用其他方式传输时，把完整、已稳定的 `pool/` 和 `dists/` 复制到一个新的暂存目录，核对副本，再整体切换上线。
+缓存中的索引所引用的包 URL 要一直可访问，直到这些缓存过期。`sow changes 0` 会列出当前构建的每个文件，包池里的每个包只列一次，
+然后是元数据，最后是客户端入口，正好可以作为核对用的清单。完整流程见[交付到隔离主机](/zh/docs/tutorial/serving/#deliver-to-an-isolated-host)。
+
+要移除某个目标已经发布过的 Dist 或架构，必须先下线该目标；见[移除已发布视图](/zh/docs/command/publish/#removing-a-published-view)。
+
+<span id="普通客户端与-reposync-是两份契约" data-td-print-local></span>
+<span id="为-dnf-reposync-导出" data-td-print-local></span>
+
+## 为 `dnf reposync` 导出 {#export-for-dnf-reposync}
+
+`dnf` 和 `apt` 能顺利跟随这些相对路径，但默认的 `dnf reposync` 不行：它把下载限制在每个仓库各自的目录里，拒绝任何往上跳出该目录的位置。
+这种场景用 `sow export rpm-leaf` 为某个 RPM 视图写出一份独立副本，带有自己的 `pool/`，索引使用本地路径。目标目录的父目录必须事先存在：
+
+```bash
+mkdir -p /srv/exports
+sow export rpm-leaf el9 x86_64 /srv/exports/el9-x86_64 -r demo
+```
+
+```console
+exported RPM leaf el9/x86_64 generation=00000000000000000005 method=copy packages=2 to /srv/exports/el9-x86_64
+```
+
+```filetree
+/srv/exports/el9-x86_64/
+├── .sow-export.json   # 完成标记与来源信息
+├── manifest.tsv
+├── pool/
+│   ├── c/centos-release/centos-release-7-2.1511.el7.centos.2.10.x86_64.rpm
+│   └── e/epel-release/epel-release-7-5.noarch.rpm
+└── repodata/          # 位置形如 pool/e/epel-release/epel-release-7-5.noarch.rpm
+```
+
+仓库必须处于干净状态，已有完成的构建快照，并且没有未完成的操作。某个 RPM Dist 的最近一次构建即使早于当前构建快照，也照样可以导出，
+因为 SOW 会把没有变化的视图沿用到每个新的构建快照中。目标目录必须不存在或为空，并且位于仓库、私有状态
+以及所有已配置 filesystem 目标的预期根目录（`endpoint + prefix`）之外。全部前提条件与退出码见 [`sow export`](/zh/docs/command/export/)。
+
+> [!WARNING]
+> 导出默认复制文件。`--hardlink` 要求在同一文件系统上，导出的包会与源包共用 inode，因此要保持这些文件只读。
+> 导出是一份独立的交付产物：它不会创建 Dist 成员关系或保留的构建快照，不会让源包免于 `gc` 回收，也不能作为 `sow publish` 的输入。
 
 <span id="继续阅读" data-td-print-local></span>
+
+文中提到的全部路径见[仓库布局](/zh/docs/reference/layout/)。

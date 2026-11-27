@@ -1,7 +1,7 @@
 ---
 title: "sow repo"
 linkTitle: "repo"
-description: "Create, list, inspect, migrate, and remove Repositories."
+description: "Create, list, inspect, migrate, and remove Repositories, the units that own a package pool, its indexes, and its history."
 categories: [Command]
 tags: [cli, repository, managed]
 url: "/docs/command/repo/"
@@ -10,7 +10,12 @@ weight: 400
 icon: fa-solid fa-box-archive
 ---
 
-`sow repo` creates, lists, inspects, upgrades, and removes Repositories. Each Repository stores its packages in `pool/` and its indexes in `dists/`. Packages are shared among Dists in the same Repository.
+A Repository is one directory tree in the workspace with its own package pool (`pool/`),
+indexes (`dists/`), database, and build history. Its Dists share the pool, so a package used by
+several Dists is stored once. `sow repo` creates, lists, inspects, upgrades, and removes
+Repositories. Put packages in separate Repositories when they need separate signing, deletion
+protection, or publication targets; otherwise add Dists to one Repository with
+[`sow dist`](/docs/command/dist/).
 
 ## Synopsis
 
@@ -22,23 +27,45 @@ sow repo migrate [NAME] [--abort] [-j N] [-C DIR] [-r NAME] [-T DUR | -N] [--jso
 sow repo rm NAME [-f|--force] [-C DIR] [-T DUR | -N] [--json] [--passfile PATH]
 ```
 
-`repo new`, `repo rm`, and `repo migrate` accept `--passfile PATH` for signing preflights, signing, or recovery of interrupted operations. Priority is CLI, per-key config, then `SOW_GPG_PASSFILE`. The other query subcommands on this page do not read password files. See [Password files](/docs/reference/config/#passfile).
+`repo new`, `repo migrate`, and `repo rm` accept [`--passfile`](/docs/command/#passfile) for
+signing checks, signing, or recovery of an interrupted operation. `repo ls` and `repo show` do not
+read password files.
+
+## Examples
+
+Create the Repositories for a two-tier layout:
+
+```bash
+sow repo new infra
+sow repo new pgsql
+```
+
+Create a Repository without waiting for a held lock:
+
+```bash
+sow repo new nightly -N
+```
+
+Print each Repository's name, state, and Generation:
+
+```bash
+sow repo ls --json | jq -r '.result.repositories[] | "\(.name)\t\(.status)\tgen=\(.generation)"'
+```
 
 ## Naming
 
-A Repository name must match `[a-z0-9][a-z0-9._-]*` and may not be `.`, `..`, `.sow`, `pool`,
-`dists`, or collide with a Workspace reserved file.
+A Repository name must match `[a-z0-9][a-z0-9._-]*`. It may not be `.`, `..`, `.sow`, `pool`, or
+`dists`, or collide with a reserved workspace file. SOW creates the Repository at
+`<workspace>/<NAME>/`.
 
 ```console
 sow repo new .sow
 operation rejected: managed: operation rejected: name ".sow" must match [a-z0-9][a-z0-9._-]*
 ```
 
-SOW creates each Repository at `<workspace>/<NAME>/`.
-
 ## sow repo ls
 
-Read-only listing of every Repository in the Workspace.
+Lists every Repository in the workspace. Read-only.
 
 ```console
 sow repo ls
@@ -53,13 +80,13 @@ pgsql	false	2	2	clean	0	0
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-`STATUS` is one of `clean`, `dirty`, `recovering` or `error`. See
-[Transactions & Recovery](/docs/feature/transactions/) for what each one implies for clients.
+`STATUS` is `clean`, `dirty`, `recovering`, or `error`.
+[Transactions & Recovery](/docs/feature/transactions/) explains what each means for clients.
 
 ## sow repo new
 
-`sow repo new` updates `sow.yml`, then creates `<workspace>/<NAME>/{pool,dists}`, the SQLite database and
-the private state directory. A new Repository is Generation 0 and clean.
+Adds the Repository to `sow.yml`, then creates `<workspace>/<NAME>/{pool,dists}`, its SQLite
+database, and its private state. A new Repository starts at Generation 0, clean.
 
 ```console
 sow repo new pigsty
@@ -75,15 +102,12 @@ created pigsty: path=/srv/repo/pigsty protected=false dists=0 generation=0 statu
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-Pass the new Repository name as `NAME`.
-
-Running it again on an existing Repository reports the current state without creating
-another Repository.
+Running it again for an existing Repository prints the current state and creates nothing.
 
 ## sow repo show
 
-Read-only detail for one Repository. With `NAME` omitted, the usual
-[Repository selection rules](/docs/command/#repository-selection) apply.
+Shows one Repository in detail. Read-only. Without `NAME`, the usual
+[Repository selection](/docs/command/#repository-selection) applies.
 
 ```console
 sow repo show pigsty
@@ -108,70 +132,18 @@ repository pigsty:
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-If you give both `NAME` and `-r`, use the same name:
+If you pass both `NAME` and `-r`, they must name the same Repository:
 
 ```console
 sow repo show demo -r empty
 operation rejected: repo show NAME "demo" and --repo "empty" select different repositories
 ```
 
-## sow repo migrate
-
-Use `repo migrate` to upgrade a 0.3 or 0.4 workspace to SOW 0.9.0.
-Workspaces on 0.5.0 through 0.8.0 already use the v13 schema. See the [upgrade guide](/docs/start/install/#upgrade-to-090).
-
-1. Stop Workspace writers.
-2. Back up the whole Workspace, preserving hard links.
-3. Migrate each configured Repository.
-4. Run `build` and `check` for each Repository.
-
-```bash
-rsync -aH /srv/sow/ /srv/sow.backup-before-0.9.0/
-sow repo migrate pigsty -C /srv/sow
-sow build -r pigsty -C /srv/sow
-sow check -r pigsty -C /srv/sow
-```
-
-Repeat the last three commands for each Repository. The migration reports `schema_from` and `schema_to`; a repeated migration reports `13 -> 13`. Schema v13 adds pool-path lookup indexes. Migration from v0.3 also applies the intervening state and publication repairs. When a C2 layout migration finishes, SOW binds the migration anchor to the newly migrated Generation so subsequent `build`, `add`, `check`, `gc`, and `repo rm` commands succeed without reporting an anchor mismatch.
-
-Writes require the current schema. Compatible read-only commands can inspect older state without upgrading it. After migration, use SOW 0.5 or later; restore the backup to return to the older schema.
-
-If a completed migration leaves stage files whose ownership cannot be proven, SOW 0.7.1 and later preserve them under `.sow/<repo>/abandoned/` and report the path.
-Rerun `sow repo migrate NAME` to recover this state and unblock local GC. Inspect the retained files before removing them.
-
-`--abort` abandons an unfinished layout plan before its commit decision. It does not undo a completed schema migration.
-For an earlier C2 transition, SOW checks the repository identity and available journal and database control records.
-Conflicting records stop the abort. A journal-bound plan also requires its recorded base manifest.
-
-An abort can complete before the first journal or base manifest was written, provided the trusted transition marker already exists.
-SOW keeps that marker so another `sow repo migrate NAME` can plan and resume the transition.
-After commit intent, SOW allows only forward recovery.
-
-SOW moves a nonempty temporary stage intact into `.sow/<repo>/abandoned/`.
-It reports retained paths or cleanup problems on stderr and in JSON `warnings`.
-A stage-cleanup warning does not prevent abandonment. Inspect the reported paths before removing files you no longer need.
-The public tree remains unchanged.
-
-A fresh development-era C2 repository still cannot start a migration.
-If an older abort already removed the trusted marker, restore a complete matching backup or import the original packages into a new workspace.
-
-| Flag | Description | Default |
-|---|---|---|
-| `-j, --jobs N` | Parallel verification/render workers | logical CPUs |
-| `--abort` | Abandon a maintenance attempt before its commit decision | false |
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select the repository when `NAME` is omitted | selection rules |
-| `-T, --timeout DUR` | Maximum lock wait; `0` waits indefinitely | `0` |
-| `-N, --no-wait` | Fail immediately when the lock is held | false |
-| `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
-| `--json` | Output JSON | false |
-{.wide .expand}
-
 ## sow repo rm
 
-`sow repo rm` removes a Repository, including its `sow.yml` entry, database, package files in `pool/`, indexes in `dists/`, and private state.
-
-Without `-f`, SOW removes only an empty Repository — no Dists, no Memberships, and no Package Objects:
+Removes a Repository completely: its `sow.yml` entry, database, package files in `pool/`, indexes
+in `dists/`, and private state. Without `-f`, only an empty Repository can be removed, one with no
+Dists, no Memberships, and no Package Objects:
 
 ```console
 sow repo rm infra
@@ -181,9 +153,7 @@ removed repository infra
 ```console
 sow repo rm pgsql
 operation rejected: managed: operation rejected: repository "pgsql" is not empty; use --force
-```
 
-```console
 sow repo rm pgsql -f
 removed repository pgsql
 ```
@@ -200,7 +170,7 @@ removed repository pgsql
 
 ### Force removal {#what--f-actually-downgrades}
 
-Use `-f` to remove a non-empty Repository. A protected Repository remains protected when you use `-f`.
+`-f` lifts only the emptiness check. It does not override `protected`.
 
 ## protected
 
@@ -211,35 +181,84 @@ sow repo rm alpha -f
 operation rejected: managed: operation rejected: repository "alpha" is protected
 ```
 
-To remove a protected Repository, set its `protected` value to `false` in `sow.yml`. Run [`sow config check`](/docs/command/config/), then retry the removal.
-
-`protected` applies only to Repository deletion. `add`, `rm`, `build`, and `dist rm` continue to work:
+To remove a protected Repository, set `protected: false` in `sow.yml`, run
+[`sow config check`](/docs/command/config/), and retry. Protection covers Repository deletion only;
+`add`, `rm`, `build`, and `dist rm` keep working:
 
 ```console
 sow dist rm el9 -r alpha -f
 removed dist el9 from alpha
 ```
 
-## Examples
+## sow repo migrate
 
-Create the Repositories for a two-tier layout:
+`repo migrate` brings a Repository's database and layout up to the current schema (v13) and
+resumes or abandons an unfinished layout transition. Only workspaces from early releases need it;
+the [upgrade guide](/docs/start/install/#upgrade-to-090) says which. Write commands refuse an
+unmigrated database (exit `6`), while compatible read-only commands can still inspect it.
 
-```bash
-sow repo new infra
-sow repo new pgsql
-```
-
-Create a Repository without waiting for a held lock:
-
-```bash
-sow repo new nightly -N
-```
-
-Print each Repository’s name, state, and Generation:
+1. Stop all workspace writers.
+2. Back up the whole workspace, preserving hard links.
+3. Migrate each configured Repository.
+4. Run `build` and `check` for each Repository.
+{.steps .td-steps-compact}
 
 ```bash
-sow repo ls --json | jq -r '.result.repositories[] | "\(.name)\t\(.status)\tgen=\(.generation)"'
+rsync -aH /srv/sow/ /srv/sow.backup-before-0.9.0/
+sow repo migrate pigsty -C /srv/sow
+sow build -r pigsty -C /srv/sow
+sow check -r pigsty -C /srv/sow
 ```
+
+Repeat the last three commands for each Repository. The result reports the layout and schema
+before and after (`schema_from` and `schema_to` in JSON); on a Repository that is already current
+it is a no-op:
+
+```console
+sow repo migrate pigsty -C /srv/sow
+migrated repository pigsty: single-payload-v1 -> single-payload-v1 schema=13->13 generation=00000000000000000007 phase=done complete=true
+```
+
+Migration also applies the state and publication repairs that older layouts need. After a C2
+layout migration, SOW binds the migration anchor to the newly migrated Generation, so later
+`build`, `add`, `check`, `gc`, and `repo rm` commands do not report an anchor mismatch. To return
+to a release that uses an older schema, restore the backup.
+
+If a completed migration leaves stage files whose ownership SOW cannot prove, it keeps them under
+`.sow/<repo>/abandoned/` and reports the path. Rerun `sow repo migrate NAME` to clear that state
+and unblock local GC, and inspect the retained files before you delete them.
+
+| Flag | Description | Default |
+|---|---|---|
+| `-j, --jobs N` | Parallel verification/render workers | logical CPUs |
+| `--abort` | Abandon a maintenance attempt before its commit decision | false |
+| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
+| `-r, --repo NAME` | Select the repository when `NAME` is omitted | selection rules |
+| `-T, --timeout DUR` | Maximum lock wait; `0` waits indefinitely | `0` |
+| `-N, --no-wait` | Fail immediately when the lock is held | false |
+| `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
+| `--json` | Output JSON | false |
+{.wide .expand}
+
+### Abandon a transition with --abort {#abort}
+
+`--abort` abandons an unfinished layout plan before its commit decision; once commit intent is
+recorded, only forward recovery is possible. It never undoes a completed schema migration, and
+the public tree stays unchanged. Without a resumable transition it fails with exit `6`.
+
+- For an earlier C2 transition, SOW checks the Repository identity and the journal and database
+  control records that exist. Conflicting records stop the abort, and a journal-bound plan also
+  needs its recorded base manifest.
+- An abort can complete before the first journal or base manifest was written, as long as the
+  trusted transition marker exists. SOW keeps that marker so a later `sow repo migrate NAME` can
+  plan and resume the transition.
+- A non-empty temporary stage is moved intact into `.sow/<repo>/abandoned/`. Retained paths and
+  cleanup problems are printed to stderr and listed in JSON `warnings`; a cleanup warning does not
+  prevent the abort. Inspect the reported paths before removing anything.
+
+A fresh development-era C2 Repository cannot start a migration. If a previous abort removed the
+trusted marker, restore a complete matching backup or import the original packages into a new
+workspace.
 
 ## Exit codes
 
@@ -247,10 +266,10 @@ sow repo ls --json | jq -r '.result.repositories[] | "\(.name)\t\(.status)\tgen=
 |---|---|
 | `0` | Listed, created, shown, migrated, abandoned a pre-commit transition, or removed; or `repo new` reported an existing Repository |
 | `1` | Runtime I/O error creating or removing the tree |
-| `2` | Usage error, Workspace not found, or an ambiguous Repository selection |
+| `2` | Usage error (including `-r` on `repo ls`, `repo new`, or `repo rm`), Workspace not found, or an ambiguous Repository selection |
 | `4` | Workspace lock held and `--no-wait` given or `--timeout` expired |
 | `5` | Integrity or recovery error in the Workspace journal |
-| `6` | Invalid name, unknown Repository, non-empty without `-f`, `protected`, or `NAME` conflicting with `-r` |
+| `6` | Invalid or reserved name, unknown Repository, non-empty without `-f`, `protected`, `NAME` conflicting with `-r`, unmigrated database for a write, or `--abort` with nothing to abandon |
 {.wide .expand}
 
 ## See also

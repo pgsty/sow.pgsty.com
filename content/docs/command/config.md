@@ -1,7 +1,7 @@
 ---
 title: "sow config"
 linkTitle: "config"
-description: "Validate sow.yml and inspect the effective configuration."
+description: "Validate sow.yml against the schema and existing state, and print the configuration SOW actually applies."
 categories: [Command]
 tags: [cli, config]
 url: "/docs/command/config/"
@@ -10,7 +10,11 @@ weight: 300
 icon: fa-solid fa-file-code
 ---
 
-Use `sow config check` after editing `sow.yml`. It validates the configuration, signing references, and compatibility with existing Repository state. Use `sow config show` to inspect resolved defaults and inherited settings. Both commands are read-only.
+Run `sow config check` after every edit to `sow.yml` and before the next build: it catches typos,
+invalid names, unusable signing keys, and changes that existing Repository state cannot accept,
+without touching anything. Run `sow config show` when you need to know what SOW will actually
+apply to a Repository or Dist, with every default and inherited value filled in. Both commands
+are read-only.
 
 ## Synopsis
 
@@ -19,13 +23,32 @@ sow config check [-C DIR] [--json] [--passfile PATH]
 sow config show [--all] [-C DIR] [-r NAME] [-d NAME]... [--json]
 ```
 
-`config check` accepts `--passfile PATH` for signing preflights. Priority is CLI, per-key config, then `SOW_GPG_PASSFILE`. `config show` does not read password files. See [Password files](/docs/reference/config/#passfile).
+`config check` accepts [`--passfile`](/docs/command/#passfile) for its signing checks.
+`config show` never reads password files and rejects the option.
+
+## Examples
+
+Validate before a build in CI:
+
+```bash
+sow config check -C /srv/repo || exit 1
+sow build -C /srv/repo -r pgsql
+```
+
+Compare the effective policy of two Dists:
+
+```bash
+sow config show -r pgsql -d el9 > /tmp/el9.yml
+sow config show -r pgsql -d el9-beta > /tmp/beta.yml
+diff -u /tmp/el9.yml /tmp/beta.yml
+```
 
 ## sow config check
 
-`sow config check` parses and validates the complete `sow.yml`: schema version, names, path collisions, the architecture
-permit list, Dist formats, membership policy and signing key references. It reports the Workspace it
-resolved and how much it validated.
+`config check` parses and validates the whole `sow.yml`: schema version, names, path collisions,
+the architecture list, Dist formats, membership policy, and signing key references. It also checks
+the configuration against existing Repository state, and reports the workspace it found and how
+much it validated:
 
 ```console
 sow config check
@@ -49,36 +72,38 @@ sow config check --json
 
 ### Strict field rejection
 
-Unknown keys produce a configuration error:
+An unknown key is an error, not a warning, so a misspelled policy field cannot be silently ignored:
 
 ```console
 sow config check
-configuration error: load config "/srv/repo/sow.yml": parse sow.yml: yaml: unmarshal errors:
-  line 8: field bogus_field not found in type config.DistConfig
+configuration error: load config "/srv/repo/sow.yml": parse sow.yml: yaml: construct errors: line 8: field bogus_field not found in type config.DistConfig
 ```
 
-Use `schema: sow/v3` for active workspaces (`config check`, `repo ls/show`, and `dist ls/show` also support read-only inspection on frozen `sow/v2` workspaces before migration):
+Active workspaces must use `schema: sow/v3`:
 
 ```console
 sow config check
 configuration error: load config "/srv/repo/sow.yml": config schema must be "sow/v3", got "invalid"
 ```
 
-Signing checks depend on the signer:
+A frozen `sow/v2` workspace can still be inspected before migration: `config check`, `repo ls`,
+`repo show`, `dist ls`, and `dist show` read it without changing it.
 
-- SOW unlocks metadata key files and checks them for signing suitability. External GPG
-  metadata keys also perform a small noninteractive signing probe.
-- Active RPM package signing checks the selected password file's format, `rpm`/GPG,
-  and secret-key availability. It does not sign a package or prove that the password
-  is correct. RPM macros can affect authentication; an actual package-signing call
-  and verification of its output are the final check.
+How far the signing check goes depends on the signer:
 
-Before removing an architecture from the Workspace list, remove its use from Dist
-configuration, membership, and Built state.
+- Metadata key files are unlocked and checked for signing suitability. An external GPG metadata
+  key also performs a small non-interactive signing probe.
+- For active RPM package signing, SOW checks the selected password file's format, `rpm`/GPG,
+  and that the secret key is available. It does not sign a package, so it cannot prove the
+  password is correct; RPM macros can also affect authentication. The first real package signing,
+  and verification of its output, is the final check.
+
+Removing an architecture from the workspace list fails while anything still uses it. Remove it
+from Dist configuration, membership, and Built state first.
 
 ## sow config show
 
-`sow config show` prints the effective configuration as YAML for the currently selected scope.
+`config show` prints the effective configuration of the selected scope as YAML:
 
 ```console
 sow config show
@@ -110,7 +135,7 @@ repos:
         exclude: []
 ```
 
-Compare that with the file on disk, which carries only what you wrote:
+The file on disk holds only what you wrote:
 
 ```console
 cat sow.yml
@@ -131,14 +156,15 @@ repos:
         format: deb
 ```
 
-`show` filled in `protected: false`, the inherited per-Dist `architectures`, `limit: 0` and an empty
-`exclude` list. Architectures use canonical family names: `x86_64` and `aarch64`. The corresponding DEB names are `amd64` and `arm64`.
+`show` filled in `protected: false`, each Dist's inherited `architectures`, `limit: 0`, and an empty
+`exclude` list. Architectures appear under their canonical family names, `x86_64` and `aarch64`;
+the corresponding DEB names are `amd64` and `arm64`.
 
 ### Options
 
 | Flag | Description | Default |
 |---|---|---|
-| `--all` | Expand defaults and normalized architectures across the whole Workspace | off |
+| `--all` | Show every Repository and Dist in the Workspace; ignores `-r` and `-d` | off |
 | `-C, --workdir DIR` | Workspace discovery start directory | current directory |
 | `-r, --repo NAME` | Select a repository | selection rules |
 | `-d, --dist NAME` | Select a distribution; repeatable | selection rules |
@@ -148,8 +174,8 @@ repos:
 
 ### Select configuration with -r and -d {#scope-projection-with--r-and--d}
 
-`-r` and `-d` narrow the output to the selected objects. This is the fast way to answer "what policy
-is actually in effect for this one Dist":
+`-r` and `-d` narrow the output to the selected objects, which is the quickest answer to "which
+policy applies to this Dist":
 
 ```console
 sow config show -r pigsty -d el9
@@ -174,29 +200,16 @@ repos:
         exclude: []
 ```
 
-Without `--all`, normal Repository selection applies. If the discovery start directory is inside a Dist, SOW selects that Dist unless you provide `-d`. Otherwise, SOW shows all Dists of the selected Repository. `--all` shows the entire Workspace and ignores `-r` and `-d`.
+Without `--all`, the normal [Repository selection](/docs/command/#repository-selection) applies,
+so a workspace with several Repositories needs `-r`. Inside a Dist directory SOW shows that Dist
+unless you pass `-d`; otherwise it shows every Dist of the selected Repository. `--all` shows the
+entire workspace and ignores `-r` and `-d`.
 
 ### Signing references {#secrets-are-never-printed}
 
-The output contains key references and resolved fingerprints. SOW omits private key contents and passphrases.
-Configured `passfile` paths remain visible. SOW does not add the `SOW_GPG_PASSFILE` runtime fallback to the displayed configuration.
-
-## Examples
-
-Validate before a build in CI:
-
-```bash
-sow config check -C /srv/repo || exit 1
-sow build -C /srv/repo -r pgsql
-```
-
-Diff effective policy across two Dists:
-
-```bash
-sow config show -r pgsql -d el9 > /tmp/el9.yml
-sow config show -r pgsql -d el9-beta > /tmp/beta.yml
-diff -u /tmp/el9.yml /tmp/beta.yml
-```
+The output shows key references and resolved fingerprints, never private key material or
+passphrases. Configured `passfile` paths are shown as written; the `SOW_GPG_PASSFILE` fallback is
+a runtime setting and does not appear.
 
 ## Exit codes
 
@@ -204,12 +217,10 @@ diff -u /tmp/el9.yml /tmp/beta.yml
 |---|---|
 | `0` | Configuration valid, or output printed |
 | `1` | Runtime or key-resolution failure |
-| `2` | Usage or discovery error, invalid YAML, unknown field, or unsupported schema |
+| `2` | Usage or discovery error, ambiguous selection, invalid YAML, unknown field, or unsupported schema |
 | `5` | Existing state, controlled paths, or recovery records are inconsistent |
 | `6` | Unknown selection, unusable signing configuration, or configuration incompatible with existing state |
 {.wide .expand}
-
-`config check` validates both the YAML file and its compatibility with existing Repository state.
 
 ## See also
 

@@ -1,7 +1,7 @@
 ---
 title: "上手"
 linkTitle: "上手"
-description: "安装 SOW、创建平面仓库，并理解 Managed 工作区模型。"
+description: "安装 SOW，五分钟把一个目录变成软件仓库，再搭建一个 Managed 工作区。"
 categories: [Start]
 tags: [install, plain, managed]
 url: "/zh/docs/start/"
@@ -9,15 +9,14 @@ weight: 100
 icon: fa-solid fa-rocket
 ---
 
-SOW 为 RPM 与 DEB 软件包生成 YUM 与 APT 静态仓库。安装 SOW 后，按需要选择管理方式：
+这一部分带你从零开始，得到一个 `dnf` 和 `apt` 能直接安装的软件仓库。SOW 只是一个可执行文件，不需要常驻服务，安装只要一分钟。
+装好以后，按你手头的情况选一条路：
 
-- **Plain 模式：** 执行 `sow create DIR` 为目录中的软件包生成索引，执行 `sow prune DIR` 就地清理旧版 RPM。
-- **Managed 模式：** 创建工作区，按 Dist 组织软件包、限制版本数、签署元数据并发布更新。
+- **手上有一个软件包目录**，想让它可以安装：跟着[快速上手](/zh/docs/start/quickstart/)走，一条命令，不用配置，大约五分钟。
+- **要维护一个长期变化的仓库**，覆盖多个发行版，或者需要签名与发布：跟着[第一个工作区](/zh/docs/start/workspace/)走，然后读[核心概念](/zh/docs/start/concepts/)。
 
-- [安装](/zh/docs/start/install/) — 安装发布归档、Linux 软件包，或从源码构建。
-- [快速上手](/zh/docs/start/quickstart/) — 创建平面仓库，并用本机客户端访问。
-- [第一个工作区](/zh/docs/start/workspace/) — 创建 RPM 与 DEB Dist，添加软件包并检查结果。
-- [核心概念](/zh/docs/start/concepts/) — 理解工作区、仓库、Dist 与构建快照的关系。
+- [安装](/zh/docs/start/install/) — 从 Pigsty 软件源、发布安装包、归档或源码安装。
+- [快速上手](/zh/docs/start/quickstart/) — 为一个 RPM/DEB 目录生成索引，并从中安装软件包。
+- [第一个工作区](/zh/docs/start/workspace/) — 搭建一个包含 RPM 与 DEB 两个发行版的 Managed 仓库。
+- [核心概念](/zh/docs/start/concepts/) — Plain 还是 Managed，以及工作区、Dist、构建快照背后的模型。
 {.cards}
-
-通过静态 HTTP 服务器或对象存储提供生成的文件。存储与签名要求见[安装说明](/zh/docs/start/install/#storage-and-optional-tools)。

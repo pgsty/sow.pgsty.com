@@ -1,7 +1,7 @@
 ---
 title: "Tutorials"
 linkTitle: "Tutorials"
-description: "Build, sign, serve, and update RPM and DEB repositories."
+description: "Find the walkthrough for your situation: a new YUM or APT repository, a createrepo_c migration, signing, serving, or a multi-channel repository."
 categories: [Tutorial]
 tags: [yum, apt, signing, publish]
 url: "/docs/tutorial/"
@@ -9,25 +9,53 @@ weight: 200
 icon: fa-solid fa-graduation-cap
 ---
 
-These tutorials cover repository creation, signing, publication, and updates. Start with [Installation](/docs/start/install/) if you have not installed SOW.
+Each tutorial is a complete procedure. It starts from package files or an existing
+repository and ends with a client installing a package from the result. Pick the one that
+matches what you have and what you need. If SOW is not installed yet, start with
+[Installation](/docs/start/install/).
 
 <span id="which-one-first" data-td-print-local></span>
 
-- [Migrate an Existing YUM Repository](/docs/tutorial/yum-migration/) — Replace the metadata generator for a flat RPM repository and prune superseded RPMs while preserving publication timestamps, signatures, and client caches.
-- [Build a YUM Repository](/docs/tutorial/yum-repo/) — Create RPM architecture views, filter packages, set version limits, and configure DNF.
-- [Build an APT Repository](/docs/tutorial/apt-repo/) — Create a DEB pool with by-hash indexes and configure an APT client.
-- [Sign Your Repository](/docs/tutorial/signing/) — Sign metadata and RPM packages, then configure clients to verify signatures.
-- [Serve Repositories](/docs/tutorial/serving/) — Publish to a filesystem target and serve it with Nginx.
-- [Build the pigsty-infra Repository](/docs/tutorial/infra-repo/) — Use both package formats and architectures, test installation, and maintain rolling channels, stable releases, and monthly snapshots.
-{.cards}
+## Which tutorial do I need {#which-tutorial}
+
+| Your situation | Tutorial |
+|---|---|
+| You have RPMs and want a repository that `dnf` hosts install from and that you keep updating | [Build a YUM repository](/docs/tutorial/yum-repo/) |
+| You have DEBs and want the same for `apt` hosts | [Build an APT repository](/docs/tutorial/apt-repo/) |
+| A `createrepo_c` script maintains a flat RPM repository, and SOW should take over without breaking clients that cached the old index | [Migrate an existing YUM repository](/docs/tutorial/yum-migration/) |
+| Clients must reject indexes or packages that you did not sign | [Sign your repository](/docs/tutorial/signing/) |
+| A web server, object storage, or an offline network must receive the repository | [Serve and publish](/docs/tutorial/serving/) |
+| You ship both formats for two architectures and need latest, stable, and monthly snapshot channels | [Build the pigsty-infra repository](/docs/tutorial/infra-repo/) |
+{.wide .expand}
+
+## If you are new to SOW {#if-you-are-new}
+
+Follow this order. Each step assumes what the one before it taught, and the first two take a few minutes:
+
+1. [Quick start](/docs/start/quickstart/): index a directory in Plain mode.
+2. [Your first workspace](/docs/start/workspace/): the Managed model of Repositories and Dists.
+3. [YUM](/docs/tutorial/yum-repo/) or [APT](/docs/tutorial/apt-repo/): membership policy, updates, and a real client.
+4. [Signing](/docs/tutorial/signing/), then [serving](/docs/tutorial/serving/): what you need before other hosts depend on the repository.
+5. [pigsty-infra](/docs/tutorial/infra-repo/): a production-shaped repository with several channels.
+{.steps .td-steps-compact}
+
+The migration tutorial stands apart: it uses Plain mode only, so it needs no workspace.
 
 <span id="conventions-used-here" data-td-print-local></span>
 
 ## Follow the examples
 
-Run commands in order. Replace uppercase placeholders and `/path/to/` inputs with your values. Examples under `/srv` require a writable directory; you can substitute a path under your home directory.
+Run commands in order. Replace uppercase placeholders and `/path/to/` inputs with your
+own values. Examples under `/srv` need a directory your user can write to; a path under
+your home directory works as well.
 
-The YUM and APT tutorials each start with a new workspace. To combine them, create the second Dist in the existing `pigsty` Repository and keep both Dist definitions in `sow.yml`.
+Dist names such as `el9`, `trixie`, or `rpm` are labels you choose. A Dist name becomes
+the index directory under `dists/` and, for APT, the `Suites` value clients configure.
+It does not change which operating systems the packages are built for.
 
-Each tutorial shows how to check its result. For a command error or interrupted operation,
-see [Troubleshooting](/docs/reference/troubleshooting/).
+The YUM and APT tutorials each start a new workspace. To keep both formats in one
+repository, create the second Dist in the existing `pigsty` Repository instead of running
+`sow init` again, and merge its policy into `sow.yml` so both Dist definitions remain.
+
+Each tutorial ends with a check that proves the result. For a command error or an
+interrupted operation, see [Troubleshooting](/docs/reference/troubleshooting/).

@@ -1,7 +1,7 @@
 ---
 title: "Sign Your Repository"
 linkTitle: "Sign Your Repository"
-description: "Sign RPM and APT metadata, optionally sign RPM packages, and enable client verification."
+description: "Sign repository metadata and, optionally, RPM packages, then make dnf and apt reject anything you did not sign."
 categories: [Tutorial]
 tags: [signing, apt, yum]
 url: "/docs/tutorial/signing/"
@@ -9,22 +9,42 @@ weight: 300
 icon: fa-solid fa-key
 ---
 
-Repository signing has two layers: metadata signatures and RPM package signatures. Configure each layer separately:
+An unsigned repository trusts whoever controls the web server or the network path: a
+modified index or package installs without complaint. Clients close that gap with two
+independent checks, and you enable each one on its own:
 
-| Path | Output | Client control |
+- **Metadata signatures** prove that the index came from you. The index records the
+  checksum of every package, so a verified index also exposes a package that was swapped
+  on the server. `dnf` checks `repomd.xml.asc` when `repo_gpgcheck=1`; `apt` checks
+  `InRelease` or `Release.gpg` against the key named in `Signed-By`.
+- **RPM package signatures** live inside each RPM. `dnf` checks them when `gpgcheck=1`,
+  and they still hold after the file leaves your repository. DEBs have no counterpart:
+  APT trusts package hashes through the signed `Release`, so DEBs need no package signature.
+
+| What is signed | SOW output | Client setting |
 |---|---|---|
 | RPM metadata | `repodata/repomd.xml.asc` | `repo_gpgcheck=1` |
 | APT metadata | `InRelease` and `Release.gpg` | `Signed-By` |
-| RPM package body | embedded RPM signature | `gpgcheck=1` |
+| RPM package | Embedded RPM signature | `gpgcheck=1` |
 {.wide .expand}
 
-APT verifies package hashes through the signed `Release` file, so DEBs need no separate package signature. Start with metadata signing. Add RPM package signing when clients require `gpgcheck=1`.
+In this tutorial you create a dedicated signing key, sign the metadata of the `pigsty`
+Repository, optionally sign its RPMs, and turn on verification in `dnf` and `apt`. Start
+with metadata signing, which covers both formats; add package signing when clients
+require `gpgcheck=1`. [Signing model](/docs/feature/signing/) explains the mechanism.
 
-This guide uses the `pigsty` Repository from the [YUM](/docs/tutorial/yum-repo/) or [APT](/docs/tutorial/apt-repo/) tutorial. Run only the commands for the formats and Dists you created.
+You need:
+
+- The `pigsty` Repository in `/srv/sow` from the [YUM](/docs/tutorial/yum-repo/) or
+  [APT](/docs/tutorial/apt-repo/) tutorial. Run only the commands for the formats and Dists
+  you created.
+- GPG, plus `rpm` if you sign RPM packages.
+- A client host and a way to publish the repository to it; see [Serve and publish](/docs/tutorial/serving/).
 
 ## 1. Create a dedicated key
 
-Install GPG first. These commands create an unencrypted test key and export it to a private directory. For an existing protected key, use a `passfile` as described below.
+These commands create an unencrypted test key and export it to a private directory outside
+the public Repository. For a protected key, see the password note in step 2.
 
 ```bash
 SIGNING_UID='SOW Repository <repo@example.com>'
@@ -43,11 +63,14 @@ gpg --armor --export "$FPR" > /srv/sow-secrets/repo-signing.pub
 chmod 600 /srv/sow-secrets/repo-signing.asc
 ```
 
-SOW reads the private key from `/srv/sow-secrets`, outside the public Repository. Give the SOW service account access to this directory if it differs from your user. Distribute `repo-signing.pub` to clients.
+SOW reads the private key from `/srv/sow-secrets`. If SOW runs under a different service
+account, give that account access to the directory. `repo-signing.pub` is what you
+distribute to clients.
 
 ## 2. Configure metadata signing
 
-In `/srv/sow/sow.yml`, merge these metadata entries into the Repository's existing `signing` block. Keep its package policy and Dist definitions. Include only the formats you use:
+In `/srv/sow/sow.yml`, merge these entries into the Repository's existing `signing` block.
+Keep its package policy and Dist definitions, and include only the formats you use:
 
 ```yaml
 repos:
@@ -63,17 +86,16 @@ repos:
       # existing Dist definitions remain here
 ```
 
-For a protected key, configure the password source before checking or building.
-Add `passfile: /run/secrets/gpg-password` next to `key`,
-or run `export SOW_GPG_PASSFILE=/run/secrets/gpg-password`. For one invocation, use
-`sow build -r pigsty --passfile /run/secrets/gpg-password`. This also works with
-`agent://FINGERPRINT` keys. Keep the file outside the repository, normally mode `0600`.
-Its contents are the password itself: one nonempty line (regular files, symlinks, and named pipes with a 2-second deadline are supported), with an optional UTF-8 BOM and final
-LF or CRLF removed. SOW preserves spaces and tabs and searches no default file.
-See [Password files](/docs/reference/config/#passfile) for priority and format details.
-Existing `passphrase` references continue to work. Configuration stores references, not secret values.
+A protected key needs a password source before you check or build. Add
+`passfile: /run/secrets/gpg-password` next to `key`, run
+`export SOW_GPG_PASSFILE=/run/secrets/gpg-password`, or pass it for one invocation, as in
+`sow build -r pigsty --passfile /run/secrets/gpg-password`. The same works for
+`agent://FINGERPRINT` keys. The file holds the password itself on one line; keep it outside
+the repository, normally with mode `0600`. `sow.yml` stores only the reference, never the
+secret. [Password files](/docs/reference/config/#passfile) gives the priority order and exact
+format; existing `passphrase` references keep working.
 
-Validate the configuration, rebuild, and check:
+Validate, rebuild, and check:
 
 ```bash
 cd /srv/sow
@@ -82,10 +104,12 @@ sow build -r pigsty
 sow check -r pigsty
 ```
 
+A new key marks the affected Dists dirty, so `build` signs their metadata again. Metadata
+signing is in place when `sow check` passes: it verifies every metadata signature.
+
 ## 3. Optional: inspect the metadata signer {#3-verify-metadata-manually}
 
-The preceding `sow check` verifies metadata signatures. To inspect the signer with GPG,
-run the commands for your Dists:
+To see the signer with GPG, run the commands for your Dists:
 
 ```bash
 gpg --verify \
@@ -98,11 +122,14 @@ gpg --verify \
   pigsty/dists/trixie/Release
 ```
 
-Compare the displayed fingerprint with the public key you distribute to clients.
+The fingerprint shown must match the public key you distribute to clients.
 
 ## 4. Optional: sign RPM package bodies
 
-For a new repository, configure package signing before importing RPMs. Add this block under the existing `signing.rpm` configuration:
+SOW signs an RPM while `add` imports it and never re-signs packages already in the pool:
+`build` only checks stored RPMs against the policy. So in a new repository, configure
+package signing before you import RPMs. Add this block under the existing `signing.rpm`
+configuration:
 
 ```yaml
 repos:
@@ -116,23 +143,27 @@ repos:
           key: file:///srv/sow-secrets/repo-signing.asc
 ```
 
-Replace the placeholder with the 40-hex fingerprint in `$FPR`. Install `rpm` and `gpg`,
-and make the secret key available in the GPG keyring used by `rpm`.
+Replace the placeholder with the 40-hex fingerprint in `$FPR`. SOW signs through the host
+`rpm` command, so install `rpm` and `gpg` and make the secret key available in the GPG
+keyring that `rpm` uses.
 
-`fill` signs newly imported packages unless their signatures already verify against the
-configured key or `trusted_keys`. SOW verifies both RPM v4 and RPM v6 signatures, including native `RPMSIGTAG_OPENPGP` tag 278 (dual- and multi-signed RPMs included) and RSA, DSA, ECDSA, and EdDSA header-only signatures stored in tag 267 (`RPMSIGTAG_DSA`). See [RPM signing policy](/docs/reference/config/) for
-other modes.
+`fill` signs each newly imported package unless its signature already verifies against the
+configured key or a key in `trusted_keys`. SOW verifies both RPM v4 and RPM v6 signatures;
+[Signing model](/docs/feature/signing/) lists the formats, and the
+[configuration reference](/docs/reference/config/#rpmpackages) describes the other modes.
+SOW signs a private copy, so your input file stays unchanged.
 
-For a protected package-signing key, configure `passfile` under `signing.rpm.packages`
-or use `SOW_GPG_PASSFILE`. A `passfile` under `metadata` only applies to that metadata
-key. `config check` validates the package-signing prerequisites, but it does not test
-the password by signing a package. The following `add` must sign a package to test that path.
+For a protected package-signing key, set `passfile` under `signing.rpm.packages` or use
+`SOW_GPG_PASSFILE`; a `passfile` under `metadata` applies only to the metadata key.
+`config check` validates the package-signing prerequisites but does not sign anything, so
+the password is first tested when an `add` actually signs a package.
 
-SOW signs a private copy during `add`; the input file stays unchanged. `build` checks stored RPMs against the policy but does not re-sign them.
+If the pool already holds RPMs, check their signatures before you enable `fill`, and put
+trusted upstream public keys in `trusted_keys`. Unsigned or untrusted stored packages stay
+as they are: replace them with correctly signed packages that have new versions and file
+names, or configure signing in a new repository and import the originals there.
 
-If you already imported RPMs, check their signatures before enabling `fill`. Keep trusted upstream public keys in `trusted_keys`. For unsigned or untrusted stored packages, prepare correctly signed packages with new versions and filenames. Alternatively, configure signing in a new repository, then import the originals.
-
-After configuring the policy, import a new package and check the result:
+Import a new package and check the result:
 
 ```bash
 sow config check
@@ -140,20 +171,20 @@ sow add /path/to/new.rpm -r pigsty -d el9
 sow check -r pigsty
 ```
 
-To inspect a resulting package independently, run `rpmkeys --checksig` on its file in
+To inspect a signed package independently, run `rpmkeys --checksig` on its file in
 `pigsty/pool/`.
 
 ## 5. Enable DNF verification {#5-enable-dnf-verification}
 
 First [publish the signed Repository](/docs/tutorial/serving/). Then transfer the public
-key to the client through a trusted channel:
+key to the client through a trusted channel and import it:
 
 ```bash
 sudo install -m 0644 /path/to/repo-signing.pub /etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty
 sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty
 ```
 
-Then enable the checks that correspond to what you signed:
+Enable the checks that match what you signed:
 
 ```ini
 [pigsty-el9]
@@ -165,7 +196,10 @@ gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty
 ```
 
-If you sign only metadata, use `repo_gpgcheck=1` and `gpgcheck=0`. With package checking enabled, install each trusted upstream package key as well as your own key. Then run `sudo dnf makecache --refresh` and install a package.
+If you signed only metadata, use `repo_gpgcheck=1` and `gpgcheck=0`. With package checks
+on, install the key of every upstream vendor whose signatures you kept, as well as your
+own. Then run `sudo dnf makecache --refresh` and install a package; both succeed only if
+the signatures verify.
 
 ## 6. Enable APT verification
 
@@ -178,7 +212,7 @@ sudo gpg --dearmor --yes \
 sudo chmod 0644 /usr/share/keyrings/pigsty-archive-keyring.gpg
 ```
 
-Reference it from deb822 configuration and do not set `Trusted: yes`:
+Reference it from the deb822 source and remove `Trusted: yes`:
 
 ```ini
 Types: deb
@@ -189,33 +223,42 @@ Architectures: amd64
 Signed-By: /usr/share/keyrings/pigsty-archive-keyring.gpg
 ```
 
-Run `sudo apt update` and install a package. If verification fails, compare the client keyring fingerprint with the signer shown by `gpg --verify`. For ARM64 clients, change `Architectures` to `arm64`.
+On ARM64 clients, set `Architectures` to `arm64`. Run `sudo apt update` and install a
+package. If verification fails, compare the fingerprint of the client keyring with the
+signer `gpg --verify` reports.
 
 ## Plain-mode RPM signing
 
-Plain mode can sign RPM package bodies, but it does not sign repository metadata or create
+Plain mode signs RPM package bodies only. It does not sign repository metadata or create
 an APT `Release`:
 
 ```bash
 sow create /srv/flat --sign-with 0123456789ABCDEF
 ```
 
-Replace `0123456789ABCDEF` with your key ID or fingerprint. The matching private key must
-be available to `rpm` and GPG. SOW preserves existing signatures, including upstream signatures, and recognizes both RPM v6 native `RPMSIGTAG_OPENPGP` tag 278 and RSA, DSA, ECDSA, and EdDSA header-only signatures in tag 267 (`RPMSIGTAG_DSA`). To replace all RPM signatures with your key, use `--overwrite` on a separate
-working copy. See [`sow create`](/docs/command/create/#signing-rpms) for key formats.
+Replace `0123456789ABCDEF` with your key ID or fingerprint; the matching private key must
+be available to `rpm` and GPG. SOW keeps existing signatures, including upstream ones. To
+replace every signature with your key, add `--overwrite` on a separate working copy. For
+a protected key, add `--passfile /run/secrets/gpg-password` or set `SOW_GPG_PASSFILE`; a
+separate `gpg` command still needs its own credentials. See
+[`sow create`](/docs/command/create/#signing-rpms) for key formats.
 
-For a protected key, add
-`--passfile /run/secrets/gpg-password` or set `SOW_GPG_PASSFILE` to that path.
-These options only supply SOW's signing password. A separate `gpg` command needs
-its own credential configuration.
-
-For an existing YUM repository, follow the [migration guide](/docs/tutorial/yum-migration/)
-to preserve publication time and sign `repomd.xml` after the final `create` run.
+For an existing YUM repository, the [migration guide](/docs/tutorial/yum-migration/) shows
+how to keep the publication timestamp and sign `repomd.xml` after the final `create` run.
 
 ## Key changes
 
-To rotate a metadata key, distribute the new public key, update the key reference, then run `build`, `check`, and `publish`. Changing the reference or resolved fingerprint marks affected Dists dirty.
+To rotate a metadata key, distribute the new public key to clients first, then update the
+key reference and run `build`, `check`, and `publish`. The changed key marks the affected
+Dists dirty.
 
-For RPM package keys, use `fill` and keep the old public key in `trusted_keys` until packages signed by it are withdrawn or replaced. Keep the corresponding client key available during this period. Existing package objects remain unchanged.
+For RPM package keys, use `fill` and keep the old public key in `trusted_keys` until the
+packages it signed are withdrawn or replaced; clients need the old key for that period
+too. Existing package objects never change. [Signing model](/docs/feature/signing/) has the
+full rotation sequence.
 
-Test the final repository with the DNF or APT versions your users run. See [Platforms & Integrations](/docs/reference/compatibility/) for automated coverage.
+## Next {#next}
+
+Test the final repository with the `dnf` and `apt` versions your users run; see
+[Platforms & Integrations](/docs/reference/compatibility/) for what is covered
+automatically. Then [serve and publish](/docs/tutorial/serving/) it.

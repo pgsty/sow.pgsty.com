@@ -1,7 +1,7 @@
 ---
 title: "命令"
 linkTitle: "命令"
-description: "SOW 命令语法、选项、选择规则与退出码。"
+description: "SOW 全部命令一览，以及各命令共用的规则：工作区发现、仓库与 Dist 选择、锁、JSON 输出和退出码。"
 categories: [Command]
 tags: [cli]
 url: "/zh/docs/command/"
@@ -16,15 +16,27 @@ search_keywords: [CLI, 命令参考, sow help, 参数, 子命令]
 search_boost: 1.5
 ---
 
-本节列出命令语法、选择规则、输出与示例。使用 `sow help COMMAND` 或 `sow help COMMAND SUBCOMMAND` 查看已安装版本的选项。
+SOW 的命令分两类。**Plain** 命令只有 `create` 和 `prune` 两条，处理的就是一个软件包目录，除此之外什么都不保存：没有配置文件，没有数据库，也没有历史。
+**Managed** 命令在 `sow init` 建立的工作区里运行：它们记录每个 Dist 应当包含哪些包（期望成员，Desired），把它构建成构建快照（Generation），校验后再发布出去。
 
-本文用 Desired 表示期望状态，用 Built 表示已构建状态。构建快照（Generation）是一次已完成构建的结果。
+日常的 Managed 操作基本就是一个循环：
+
+```bash
+sow add PATH... -r REPO -d DIST   # 修改期望成员（除非加 --skip，否则顺带构建）
+sow build -r REPO                 # 把待处理的变更构建成新的构建快照
+sow check -r REPO                 # 在客户端看到之前校验整棵目录树
+sow publish TARGET                # 把校验过的构建快照复制到服务器或对象存储
+```
+
+`add` 和 `rm` 会自己构建受影响的 Dist，所以只有用了 `--skip` 或改过 `sow.yml` 之后才需要单独运行 `build`。
+其余命令分别用来搭建工作区（`init`、`config`、`repo`、`dist`）、查看状态（`ls`、`show`、`where`、`status`、`changes`、`log`）和回收空间（`retain`、`gc`）。
+表格之后是所有命令共用的规则。
 
 <span id="命令索引" data-td-print-local></span>
 
 ## 命令索引 {#command-index}
 
-`sow create` 直接在目录中构建平面仓库，`sow prune` 从平面 RPM 仓库中清理旧版本。需要通过工作区管理软件包时，先运行 `sow init`。其他 Managed 命令使用已有工作区。`help` 与 `version` 可以在任意目录运行。
+`help` 与 `version` 在任何目录都能运行。Plain 命令从不查找工作区；除 `init` 外，所有 Managed 命令都需要一个已有的工作区。
 
 | 命令 | 模式 | 用途 |
 |---|---|---|
@@ -58,89 +70,92 @@ search_boost: 1.5
 sow [OPTIONS] COMMAND [ARGS]
 ```
 
-不带参数运行 `sow` 会打印命令列表并退出 `0`。用 `sow help COMMAND` 或
-`sow help COMMAND SUBCOMMAND` 查看内置帮助。`sow version` 与 `sow --version` 打印版本与构建信息。
+不带参数运行 `sow` 会打印命令列表并退出 `0`。`sow help COMMAND` 和 `sow help COMMAND SUBCOMMAND` 打印当前二进制内置的用法；
+`sow version` 与 `sow --version` 打印版本和构建信息。
 
-选项只适用于列出该选项的命令。位置参数以 `-` 开头时，在它前面加 `--`。重复的单值选项按后者覆盖前者生效，布尔选项接受 `=true` 或 `=false`，未知选项返回退出码 `2`。
+选项只对列出它的命令有效；其他选项（包括不认识的选项）都按用法错误处理，退出码 `2`。
+单值选项重复出现时以最后一次为准，布尔选项接受 `=true` 或 `=false`；位置参数以 `-` 开头时，在它前面加 `--`。
 
 ## 签名口令 {#passfile}
 
-口令文件接口需要 SOW 0.7.0 或更新版本；使用前请查看已安装二进制的命令帮助。
+可能签名、或者需要恢复被中断的签名操作的命令接受 `--passfile PATH`：`create`（必须同时给 `-S`）、`init`、`config check`、
+`repo new|migrate|rm`、`dist new|rm`、`add`、`rm`、`build`、`publish`、`gc`、`export rpm-leaf` 和 `log prune`。
+其他命令都不接受这个选项，包括 `prune`、`config show`、`check` 和 `retain`。
 
-签名与恢复命令支持 `--passfile PATH`，环境变量 `SOW_GPG_PASSFILE` 提供默认文件路径。
-单个密钥的配置优先于环境变量，命令行覆盖两者。不自动搜索默认文件。
-支持的完整命令列表、文件格式、相对路径规则和旧 `passphrase` 兼容说明见
-[口令文件](/zh/docs/reference/config/#passfile)。
+每个签名密钥按以下顺序取第一个已设置的来源：`--passfile`、该密钥配置的 `passfile`、环境变量 `SOW_GPG_PASSFILE`，最后是原有的密钥/GPG/RPM 行为。
+SOW 不会自动搜索默认文件。文件格式、相对路径规则和旧 `passphrase` 的兼容方式见[口令文件](/zh/docs/reference/config/#passfile)。
 
 <span id="工作区发现" data-td-print-local></span>
 
 ## 工作区发现 {#workspace-discovery}
 
-Managed 命令按以下规则寻找最近祖先目录中的 `sow.yml` 或 `sow.yaml`：
+Managed 命令查找最近一个包含 `sow.yml` 或 `sow.yaml` 的目录：
 
-1. 指定 `-C/--workdir DIR` 时，只从 `DIR` 向上查找，不再回退到当前目录或 `SOW_DIR`。
-2. 未指定 `-C` 时，先从当前目录向上查找；若未找到且设置了 `SOW_DIR`，再从 `SOW_DIR` 查找。
-3. 在第一个包含 `sow.yml` 或 `sow.yaml` 的目录停止（同一目录同时存在两个普通配置文件时返回退出码 `2`；`sow.yml` 旁已有的 `sow.yaml` 仓库目录仍兼容）。
-4. 仍未发现工作区则退出 `2`。
+1. 指定 `-C/--workdir DIR` 时，只从 `DIR` 向上查找，不会再回退到当前目录或 `SOW_DIR`。
+2. 未指定 `-C` 时，从当前目录向上查找；找不到且设置了 `SOW_DIR` 时，再从 `SOW_DIR` 向上查找。
+3. 在第一个包含其中任一文件的目录停下。两个文件同时以普通文件存在时退出 `2`；`sow.yml` 旁边有一个名为 `sow.yaml` 的旧仓库目录则没有问题。
+4. 找不到工作区时退出 `2`。
 
-`--workdir` 只改变发现起点，不会切换进程工作目录；相对位置参数仍相对于真实当前目录解析。
-`sow create` 与 `sow prune` 完全不参与工作区发现。
+`--workdir` 只改变查找起点，不会切换进程的工作目录，所以参数里的相对路径仍然相对于真实的当前目录。
+`sow create` 与 `sow prune` 从不查找工作区。
 
 <span id="repository-选择" data-td-print-local></span>
 
 ## Repository 选择 {#repository-selection}
 
-需要唯一仓库的命令按以下顺序选择：
+只作用于一个仓库的命令按以下顺序选择：
 
-1. 显式 `-r/--repo NAME`；
+1. `-r/--repo NAME`；
 2. 发现起点所在的仓库；
-3. 工作区中唯一的仓库；
-4. 否则退出 `2` 并列出候选项。
+3. 工作区里唯一的仓库；
+4. 以上都不成立时退出 `2`，并列出候选项。
 
-`repo new` 与 `repo rm` 用位置参数接收 `NAME`，不接受 `-r`。`sow where` 默认搜索所有
-仓库，`-r` 只用于收窄范围。发布目标自身绑定仓库，因此 `publish TARGET` 与
-`gc TARGET` 不再接受额外的仓库选择。
+`repo new` 与 `repo rm` 用位置参数接收 `NAME`，不接受 `-r`。`sow where` 默认搜索所有仓库，`-r` 只用来收窄范围。
+发布目标本身绑定一个仓库，所以 `publish TARGET` 和 `gc TARGET` 不接受 `-r`。
 
 <span id="dist-选择" data-td-print-local></span>
 
 ## Dist 选择 {#dist-selection}
 
-`add`、`rm`、`ls` 要求明确的 Dist 集合，并按以下顺序选择：
+`add`、`rm`、`ls` 需要一组明确的 Dist，按以下顺序选择：
 
 1. 一个或多个 `-d/--dist NAME`；
-2. 发现起点所在的 Dist；
+2. 发现起点所在的 Dist（位于 `REPO/dists/DIST/` 之下任意位置）；
 3. 所选仓库中唯一的 Dist；
-4. 否则退出 `2` 并列出候选项。
+4. 以上都不成立时退出 `2`，并列出候选项。
 
-其他命令采用以下默认范围：
+其他命令的默认范围更宽：
 
-- 未指定 `-d` 时，`build`、`check`、`status` 默认作用于全部 Dist；
-- `show` 默认搜索所选仓库，`-d` 只用于收窄；
-- `where` 默认跨工作区搜索全部匹配 Dist，`-r`/`-d` 用于收窄；
-- `changes` 作用于整个仓库，不接受 `-d`。
+- `build`、`check`、`status` 未指定 `-d` 时覆盖全部 Dist。
+- `show` 搜索整个所选仓库，`-d` 用来收窄。
+- `where` 搜索工作区中所有匹配的 Dist，`-r` 和 `-d` 用来收窄。
+- `changes` 始终作用于整个仓库，不接受 `-d`。
 
 <span id="锁" data-td-print-local></span>
 
 ## 锁 {#locking}
 
-`create` 与 `prune` 锁定目标目录。Managed 写操作通过工作区锁和仓库锁协调。`init` 会等待锁，不提供命令行超时选项。
+锁保证两个 SOW 进程不会同时修改同一棵目录树。`create` 和 `prune` 只锁目标目录，因此不同的平面目录可以并行处理。
+Managed 写操作通过一把工作区锁和每个仓库各自的仓库锁协调。
 
-其他写命令接受 `-T/--timeout DUR` 与 `-N/--no-wait`。默认 `--timeout 0`（或 `0s`）表示无限等待。正数时长使用 `ms`、`s`、`m` 或 `h`，例如 `500ms`、`30s`、`5m`。`--no-wait` 在锁被占用时立即失败，不能与正数超时同时使用。无法获取锁时返回 `4`。
-
-大多数 Managed 只读命令使用共享锁，会等待冲突的写操作完成；这些命令不接受等锁选项。`status` 通常只探测仓库锁，因此可以查看正在运行的写操作。按 Ctrl-C 可以取消等待。
+- 写命令接受 `-T/--timeout DUR` 与 `-N/--no-wait`，`init` 例外，它总是等待。默认 `--timeout 0`（或 `0s`）表示无限等待；
+  正数时长使用 `ms`、`s`、`m` 或 `h`，例如 `500ms`、`30s`、`5m`。`--no-wait` 在锁被占用时立即失败，不能与正数超时同时使用。
+  拿不到锁时返回退出码 `4`。
+- Managed 只读命令使用共享锁，会排在冲突的写操作后面等待，不接受等锁选项。`status` 通常只探测仓库锁，所以能报告仍在运行的写操作。
+- 正在等锁的命令可以按 Ctrl-C 取消。
 
 <span id="并发" data-td-print-local></span>
 
 ## 并发 {#parallelism}
 
-只有需要解析软件包、哈希包体、渲染索引或执行校验的命令才接受 `-j/--jobs N`：`create`、`prune`、
-`add`、`rm`、`build`、`check` 与 `repo migrate`。默认值是逻辑 CPU 数，且不得小于 `1`。
+只有需要解析软件包、计算哈希、渲染索引或执行校验的命令才有 `-j/--jobs N`：`create`、`prune`、`add`、`rm`、`build`、`check`
+和 `repo migrate`。默认值是逻辑 CPU 数，不能小于 `1`。
 
 <span id="json-输出" data-td-print-local></span>
 
 ## JSON 输出 {#json-output}
 
-支持 `--json` 的命令在 stdout 输出一个带版本的封装，诊断信息仍写入 stderr：
+交互操作看文本输出，脚本使用 `--json`。加上 `--json` 后，命令在 stdout 输出一个带版本号的封装，诊断信息仍写到 stderr：
 
 ```json
 {
@@ -154,10 +169,8 @@ Managed 命令按以下规则寻找最近祖先目录中的 `sow.yml` 或 `sow.y
 }
 ```
 
-任何非零退出都会令 `ok` 为 false；部分成功的批处理仍会返回已提交项与失败项。完整结果结构见
-[JSON 输出](/zh/docs/reference/json/)。
-
-交互操作使用文本输出，脚本使用 `--json`。`config show` 默认输出 YAML。`log export` 是例外：它直接输出 JSONL，不接受 `--json`。
+任何非零退出都会让 `ok` 为 false；部分成功的批处理仍会同时返回已提交项和失败项。有两条命令例外：
+`config show` 不加 `--json` 时输出 YAML；`log export` 直接写 JSONL，不接受 `--json`。完整结果结构见 [JSON 输出](/zh/docs/reference/json/)。
 
 <span id="退出码" data-td-print-local></span>
 
@@ -175,4 +188,4 @@ Managed 命令按以下规则寻找最近祖先目录中的 `sow.yml` 或 `sow.y
 | `130` | 命令被 SIGINT 或 SIGTERM 中断 |
 {.wide .expand}
 
-各命令的精确触发条件见[退出码](/zh/docs/reference/exit-codes/)。
+各命令页列出了自己的触发条件，[退出码](/zh/docs/reference/exit-codes/)把它们汇总在一处。

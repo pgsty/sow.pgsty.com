@@ -1,7 +1,7 @@
 ---
 title: "Reference"
 linkTitle: "Reference"
-description: "Look up configuration, package references, file paths, command results, and troubleshooting steps."
+description: "Look up sow.yml fields, package references, file paths, exit codes, JSON fields, platform support, and fixes for common errors."
 categories: [Reference]
 tags: [config, cli]
 url: "/docs/reference/"
@@ -9,26 +9,28 @@ weight: 400
 icon: fa-solid fa-book-open
 ---
 
-Use these pages to look up configuration fields, package references, file paths, and
-script interfaces. For command syntax, see [Commands](/docs/command/) or run
-`sow help COMMAND`.
+These pages hold the exact facts that the tutorials and feature pages summarize: every
+`sow.yml` field and its default, every path SOW writes, every exit code and JSON field a
+script can rely on, and what to do when a command fails. Come here when you need a
+precise answer rather than an explanation. For a command's flags and output, see
+[Commands](/docs/command/) or run `sow help COMMAND`.
 
-- [**Configuration** — Fields, defaults, validation rules, signing references, and publication targets in `sow.yml`.](/docs/reference/config/)
-- [**Package references** — Select packages by digest, coordinate, filename, or name, and resolve ambiguous matches.](/docs/reference/package-ref/)
-- [**Repository layout** — Locate package files, indexes, private state, and publication output.](/docs/reference/layout/)
-- [**Exit codes** — Interpret command results and choose the next action in scripts.](/docs/reference/exit-codes/)
-- [**JSON output** — Read the `sow.cli/v1` response and command result fields.](/docs/reference/json/)
-- [**Platforms and integrations** — Check supported systems, filesystems, client formats, and integration coverage.](/docs/reference/compatibility/)
-- [**Troubleshooting** — Find the next step for configuration, build, signing, and publication errors.](/docs/reference/troubleshooting/)
+- [**Configuration** — Every `sow.yml` field with its default and validation rule, including signing keys, password files, and publication targets.](/docs/reference/config/)
+- [**Package references** — How to name a stored package on the command line, and what to do when a reference is ambiguous.](/docs/reference/package-ref/)
+- [**Repository layout** — Where package files, indexes, and private state live, and which directory to serve.](/docs/reference/layout/)
+- [**Exit codes** — What each code means and how a script should react to it.](/docs/reference/exit-codes/)
+- [**JSON output** — The `sow.cli/v1` envelope and the result fields of every command.](/docs/reference/json/)
+- [**Platforms and integrations** — Supported systems, filesystems, packages, and clients, how they are tested, and the known gaps.](/docs/reference/compatibility/)
+- [**Troubleshooting** — Match an error, status, or client failure to its cause and fix.](/docs/reference/troubleshooting/)
 {.cards}
 
 <span id="conventions" data-td-print-local></span>
 
 ## Example conventions
 
-Command blocks omit the shell prompt so you can copy them. Uppercase words such as `NAME`
-and `DIR` in syntax descriptions are placeholders. Square brackets mean optional arguments;
-`...` means repeatable arguments; `|` separates alternatives.
+Command blocks omit the shell prompt so you can copy them. In syntax descriptions,
+uppercase words such as `NAME` and `DIR` are placeholders, square brackets mark optional
+arguments, `...` marks a repeatable argument, and `|` separates alternatives.
 
-Output paths, IDs, hashes, timestamps, and counts depend on the workspace. Keep operation
-and generation IDs as strings; see [JSON output](/docs/reference/json/).
+Paths, IDs, hashes, timestamps, and counts in sample output depend on the workspace.
+Treat operation and Generation IDs as strings; see [JSON output](/docs/reference/json/#identities).

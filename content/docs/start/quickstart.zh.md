@@ -1,7 +1,7 @@
 ---
 title: "快速上手"
 linkTitle: "快速上手"
-description: "索引一个 RPM/DEB 软件包目录，对外服务，并配置客户端。"
+description: "大约五分钟，把一个 RPM/DEB 目录变成软件仓库，对外提供服务，并从中安装一个软件包。"
 categories: [Start]
 tags: [plain, rpm, deb, cli]
 url: "/zh/docs/start/quickstart/"
@@ -11,14 +11,22 @@ search_keywords: [快速上手, 入门, sow create, 平面仓库, 软件源, RPM
 search_boost: 1.6
 ---
 
-Plain 模式为一个软件包目录生成仓库，不需要工作区或配置文件。准备 SOW、用于预览的 Python 3，以及至少一个 RPM 或 DEB 文件。
+用大约五分钟，把一个装着软件包的目录变成软件仓库，通过 HTTP 提供出去，再用 `dnf` 或 `apt` 从中安装一个包。
+这里用的是 Plain 模式：没有工作区，没有配置文件，没有数据库，目录本身就是仓库。
+
+你需要：
+
+- SOW，安装方法见[安装](/zh/docs/start/install/)；
+- 至少一个 RPM 或 DEB 文件；
+- Python 3，用来起一个临时 Web 服务器；
+- 最后的安装步骤需要一台带 `dnf` 或 `apt` 的 Linux 主机（在 macOS 上也能构建和检查仓库）。
 
 {{% steps %}}
 
 <span id="1-准备目录" data-td-print-local></span>
 ## 准备目录 {#1-prepare-a-directory}
 
-创建可写目录。将下例输入路径换成实际文件，只执行已有格式对应的复制命令：
+把软件包复制到一个新目录。手上有哪种格式就复制哪种，一个 RPM 或一个 DEB 就够了。
 
 ```bash
 mkdir -p "$HOME/sow-quickstart"
@@ -26,7 +34,7 @@ cp /path/to/example.rpm "$HOME/sow-quickstart/"
 cp /path/to/example.deb "$HOME/sow-quickstart/"
 ```
 
-把包放在目录顶层；`sow create` 不扫描子目录。
+文件要放在目录顶层：`sow create` 不会进入子目录查找。
 
 <span id="2-生成元数据" data-td-print-local></span>
 ## 生成元数据 {#2-generate-metadata}
@@ -35,35 +43,36 @@ cp /path/to/example.deb "$HOME/sow-quickstart/"
 sow create "$HOME/sow-quickstart"
 ```
 
-目录中有一个 RPM 和一个 DEB 时，输出包含：
+SOW 逐个读取软件包，再为找到的每种格式写出索引。目录里有一个 RPM 和一个 DEB 时，输出如下：
 
 ```text
-rpm=1 deb=1 signed=0 removed=0 marker=false noop=false recovered=false
+created /home/you/sow-quickstart: rpm=1 deb=1 signed=0 removed=0 marker=false noop=false recovered=false
 ```
 
-原始软件包旁会新增索引：
+索引就生成在软件包旁边，软件包本身不会被改动：
 
 ```filetree
 sow-quickstart/
 ├── example.rpm
 ├── example.deb
-├── repodata/       # RPM 索引与元数据
-├── Packages        # DEB 平面索引
+├── repodata/       # YUM/DNF 元数据，入口是 repomd.xml
+├── Packages        # 平面 APT 索引
 └── Packages.gz
 ```
 
-SOW 只为实际存在的格式生成索引。Plain 模式不生成 APT `Release`、`InRelease` 或 `Release.gpg` 文件，也不改变软件包名称与路径。
+到这里，仓库已经完整可用。对 DEB 来说，这是一个*平面* APT 仓库：只有 `Packages`，没有签名 APT 仓库所需的 `Release` 文件。
+需要签名的 APT 元数据时，使用 [Managed 工作区](/zh/docs/start/workspace/)。
 
 <span id="3-对外服务" data-td-print-local></span>
 ## 启动本地服务器 {#3-serve-the-directory}
 
-在另一个终端执行以下命令，并保持运行：
+在另一个终端执行下面的命令，并保持运行：
 
 ```bash
 python3 -m http.server --bind 127.0.0.1 --directory "$HOME/sow-quickstart" 8080
 ```
 
-如果本机没有 APT 或 DNF 客户端，按已添加的格式检查 HTTP 入口：
+确认你添加的每种格式的入口都能访问：
 
 ```bash
 # RPM
@@ -73,12 +82,12 @@ curl --fail http://127.0.0.1:8080/repodata/repomd.xml >/dev/null
 curl --fail http://127.0.0.1:8080/Packages.gz >/dev/null
 ```
 
-此服务器只能从本机访问。要供其他客户端访问或长期运行，请按[对外服务](/zh/docs/tutorial/serving/)配置。
+这个服务器只监听本机。要给其他机器提供服务，参见[服务与发布](/zh/docs/tutorial/serving/)。
 
 <span id="4-配置客户端" data-td-print-local></span>
 ## 配置本机客户端 {#4-configure-a-client}
 
-如果预览服务器运行在 Linux 上，为本机包管理器创建源配置文件。下面使用未签名元数据，并关闭客户端签名检查。需要签名元数据时，使用 [Managed 工作区](/zh/docs/start/workspace/)与[签名教程](/zh/docs/tutorial/signing/)。
+在运行服务器的 Linux 主机上，把仓库加到包管理器里。这个仓库没有签名，所以下面的示例关闭了签名检查；如何开启签名见[仓库签名](/zh/docs/tutorial/signing/)。
 
 {{< tabs group="package-manager" default="dnf" label="选择包管理器" >}}
 {{< tab label="DNF / YUM" value="dnf" >}}
@@ -93,7 +102,7 @@ gpgcheck=0
 repo_gpgcheck=0
 ```
 
-刷新索引并安装其中一个软件包：
+加载索引并安装其中一个软件包：
 
 ```bash {copy="all"}
 sudo dnf --disablerepo='*' --enablerepo=sow-quickstart makecache
@@ -107,7 +116,7 @@ sudo dnf install PACKAGE_NAME
 deb [trusted=yes] http://127.0.0.1:8080/ ./
 ```
 
-末尾的 `./` 选择平面仓库。刷新索引并安装其中一个软件包：
+末尾的 `./` 告诉 APT 这是一个平面仓库。加载索引并安装其中一个软件包：
 
 ```bash {copy="all"}
 sudo apt update
@@ -116,29 +125,40 @@ sudo apt install PACKAGE_NAME
 {{< /tab >}}
 {{< /tabs >}}
 
-把 `PACKAGE_NAME` 换成包内元数据中的名称，而不是文件名。macOS 用户可以完成上述 HTTP 检查；软件包安装需在兼容的 Linux 客户端上执行。
+`PACKAGE_NAME` 是软件包的名称，比如 `pg-exporter`，而不是文件名。安装成功，就说明整条链路都通了。
 
 <span id="5-更新仓库" data-td-print-local></span>
 ## 更新仓库 {#5-update-the-repository}
 
-添加或删除软件包文件后，重新生成索引：
+要改变仓库，就改目录里的文件，再执行一次 `sow create`：
 
 ```bash
 sow create "$HOME/sow-quickstart"
 ```
 
-包文件与参数不变时，生成的元数据也不变，重复运行会报告 `noop=true`。
+输出只取决于软件包文件和参数。没有变化时，SOW 报告 `noop=true`，元数据保持原样，所以这条命令可以放心地交给 cron 或 CI 反复执行。
 
-在包含 RPM 的平面目录中，也可以运行 `sow prune "$HOME/sow-quickstart" --dry-run` 预览旧版 RPM，再执行 `sow prune "$HOME/sow-quickstart"` 删除旧版文件并刷新 `repodata/`（不会改动已有的 DEB 索引）。
+不断往目录里加 RPM，旧版本就会越积越多。`sow prune` 为每个 RPM 名称和架构保留最新版本，先重写 `repodata/`，然后才删除被取代的文件。先预览：
 
-替换其他 YUM 元数据生成工具时，按[迁移现有 YUM 仓库](/zh/docs/tutorial/yum-migration/)保留客户端缓存所需的时间戳。
+```bash
+sow prune "$HOME/sow-quickstart" --dry-run
+sow prune "$HOME/sow-quickstart"
+```
+
+DEB 文件和索引不受影响。
 
 {{% /steps %}}
 
-预览完成后，用 `Ctrl+C` 停止服务器，并从客户端删除本例的源配置文件。软件包目录可以保留，以后继续使用。
+用完之后，按 `Ctrl+C` 停止服务器，并删除刚才添加到客户端的源配置文件。
+
+> [!NOTE]
+> 要替换一个由 `createrepo_c` 构建、已有客户端在用的仓库？请先读[迁移已有 YUM 仓库](/zh/docs/tutorial/yum-migration/)：
+> 缓存了元数据的客户端要求元数据时间戳永远不能倒退。
 
 <span id="何时使用-managed-模式" data-td-print-local></span>
+<span id="when-to-use-managed-mode" data-td-print-local></span>
 
 ## 下一步 {#next}
 
-需要具名 Dist、架构视图、版本限制、元数据签名与发布目标时，使用 [Managed 工作区](/zh/docs/start/workspace/)。全部 Plain 参数见 [`sow create`](/zh/docs/command/create/) 与 [`sow prune`](/zh/docs/command/prune/)。
+只要目录就是全部，Plain 模式就够用。当你需要用同一批文件服务多个发行版、限制版本数、签名元数据、保留构建历史或发布到远端时，继续阅读[第一个工作区](/zh/docs/start/workspace/)。
+Plain 模式的全部参数见 [`sow create`](/zh/docs/command/create/) 与 [`sow prune`](/zh/docs/command/prune/)。

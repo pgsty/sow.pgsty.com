@@ -1,7 +1,7 @@
 ---
 title: "Serve and Publish Repositories"
 linkTitle: "Serve Repositories"
-description: "Serve a public Repository with Nginx and publish verified Generations to a filesystem target."
+description: "Publish a Managed repository to a filesystem target in client-safe order, serve it with Nginx, and deliver updates or offline copies."
 categories: [Tutorial]
 tags: [publish, filesystem, managed]
 url: "/docs/tutorial/serving/"
@@ -9,13 +9,41 @@ weight: 400
 icon: fa-solid fa-server
 ---
 
-SOW generates static repository files. This guide publishes a Managed Repository to a separate directory, then serves that directory with Nginx. It continues from [First Workspace](/docs/start/workspace/).
+Putting a repository on a web server is more than copying a directory. While an update is
+in flight, a client can read the new index before its packages arrive, or keep using a
+cached index after you deleted the packages it names. Both show up as 404 or checksum
+errors in `dnf` and `apt`. A hand-written copy script also cannot resume a half-finished
+upload or tell you what the server actually holds.
+
+`sow publish` handles this for you:
+
+- **Client-safe order.** It copies package files first, then metadata with
+  content-specific file names, and replaces the entry points that clients read first,
+  `repomd.xml` and `Release`, last.
+- **Resumable.** It records progress, so rerunning the same command finishes an
+  interrupted publication. Rerunning it after success is a no-op.
+- **Cache grace before deletion.** Files that the new build no longer needs stay on the
+  target for the cache lifetime you declare, so clients holding an old index can still
+  download what it names. Only then can `sow gc` remove them.
+- **Verified delivery.** It reads the published files back through the public endpoint
+  before it records the publication.
+
+In this tutorial you publish the `local` Repository to a directory, serve that directory
+with Nginx, check it from a client, and publish an update. A final section covers hosts
+that SOW cannot reach.
+
+You need:
+
+- The workspace at `/srv/sow` from [Your first workspace](/docs/start/workspace/), with the
+  `local` Repository and its `el9` and `bookworm` Dists.
+- Nginx on the serving host, and `sudo` to create `/srv/repo-public`.
+- A `dnf` or `apt` client that can reach the server.
 
 <span id="public-and-private-paths" data-td-print-local></span>
 
-The source is `/srv/sow/local`; the public copy will be `/srv/repo-public/local`.
-Both contain the complete `pool/` and `dists/` tree. The workspace configuration and
-private state stay outside the server root.
+The source tree is `/srv/sow/local`; the public copy will be `/srv/repo-public/local`.
+Both hold the complete `pool/` and `dists/` tree. `sow.yml` and the private `.sow/` state
+stay outside the server root.
 
 <span id="1-gate-the-source-generation" data-td-print-local></span>
 
@@ -27,22 +55,23 @@ sow build -r local
 sow check -r local
 ```
 
-Continue when `check` succeeds.
+`publish` delivers the last completed build, so build pending changes first. Continue when
+`check` succeeds.
 
 <span id="2-configure-a-filesystem-target" data-td-print-local></span>
 
 ## 2. Add a filesystem target
 
-Create the target's parent directory and give the SOW operator write access:
+Create the target's parent directory and give the account that runs `sow publish`, here
+your own, write access to it:
 
 ```bash
 sudo install -d -m 0755 /srv/repo-public
 sudo chown "$(id -u):$(id -g)" /srv/repo-public
 ```
 
-Use the account that runs `sow publish` if it differs from your current user. The endpoint must already exist at its physical path; use no symlink components.
-
-Add this target to `/srv/sow/sow.yml`:
+The endpoint must already exist as a real directory; SOW rejects a path with a symlink
+component. Add the target to `/srv/sow/sow.yml`:
 
 ```yaml
 targets:
@@ -58,12 +87,18 @@ targets:
     exclusive_write_authority: true
 ```
 
-SOW creates `/srv/repo-public/local` from `endpoint` and `prefix`. The three authority booleans default to `true` when omitted (explicit `false` is rejected) and declare that this workspace is the source of truth and the only writer for that target. SOW scopes the target path overlap check to each target's prospective path, so sibling targets under `/srv/repo-public` with distinct prefixes do not block each other. Use a separate prefix for other tools.
+SOW creates `/srv/repo-public/local` from `endpoint` and `prefix`. The three authority
+fields declare that this workspace is the source of truth and the only writer for that
+path. They default to `true` when omitted, and an explicit `false` is rejected. Give other
+tools their own prefix; sibling targets with distinct prefixes under the same parent
+directory do not block each other.
 
-This example checks the published files through `file://` and declares no intermediary cache (`max_cache_ttl: 0s`, which gives superseded objects zero grace in target GC). If clients cache older indexes or you add a proxy or CDN, use its public Repository URL for `public_endpoint`
-and its longest cache lifetime for `max_cache_ttl`. Apply these changes through
-[`publish --rebind`](/docs/command/publish/). SOW uses them to check delivery and decide
-when old files can be removed.
+`public_endpoint` and `max_cache_ttl` tell SOW where clients read the files and how long
+they may cache them. This example checks the files through `file://` and declares no
+cache, so superseded files get no grace period. Once clients cache older indexes, or you
+put a proxy or CDN in front, set `public_endpoint` to the public Repository URL and
+`max_cache_ttl` to the longest cache lifetime, then apply the change with
+[`sow publish public --rebind`](/docs/command/publish/).
 
 Publish the Repository:
 
@@ -71,13 +106,22 @@ Publish the Repository:
 sow publish public
 ```
 
-SOW copies package files and immutable metadata first, then updates client entry points. It checks the result and records the published generation. Repeating publication without changes reports a no-op.
+On the sample workspace, the first run and a repeat print:
+
+```console
+published local generation=00000000000000000004 to public (filesystem): phase=grace objects=28
+publication local generation=00000000000000000004 to public is already current (noop)
+```
+
+The generation and object count depend on your workspace. Exit status `0` means the
+target holds the current build.
 
 <span id="3-serve-the-target-with-nginx" data-td-print-local></span>
 
 ## 3. Configure Nginx
 
-Install Nginx and add a server configuration like this. Replace `repo.example.com` with your hostname:
+Install Nginx and add a server block like this one, with your hostname in place of
+`repo.example.com`:
 
 ```nginx
 server {
@@ -97,16 +141,18 @@ server {
 }
 ```
 
-Check and reload the configuration:
+The last `location` keeps hidden files, including temporary files, private. Check and
+reload the configuration:
 
 ```bash
 sudo nginx -t
 sudo nginx -s reload
 ```
 
-These commands assume Nginx is already running. If this is a new installation, start it through your operating system's service manager after `nginx -t` succeeds.
+`reload` assumes Nginx is already running. On a new installation, start it through your
+service manager once `nginx -t` succeeds.
 
-The client addresses are:
+Clients use these addresses:
 
 | Client | Address |
 |---|---|
@@ -115,21 +161,23 @@ The client addresses are:
 | APT `Suites` / `Components` | `bookworm` / `main` |
 {.wide .expand}
 
-Use the [YUM](/docs/tutorial/yum-repo/) or [APT](/docs/tutorial/apt-repo/) tutorial for the full source configuration. To verify signatures, distribute the public key and follow [Sign Your Repository](/docs/tutorial/signing/).
+The [YUM](/docs/tutorial/yum-repo/) and [APT](/docs/tutorial/apt-repo/) tutorials show the
+full source configuration. To verify signatures, distribute the public key as described in
+[Sign your repository](/docs/tutorial/signing/).
 
 <span id="4-verify-the-served-entry-points" data-td-print-local></span>
 
 ## 4. Check client access
 
-Configure a client with the addresses above. Refresh its indexes and install a package.
-This checks access to both `dists/` and `pool/`. Apply the same access rules to both
-directories.
+Configure a client with the addresses above, refresh its indexes, and install a package.
+Success proves that both `dists/` and `pool/` are reachable over HTTP; if only the refresh
+works, the server treats the two directories differently. Give them the same access rules.
 
 <span id="next" data-td-print-local></span>
 
 ## Publish an update
 
-After changing membership or configuration, build any pending changes and publish again:
+After you change membership or configuration, build and publish again:
 
 ```bash
 sow build -r local
@@ -137,37 +185,59 @@ sow check -r local
 sow publish public
 ```
 
-If publication stops, rerun `sow publish public` to resume it. See [`sow publish`](/docs/command/publish/) for recovery and target changes, and [`sow gc`](/docs/command/gc/) for cleanup after the cache grace period.
+If publication stops partway, rerun `sow publish public` to resume it. Once the cache
+grace period has passed, remove the files that no current build needs from the target:
+
+```bash
+sow gc public
+```
+
+See [`sow publish`](/docs/command/publish/) for abort, recovery, and target changes, and
+[target GC](/docs/command/gc/#target-gc) for what `gc` keeps.
 
 <span id="manual-and-air-gapped-delivery" data-td-print-local></span>
 
 ## Deliver to an isolated host
 
-When SOW cannot reach the destination, stop source writers while creating and checking
-the copy:
+When SOW cannot reach the destination, you take over the ordering that `publish` normally
+provides. Never copy over the live tree: build a complete new release directory and switch
+to it in one step. Stop writers to the source workspace while you create and check the copy.
 
 1. Run `sow check` on the source.
 2. Copy the complete Repository to a new release directory on the destination. Preserve hard links, for example with `rsync -aH` or `tar`.
-3. Verify transferred files against `sow changes 0` or an archive checksum manifest.
+3. Verify the transferred files against `sow changes 0`, which lists every file of the current build with its size and SHA-256, or against an archive checksum manifest.
 4. Switch the server's path to the new release directory.
-5. Keep package and immutable metadata URLs referenced by old indexes reachable until the maximum cache lifetime expires, then clean up the old release.
+5. Keep package and immutable metadata URLs that old indexes reference reachable until the longest client cache lifetime has passed, then remove the old release.
 {.steps .td-steps-compact}
 
-For paths absent from the new release, the HTTP server can fall back to the previous
-release directory during that interval.
+During that interval, the HTTP server can fall back to the previous release directory for
+paths missing from the new one.
 
 > [!WARNING]
-> Copying directly over a live tree can expose indexes before their package files arrive. Prepare the new directory first and switch it as a unit.
+> Copying directly over a live tree can expose indexes before their package files arrive.
+> Prepare the new directory first and switch it as a unit.
 
 ## Serve a Plain repository
 
-For Plain mode, serve the directory passed to `sow create`. Keep temporary hidden files
-inaccessible; the Nginx dotfile rule above does this.
+For Plain mode, serve the directory you passed to `sow create`, with the same dotfile rule
+so temporary hidden files stay private. `sow publish` needs a Managed workspace, so switch
+Plain updates as a unit, as described above.
 
 <span id="r2-targets" data-td-print-local></span>
 
 ## Publish to R2
 
-Use `provider: r2` for Cloudflare R2. Configure its endpoint, bucket, credential reference, public URL, and cache lifetime; see the [target configuration reference](/docs/reference/config/). Run an initial publication to a test prefix and check it from your package clients.
+For Cloudflare R2, use `provider: r2` and configure its endpoint, bucket, credential
+reference, public URL, and cache lifetime; see the
+[target configuration reference](/docs/reference/config/#publication-targets). Publish to a
+test prefix first and check it from your package clients.
 
-Run `sow gc TARGET` to review R2 candidates after the cache grace period. If this workspace is the sole writer to the prefix, run `sow gc TARGET --delete` to reclaim eligible objects. See [target GC](/docs/command/gc/#target-gc).
+On R2, `sow gc TARGET` only reports candidates after the cache grace period. If this
+workspace is the sole writer to the prefix, run `sow gc TARGET --delete` to reclaim them.
+See [target GC](/docs/command/gc/#target-gc).
+
+## Next steps {#next-steps}
+
+- [Sign your repository](/docs/tutorial/signing/) before other hosts depend on it.
+- [Build the pigsty-infra repository](/docs/tutorial/infra-repo/) for several channels served from one pool.
+- [`sow publish`](/docs/command/publish/) and the [Publication Model](/blog/design/publication/) for recovery details.

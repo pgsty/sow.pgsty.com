@@ -1,7 +1,7 @@
 ---
 title: "sow export"
 linkTitle: "export"
-description: "Export one RPM architecture view as a standalone repository."
+description: "Export one RPM Dist and architecture as a self-contained repository directory."
 categories: [Command]
 tags: [cli, rpm, dist]
 url: "/docs/command/export/"
@@ -9,7 +9,12 @@ weight: 1800
 icon: fa-solid fa-file-export
 ---
 
-`sow export rpm-leaf` creates a standalone RPM repository for one Dist and architecture. It copies the packages into an external directory and rewrites metadata to use local `pool/...` paths.
+`sow export rpm-leaf` writes one RPM Dist and architecture to a directory of its own, with the
+packages copied under it and metadata rewritten to local `pool/...` paths. A managed RPM view refers
+to packages in the shared pool through parent-relative paths, which some tools refuse: default
+`dnf reposync`, for example, will not write outside one repository directory. Use an export
+whenever a tool needs a self-contained directory. To serve the Repository itself, use
+[`sow publish`](/docs/command/publish/).
 
 ## Synopsis
 
@@ -19,17 +24,17 @@ sow export rpm-leaf DIST ARCH DIR [--hardlink] [-C|--workdir DIR] [-r|--repo NAM
 
 | Argument | Requirement |
 |---|---|
-| `DIST` | Canonical configured RPM Dist name |
+| `DIST` | Name of a configured RPM Dist |
 | `ARCH` | `x86_64` or `aarch64` |
-| `DIR` | Absent or empty destination outside Repository, private-state, and filesystem-target roots |
+| `DIR` | Absent or empty directory, not a symlink, whose parent already exists; it must not overlap the Repository, the private `.sow/` directory, or a filesystem target |
 {.wide .expand}
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--hardlink` | Use hard links for read-only output on the same filesystem | copy files |
-| `-C, --workdir DIR` | Workspace discovery start directory | current directory |
-| `-r, --repo NAME` | Select a Repository | selection rules |
-| `--passfile PATH` | [Password file for this invocation](/docs/reference/config/#passfile) | per-key config, then `SOW_GPG_PASSFILE` |
+| `--hardlink` | Hard-link packages instead of copying them; same filesystem, read-only use only | copy |
+| `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
+| `-r, --repo NAME` | Select a Repository | [selection rules](/docs/command/#repository-selection) |
+| `--passfile PATH` | Signing password file for the exported `repomd.xml` of a signed view ([Password files](/docs/reference/config/#passfile)) | — |
 | `--json` | Output JSON | false |
 {.wide .expand}
 
@@ -40,42 +45,62 @@ sow export rpm-leaf el9 x86_64 /srv/export/el9-x86_64
 exported RPM leaf el9/x86_64 generation=00000000000000000012 method=copy packages=84 to /srv/export/el9-x86_64
 ```
 
-The destination contains:
+The destination is a complete RPM repository that does not depend on the Workspace:
 
-- RPM metadata with local package paths;
-- the required package subtree;
-- an export manifest;
-- `.sow-export.json` provenance.
+```filetree
+/srv/export/el9-x86_64/
+  .sow-export.json # provenance: Repository, Generation, Dist, architecture, signer
+  manifest.tsv # export manifest
+  pool/ # the packages this view lists, e.g. pool/c/<name>/<file>.rpm
+  repodata/ # metadata with local pool/... package paths
+    <sha256>-primary.xml.gz
+    <sha256>-filelists.xml.gz
+    <sha256>-other.xml.gz
+    repomd.xml
+    repomd.xml.asc # signed views only
+```
 
-The source Repository must be clean, have a completed Built Generation, and have no unfinished operation. The requested RPM view must be available in that Generation. The export is independent of the Workspace and does not protect source packages from GC.
+Because the export is independent, it does not protect the source packages from
+[`sow gc`](/docs/command/gc/).
 
-Since 0.7.0, you can export a clean RPM Dist even when a later build updated only another Dist. SOW carries its unchanged view into the current Built Generation, so its own last-built Generation can be older. This applies to signed and unsigned views. The export records the current Repository Generation and uses that Generation's frozen signing identity. You do not need to rebuild the unchanged Dist.
+## Source requirements
 
-Since 0.7.1, the metadata signature uses the selected Dist's recorded build publication time.
-An unrelated filesystem publication target can be unmounted during export. SOW still rejects a destination that overlaps a configured target.
+The source Repository must be clean, have a completed Built Generation, and have no unfinished
+operation; otherwise the export exits `5`. The requested view must be part of that Generation.
 
-If export fails, correct the reported cause and retry into a new or empty directory. The failed destination can contain partial files.
-
-`export rpm-leaf` uses a fixed `0` repomd data timestamp and exposes no
-`--metadata-timestamp` option. If EL7 clients retain a positive cached timestamp, this output cannot directly replace their existing repository ID.
-Changing the base URL alone does not help.
-Use a new client repository ID or clear its metadata cache. To keep the old ID and cache,
-continue with Plain `create` and an explicit publication time, following the
-[migration guide](/docs/tutorial/yum-migration/) and re-signing repomd.
+A Dist that later builds did not touch can still be exported without rebuilding it, because its
+unchanged view is carried into the current Built Generation. The export records the current
+Repository Generation, signs a signed view with that Generation's recorded signing identity, and
+uses the Dist's recorded build publication time for the metadata signature.
 
 ## Copy versus hard link
 
-Copying is the default. Use `--hardlink` only for read-only output on the same filesystem. Editing a hard-linked package also changes the source package in SOW's pool.
+Copying is the default and keeps the export fully separate. `--hardlink` saves the space and time
+of the copy when the destination is on the same filesystem, but a hard-linked file is the pool file:
+editing it changes the package in SOW's pool. Use it only for read-only output.
+
+## Details
+
+- If an export fails, fix the reported cause and retry into a new or empty directory; the failed
+  destination may hold partial files.
+- An unrelated filesystem target can be unmounted while you export; a destination that overlaps a
+  configured target is still rejected.
+- A destination path that goes through a symlinked parent directory is resolved to the real
+  directory; only `DIR` itself must not be a symlink.
+- The exported `repomd.xml` always uses data timestamp `0`, and there is no
+  `--metadata-timestamp` option. If EL7 clients cached a positive timestamp under the same
+  repository ID, this output cannot directly replace that repository, and changing the base URL
+  alone does not help: see [Existing EL7 caches](/docs/reference/compatibility/#existing-el7-caches).
 
 ## Exit behavior
 
 | Code | Trigger |
 |---|---|
-| `0` | Standalone RPM leaf exported |
+| `0` | Standalone RPM repository exported |
 | `1` | Filesystem, copy, hard-link, or metadata-write failure |
-| `2` | Invalid syntax, malformed Dist/architecture token, discovery, or implicit Repository ambiguity |
-| `5` | Source Generation or Repository state is inconsistent |
-| `6` | Explicit Repository is not configured, Dist is not RPM, view/signer is unavailable, or destination is unsafe/non-empty/overlapping |
+| `2` | Invalid syntax, malformed Dist or architecture, discovery error, or implicit Repository ambiguity |
+| `5` | Source Repository is not clean or settled, or its Generation or state is inconsistent |
+| `6` | Explicit Repository is not configured, Dist is not RPM, view or signer is unavailable, or `DIR` is unsafe, non-empty, overlapping, or missing its parent |
 {.wide .expand}
 
 ## See also
