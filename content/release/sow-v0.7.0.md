@@ -8,8 +8,9 @@ description: "SOW 0.7.0 adds flat RPM pruning and password-file signing, fixes r
 categories: [Release]
 tags: [release, signing, rpm, recovery]
 weight: -40
-url: "/blog/release/sow-v0.7.0/"
+url: "/release/sow-v0.7.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.7.0
+aliases: [/blog/release/sow-v0.7.0/]
 ---
 
 {{< release-card >}}

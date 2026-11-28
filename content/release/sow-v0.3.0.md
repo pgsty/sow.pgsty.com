@@ -7,9 +7,10 @@ description: "SOW v0.3.0 reduces repeated package reads and database queries, ba
 categories: [Release]
 tags: [release, plain, managed, transaction]
 weight: 5
-url: "/blog/release/sow-v0.3.0/"
+url: "/release/sow-v0.3.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.3.0
 draft: false
+aliases: [/blog/release/sow-v0.3.0/]
 ---
 
 {{< release-card >}}

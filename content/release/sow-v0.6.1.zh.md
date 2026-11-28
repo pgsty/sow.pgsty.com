@@ -8,8 +8,9 @@ description: "SOW 0.6.1 升级到 Go 1.27.3，更新依赖并修复无效输入�
 categories: [Release]
 tags: [release, maintenance, dependencies]
 weight: -30
-url: "/zh/blog/release/sow-v0.6.1/"
+url: "/zh/release/sow-v0.6.1/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.6.1
+aliases: [/blog/release/sow-v0.6.1/]
 ---
 
 {{< release-card >}}

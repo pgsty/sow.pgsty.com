@@ -33,4 +33,4 @@ Start with these current design explanations:
 
 The historical series follows the v0.1 program, its design decisions and tests, the v0.2
 reset, and later releases. It links to dated source snapshots. Use [SOW Docs](/docs/) for
-current commands and [release notes](/blog/release/) for version-specific changes.
+current commands and [release notes](/release/) for version-specific changes.

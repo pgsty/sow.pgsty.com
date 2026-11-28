@@ -9,6 +9,7 @@ sidebar_root_for: self
 sidebar_root_link_self: true
 images: [/images/blog/sow.webp]
 featured_image: wash
+blog_index_toggle: true
 cascade:
   type: blog
   images: [/images/blog/sow.webp]

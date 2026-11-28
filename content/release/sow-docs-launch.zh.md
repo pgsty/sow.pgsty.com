@@ -7,8 +7,9 @@ description: "SOW v0.2.0 引入 Plain 与 Managed RPM/DEB 仓库、签名、发�
 categories: [Release]
 tags: [release, managed, signing, publish, generation]
 weight: 10
-url: "/zh/blog/release/sow-docs-launch/"
+url: "/zh/release/sow-docs-launch/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.2.0
+aliases: [/blog/release/sow-docs-launch/]
 ---
 
 {{< release-card >}}

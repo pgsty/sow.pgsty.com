@@ -96,10 +96,16 @@ languages:
           params:
             icon: fa-solid fa-book-open
             description: Check configuration, formats, paths, and compatibility
+        - identifier: download
+          name: Download
+          pageRef: /download
+          weight: 20
+          params:
+            icon: fa-solid fa-download
         - identifier: blog
           name: Blog
           pageRef: /blog
-          weight: 20
+          weight: 30
           params:
             icon: fa-solid fa-blog
         - identifier: design-records
@@ -110,29 +116,15 @@ languages:
           params:
             icon: fa-solid fa-compass-drafting
             description: Architecture decisions and the reasons behind them
-        - identifier: release-notes
-          parent: blog
-          name: Release Notes
-          pageRef: /blog/release
-          weight: 20
+        - identifier: release
+          name: Release
+          pageRef: /release
+          weight: 40
           params:
-            icon: fa-solid fa-tag
-            description: Version changes and upgrade instructions
-        - identifier: download
-          name: Download
-          pageRef: /download
-          weight: 25
-          params:
-            icon: fa-solid fa-download
-        - identifier: pigsty
-          name: Pigsty
-          weight: 30
-          url: https://pigsty.io
-          params:
-            icon: fa-solid fa-database
+            icon: fa-solid fa-tags
         - identifier: github
           name: GitHub
-          weight: 40
+          weight: 50
           url: https://github.com/pgsty/sow
           params:
             icon: fa-brands fa-github
@@ -197,10 +189,16 @@ languages:
           params:
             icon: fa-solid fa-book-open
             description: 核对配置、格式、路径与兼容性
+        - identifier: download
+          name: 下载
+          pageRef: /download
+          weight: 20
+          params:
+            icon: fa-solid fa-download
         - identifier: blog
           name: 博客
           pageRef: /blog
-          weight: 20
+          weight: 30
           params:
             icon: fa-solid fa-blog
         - identifier: design-records
@@ -211,29 +209,15 @@ languages:
           params:
             icon: fa-solid fa-compass-drafting
             description: 架构决策及其原因
-        - identifier: release-notes
-          parent: blog
-          name: 发布注记
-          pageRef: /blog/release
-          weight: 20
+        - identifier: release
+          name: 发布
+          pageRef: /release
+          weight: 40
           params:
-            icon: fa-solid fa-tag
-            description: 版本变化与升级步骤
-        - identifier: download
-          name: 下载
-          pageRef: /download
-          weight: 25
-          params:
-            icon: fa-solid fa-download
-        - identifier: pigsty
-          name: Pigsty
-          weight: 30
-          url: https://pigsty.cc
-          params:
-            icon: fa-solid fa-database
+            icon: fa-solid fa-tags
         - identifier: github
           name: GitHub
-          weight: 40
+          weight: 50
           url: https://github.com/pgsty/sow
           params:
             icon: fa-brands fa-github

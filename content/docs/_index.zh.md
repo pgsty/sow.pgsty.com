@@ -20,7 +20,7 @@ cascade:
 SOW 用 RPM 与 DEB 文件构建 YUM 与 APT 软件仓库。把它指向一个装着软件包的目录，这个目录就成了 `dnf` 和 `apt` 可以直接安装的仓库；
 也可以交给 SOW 长期维护这个仓库：每个发行版收录哪些包、每个包保留几个版本、签名、构建历史，以及向 Web 服务器或对象存储的增量发布。
 
-本文档对应 **SOW 0.9.0**。版本变化见[发布注记](/zh/blog/release/sow-v0.9.0/)，已有工作区请参考[升级说明](/zh/docs/start/install/#upgrade-to-090)。
+本文档对应 **SOW 0.9.0**。版本变化见[发布注记](/zh/release/sow-v0.9.0/)，已有工作区请参考[升级说明](/zh/docs/start/install/#upgrade-to-090)。
 
 <span id="为什么是-sow" data-td-print-local></span>
 

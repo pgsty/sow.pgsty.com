@@ -8,8 +8,9 @@ description: "SOW 0.7.1 upgrades to Go 1.27.4, refreshes dependencies, and fixes
 categories: [Release]
 tags: [release, recovery, rpm, s3]
 weight: -50
-url: "/blog/release/sow-v0.7.1/"
+url: "/release/sow-v0.7.1/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.7.1
+aliases: [/blog/release/sow-v0.7.1/]
 ---
 
 {{< release-card >}}

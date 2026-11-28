@@ -7,9 +7,10 @@ description: "SOW v0.3.0 减少重复软件包读取与数据库查询，批量�
 categories: [Release]
 tags: [release, plain, managed, transaction]
 weight: 5
-url: "/zh/blog/release/sow-v0.3.0/"
+url: "/zh/release/sow-v0.3.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.3.0
 draft: false
+aliases: [/blog/release/sow-v0.3.0/]
 ---
 
 {{< release-card >}}

@@ -7,9 +7,10 @@ description: "SOW v0.4.0 reduces repeated verification, verifies RPM key sets in
 categories: [Release]
 tags: [release, managed, signing, publish, migration]
 weight: 1
-url: "/blog/release/sow-v0.4.0/"
+url: "/release/sow-v0.4.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.4.0
 draft: false
+aliases: [/blog/release/sow-v0.4.0/]
 ---
 
 {{< release-card >}}

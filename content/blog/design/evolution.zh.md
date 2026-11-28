@@ -142,7 +142,7 @@ SQLite 读取使用一致快照。提交后的维护步骤失败时，命令仍�
 Plain RPM 更新保留当前与紧邻上一版元数据，让客户端能够继续获取旧索引引用的文件。
 
 这些变化改进现有模型，不增加全仓库扫描或另一套恢复状态机。
-行为与升级细节见 [v0.6.0 发布注记](/zh/blog/release/sow-v0.6.0/)。
+行为与升级细节见 [v0.6.0 发布注记](/zh/release/sow-v0.6.0/)。
 
 <span id="v07平面-rpm-裁剪口令文件与恢复加固" data-td-print-local></span>
 
@@ -154,19 +154,19 @@ SOW 按 `(name, arch)` 对 `.rpm` 文件分组，只保留每组中 `epoch:versi
 
 该版本还为加密签名密钥加入了口令文件支持（`--passfile`、`SOW_GPG_PASSFILE` 与 `sow.yml` 中的 `passfile`），
 支持 tag `267` 中的 RPM 仅头部 ECDSA 与 EdDSA 签名，实现了 RPM caret（`^`）与 tilde（`~`）版本段排序，
-并加固了 schema 迁移、沿用视图检查以及中断后的 `gc` / `retain rm` 计划恢复。完整细节见 [v0.7.0 发布注记](/zh/blog/release/sow-v0.7.0/) 与 [v0.7.1 发布注记](/zh/blog/release/sow-v0.7.1/)。
+并加固了 schema 迁移、沿用视图检查以及中断后的 `gc` / `retain rm` 计划恢复。完整细节见 [v0.7.0 发布注记](/zh/release/sow-v0.7.0/) 与 [v0.7.1 发布注记](/zh/release/sow-v0.7.1/)。
 
 ## v0.8：按需 R2 回收、外部密钥挂载与规模化加固 {#v08-opt-in-r2-reclamation-external-secret-mounts-and-scale-hardening}
 
 v0.8.0 保持 schema 13 与公共布局不变。它在保持 R2 默认 `gc` 只报告候选的同时，加入了显式条件删除（`sow gc TARGET --delete`）：删除每个过期候选对象前，SOW 重新核对受保护发布根、缓存宽限期、对象大小、SHA-256 元数据与 ETag，删除后验证存储端与公开 HTTP 404/410 不可访问，并写入绑定因果发布纪元的删除回执，使重复发布相同字节保持幂等。
 
-本版同时支持工作区外经符号链接挂载的口令文件、密钥文件与受信任密钥环（如 Kubernetes Secret），移除了遗留的 `.deb` `control.tar.lzma` 支持，为新发布的 `repomd.xml.asc` 强制要求 SHA-256+ 摘要，允许相邻平面仓库并行运行，并显著加速大型仓库发布与分批本地 GC。完整细节见 [v0.8.0 发布注记](/zh/blog/release/sow-v0.8.0/)。
+本版同时支持工作区外经符号链接挂载的口令文件、密钥文件与受信任密钥环（如 Kubernetes Secret），移除了遗留的 `.deb` `control.tar.lzma` 支持，为新发布的 `repomd.xml.asc` 强制要求 SHA-256+ 摘要，允许相邻平面仓库并行运行，并显著加速大型仓库发布与分批本地 GC。完整细节见 [v0.8.0 发布注记](/zh/release/sow-v0.8.0/)。
 
 ## v0.9：平面索引默认容错、RPM v6 与务实精简 {#v09-fault-tolerant-flat-indexing-rpm-v6-and-pragmatic-simplification}
 
 v0.9.0 保持 schema 13 与公共布局不变。平面 `create` 与 `prune` 默认跳过损坏、源码或坐标冲突的软件包并输出告警，且某格式全部候选包失败时保留该格式旧索引；`--strict` 用于恢复遇错即停。平面与托管路径同时支持 RPM 格式 v6 与原生 `RPMSIGTAG_OPENPGP`（tag `278`）多签名验证，兼容重复同值主头标签与 Latin-1 DEB 控制元数据自动转 UTF-8。
 
-本版同时通过解析物理数据库路径探测 WAL 伴随文件移除了平台专用 SQLite C ABI 代码，统一接受 `sow.yml` 与 `sow.yaml`，新增 ECDSA/DSA 元数据签名与 FIFO 口令文件支持，使新建目标 GC 宽限期直接遵循 `max_cache_ttl`，并加固 CDN 重定向校验与跨区域 R2 重叠检查。完整细节见 [v0.9.0 发布注记](/zh/blog/release/sow-v0.9.0/)。
+本版同时通过解析物理数据库路径探测 WAL 伴随文件移除了平台专用 SQLite C ABI 代码，统一接受 `sow.yml` 与 `sow.yaml`，新增 ECDSA/DSA 元数据签名与 FIFO 口令文件支持，使新建目标 GC 宽限期直接遵循 `max_cache_ttl`，并加固 CDN 重定向校验与跨区域 R2 重叠检查。完整细节见 [v0.9.0 发布注记](/zh/release/sow-v0.9.0/)。
 
 <span id="每次重构都保留下来的原则" data-td-print-local></span>
 
@@ -185,4 +185,4 @@ v0.1 的部分规则继续用于更小的模型：
 
 当前设计理由见[设计原则](/zh/blog/design/principles/)、[系统模型](/zh/blog/design/model/)、
 [单包体仓库](/zh/blog/design/single-payload/)和[发布与恢复](/zh/blog/design/publication/)。
-命令与操作步骤见 [SOW 文档](/zh/docs/)，各版本变化见[发布注记](/zh/blog/release/)。
+命令与操作步骤见 [SOW 文档](/zh/docs/)，各版本变化见[发布注记](/zh/release/)。

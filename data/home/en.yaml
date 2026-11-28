@@ -39,7 +39,7 @@ hero:
       icon: fa-solid fa-download
       style: ghost
     - label: What's new in 0.9.0
-      url: /blog/release/sow-v0.9.0/
+      url: /release/sow-v0.9.0/
       icon: fa-solid fa-tag
       style: ghost
 

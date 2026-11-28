@@ -8,8 +8,9 @@ description: "SOW 0.7.0 新增平面 RPM 仓库裁剪与口令文件签名，修
 categories: [Release]
 tags: [release, signing, rpm, recovery]
 weight: -40
-url: "/zh/blog/release/sow-v0.7.0/"
+url: "/zh/release/sow-v0.7.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.7.0
+aliases: [/blog/release/sow-v0.7.0/]
 ---
 
 {{< release-card >}}

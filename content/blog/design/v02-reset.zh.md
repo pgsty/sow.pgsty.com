@@ -216,7 +216,7 @@ R2 远端删除从一开始就被禁用，针对 R2 的 GC 只报告候选对象
   产品需求、API、C2 架构、评审与本地验收。
 - [单包体“next”设计](https://github.com/pgsty/sow/tree/8625f5090f5668c69c20f2f17b6466d1228d2fbe/design/next)：
   正式标签前采纳的设计。
-- [v0.2.0 发布注记](/zh/blog/release/sow-docs-launch/)与
+- [v0.2.0 发布注记](/zh/release/sow-docs-launch/)与
   [v0.2.0 源码标签](https://github.com/pgsty/sow/tree/v0.2.0)：正式发布内容。
 
 后续 v0.3 到 v0.8 的改进见[设计演进](/zh/blog/design/evolution/)。

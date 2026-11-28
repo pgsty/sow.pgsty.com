@@ -149,7 +149,7 @@ maintenance fails. Plain RPM updates keep the current and immediately previous m
 sets, so clients can finish fetching files from the previous index.
 
 These changes improve the existing model without another full repository scan or recovery
-state machine. See the [v0.6.0 release note](/blog/release/sow-v0.6.0/) for behavior and upgrade details.
+state machine. See the [v0.6.0 release note](/release/sow-v0.6.0/) for behavior and upgrade details.
 
 ## v0.7: flat RPM pruning, password files, and recovery hardening
 
@@ -163,7 +163,7 @@ The release also adds password-file support for encrypted signing keys (`--passf
 ECDSA and EdDSA signatures in tag `267`, orders RPM caret (`^`) version segments
 alongside tilde (`~`) segments, and tightens schema migration, carried-forward view
 checks, and interrupted `gc` / `retain rm` plan recovery. See the
-[v0.7.0 release note](/blog/release/sow-v0.7.0/) and [v0.7.1 release note](/blog/release/sow-v0.7.1/) for details.
+[v0.7.0 release note](/release/sow-v0.7.0/) and [v0.7.1 release note](/release/sow-v0.7.1/) for details.
 
 ## v0.8: opt-in R2 reclamation, external secret mounts, and scale hardening
 
@@ -177,7 +177,7 @@ The release also allows symlinked external password files, key files, and truste
 (such as Kubernetes Secret mounts) when every hop stays outside the workspace, drops legacy
 `.deb` `control.tar.lzma` support, enforces SHA-256+ digests on published `repomd.xml.asc`,
 allows sibling flat repositories to run concurrently, and accelerates large-repository
-publication and batched local GC. See the [v0.8.0 release note](/blog/release/sow-v0.8.0/)
+publication and batched local GC. See the [v0.8.0 release note](/release/sow-v0.8.0/)
 for the full details.
 
 ## v0.9: fault-tolerant flat indexing, RPM v6, and pragmatic simplification
@@ -193,7 +193,7 @@ The release also removes platform-specific SQLite C ABI code by resolving physic
 paths for WAL sidecars, accepts both `sow.yml` and `sow.yaml`, enables ECDSA/DSA metadata
 signing and FIFO passfiles, aligns new target GC grace directly with `max_cache_ttl`, and
 hardens CDN redirect verification and cross-region R2 overlap checks. See the
-[v0.9.0 release note](/blog/release/sow-v0.9.0/) for the full details.
+[v0.9.0 release note](/release/sow-v0.9.0/) for the full details.
 
 ## What survived every redesign
 
@@ -213,4 +213,4 @@ Several v0.1 rules continue in the smaller model:
 The current rationale is in [Design Principles](/blog/design/principles/),
 [System Model](/blog/design/model/), [Single-Payload Repository](/blog/design/single-payload/),
 and [Publication & Recovery](/blog/design/publication/). Use [SOW Docs](/docs/) for commands
-and operating procedures, and [Release Notes](/blog/release/) for version-specific changes.
+and operating procedures, and [Release Notes](/release/) for version-specific changes.

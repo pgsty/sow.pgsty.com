@@ -7,9 +7,10 @@ description: "SOW v0.4.0 减少重复校验，独立验证 RPM 密钥集合，�
 categories: [Release]
 tags: [release, managed, signing, publish, migration]
 weight: 1
-url: "/zh/blog/release/sow-v0.4.0/"
+url: "/zh/release/sow-v0.4.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.4.0
 draft: false
+aliases: [/blog/release/sow-v0.4.0/]
 ---
 
 {{< release-card >}}

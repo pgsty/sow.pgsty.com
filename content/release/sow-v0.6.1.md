@@ -8,8 +8,9 @@ description: "SOW 0.6.1 updates Go to 1.27.3, refreshes dependencies, and fixes 
 categories: [Release]
 tags: [release, maintenance, dependencies]
 weight: -30
-url: "/blog/release/sow-v0.6.1/"
+url: "/release/sow-v0.6.1/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.6.1
+aliases: [/blog/release/sow-v0.6.1/]
 ---
 
 {{< release-card >}}

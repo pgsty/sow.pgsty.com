@@ -73,7 +73,7 @@ next:
       meta: 历史
       icon: fa-solid fa-clock-rotate-left
       desc: 查看各版本变化与升级步骤。
-      url: /zh/blog/release/
+      url: /zh/release/
 
 cta:
   title: 构建第一个仓库

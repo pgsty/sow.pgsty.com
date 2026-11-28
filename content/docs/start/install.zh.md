@@ -174,7 +174,7 @@ sow check -r REPOSITORY -C /srv/sow
 ```
 
 `repo migrate` 更新数据库，随后的重建会应用当前的 RPM 验签与 APT 元数据规则。如果需要回到使用旧 schema 的版本，请恢复备份。
-详见 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 与 [0.9.0 发布注记](/zh/blog/release/sow-v0.9.0/)。
+详见 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 与 [0.9.0 发布注记](/zh/release/sow-v0.9.0/)。
 
 ## 升级简易仓库 {#upgrade-a-plain-repository}
 

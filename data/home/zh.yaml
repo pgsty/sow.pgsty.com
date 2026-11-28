@@ -36,7 +36,7 @@ hero:
       icon: fa-solid fa-download
       style: ghost
     - label: 0.9.0 版本变化
-      url: /zh/blog/release/sow-v0.9.0/
+      url: /zh/release/sow-v0.9.0/
       icon: fa-solid fa-tag
       style: ghost
 

@@ -8,8 +8,9 @@ description: "Fault-tolerant flat create and prune with --strict, RPM v6 and nat
 categories: [Release]
 tags: [release, plain, rpm, signing, gc]
 weight: -70
-url: "/blog/release/sow-v0.9.0/"
+url: "/release/sow-v0.9.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.9.0
+aliases: [/blog/release/sow-v0.9.0/]
 ---
 
 {{< release-card >}}

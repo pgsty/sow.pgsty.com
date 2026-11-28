@@ -8,8 +8,9 @@ description: "按需回收 R2 上的过期对象，使用挂载的密钥与口�
 categories: [Release]
 tags: [release, r2, gc, signing, recovery]
 weight: -60
-url: "/zh/blog/release/sow-v0.8.0/"
+url: "/zh/release/sow-v0.8.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.8.0
+aliases: [/blog/release/sow-v0.8.0/]
 ---
 
 {{< release-card >}}

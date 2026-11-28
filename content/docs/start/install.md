@@ -191,7 +191,7 @@ sow check -r REPOSITORY -C /srv/sow
 `repo migrate` updates the database; the rebuild applies the current RPM verification and APT
 metadata rules. To go back to a version that uses the older schema, restore the backup.
 See [`sow repo migrate`](/docs/command/repo/#sow-repo-migrate) and the
-[0.9.0 release notes](/blog/release/sow-v0.9.0/).
+[0.9.0 release notes](/release/sow-v0.9.0/).
 
 ## Upgrade a simple repository {#upgrade-a-plain-repository}
 

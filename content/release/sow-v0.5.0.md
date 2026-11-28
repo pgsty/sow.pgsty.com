@@ -8,9 +8,10 @@ description: "SOW v0.5.0 adds Plain RPM publication timestamps and fixes reposit
 categories: [Release]
 tags: [release, plain, yum, signing, migration]
 weight: -10
-url: "/blog/release/sow-v0.5.0/"
+url: "/release/sow-v0.5.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.5.0
 draft: false
+aliases: [/blog/release/sow-v0.5.0/]
 ---
 
 {{< release-card >}}

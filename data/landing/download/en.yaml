@@ -74,7 +74,7 @@ next:
       meta: History
       icon: fa-solid fa-clock-rotate-left
       desc: Read version changes and upgrade instructions.
-      url: /blog/release/
+      url: /release/
 
 cta:
   title: Build your first repository

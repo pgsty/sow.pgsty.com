@@ -18,7 +18,7 @@ columns:
   - title: Project
     links:
       - { label: Blog, url: blog/ }
-      - { label: Release notes, url: blog/release/ }
+      - { label: Release notes, url: release/ }
       - { label: GitHub, url: 'https://github.com/pgsty/sow', external: true }
       - { label: Issues, url: 'https://github.com/pgsty/sow/issues', external: true }
       - { label: License, url: 'https://www.apache.org/licenses/LICENSE-2.0', external: true }

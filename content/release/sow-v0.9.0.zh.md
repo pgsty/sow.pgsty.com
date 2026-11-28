@@ -8,8 +8,9 @@ description: "平面仓库默认容错与 --strict 模式、RPM v6 与原生 OPE
 categories: [Release]
 tags: [release, plain, rpm, signing, gc]
 weight: -70
-url: "/zh/blog/release/sow-v0.9.0/"
+url: "/zh/release/sow-v0.9.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.9.0
+aliases: [/blog/release/sow-v0.9.0/]
 ---
 
 {{< release-card >}}

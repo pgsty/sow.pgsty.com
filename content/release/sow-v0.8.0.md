@@ -8,8 +8,9 @@ description: "Reclaim expired R2 objects on demand, sign with mounted secrets, a
 categories: [Release]
 tags: [release, r2, gc, signing, recovery]
 weight: -60
-url: "/blog/release/sow-v0.8.0/"
+url: "/release/sow-v0.8.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.8.0
+aliases: [/blog/release/sow-v0.8.0/]
 ---
 
 {{< release-card >}}

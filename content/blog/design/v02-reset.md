@@ -216,7 +216,7 @@ The current forms are documented in [Get Started](/docs/start/),
   — PRD, API, C2 architecture, reviews, and local acceptance.
 - [single-payload “next” design](https://github.com/pgsty/sow/tree/8625f5090f5668c69c20f2f17b6466d1228d2fbe/design/next)
   — the design adopted before the release tag.
-- [v0.2.0 release note](/blog/release/sow-docs-launch/) and
+- [v0.2.0 release note](/release/sow-docs-launch/) and
   [v0.2.0 source tag](https://github.com/pgsty/sow/tree/v0.2.0)
   — the released implementation.
 

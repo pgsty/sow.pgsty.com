@@ -8,8 +8,9 @@ description: "SOW 0.7.1 升级到 Go 1.27.4，更新依赖，并修复恢复、�
 categories: [Release]
 tags: [release, recovery, rpm, s3]
 weight: -50
-url: "/zh/blog/release/sow-v0.7.1/"
+url: "/zh/release/sow-v0.7.1/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.7.1
+aliases: [/blog/release/sow-v0.7.1/]
 ---
 
 {{< release-card >}}

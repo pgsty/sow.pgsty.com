@@ -8,8 +8,9 @@ description: "SOW 0.6.0 保留上一轮 Plain RPM 索引，记录 Managed 发布
 categories: [Release]
 tags: [release, plain, managed, recovery, signing, performance]
 weight: -20
-url: "/zh/blog/release/sow-v0.6.0/"
+url: "/zh/release/sow-v0.6.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.6.0
+aliases: [/blog/release/sow-v0.6.0/]
 ---
 
 {{< release-card >}}

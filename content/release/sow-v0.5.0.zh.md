@@ -8,9 +8,10 @@ description: "SOW v0.5.0 新增 Plain RPM 发布时间参数，并修复仓库�
 categories: [Release]
 tags: [release, plain, yum, signing, migration]
 weight: -10
-url: "/zh/blog/release/sow-v0.5.0/"
+url: "/zh/release/sow-v0.5.0/"
 release_url: https://github.com/pgsty/sow/releases/tag/v0.5.0
 draft: false
+aliases: [/blog/release/sow-v0.5.0/]
 ---
 
 {{< release-card >}}
