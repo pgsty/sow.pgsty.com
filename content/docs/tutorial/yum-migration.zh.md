@@ -127,7 +127,7 @@ gpg --verify /srv/yum.candidate/repodata/repomd.xml.asc \
 ## 5. 发布仓库 {#5-publish-the-repository}
 
 `sow create` 会原地替换多个文件，没法让整个目录原子切换。测试通过的候选目录，连同软件包与分离签名，
-应由发布层整体切换上线，例如采用[交付到隔离主机](/zh/docs/tutorial/serving/#manual-and-air-gapped-delivery)中的发布目录切换方式。
+应由发布层整体切换上线，例如采用[交付到隔离主机](/zh/docs/tutorial/serving/#deliver-to-an-isolated-host)中的发布目录切换方式。
 
 SOW 保留当前与紧邻上一轮这两套以校验和命名的 RPM 元数据，所以读过上一版 `repomd.xml` 的客户端仍然能取到对应的 XML。
 没有变化的运行沿用同一套上一轮元数据。复制目录以便继续构建时，一并保留 `.sow-plain-rpm-history.json`，这些元数据集合就记录在里面。

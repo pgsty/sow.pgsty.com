@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate rendered SOW routes, assets, fragments, and canonical targets.
+"""Validate the SOW entry pages, internal links, assets, and fragments.
 
 Run this after Hugo has built the site. External hosts are deliberately not
 requested: this gate proves the site's own link contract without making a local
@@ -29,9 +29,12 @@ class DocumentParser(html.parser.HTMLParser):
         self.duplicate_ids: set[str] = set()
         self.links: list[str] = []
         self.redirect_target: str | None = None
+        self.blog_default: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key.lower(): value for key, value in attrs if value is not None}
+        if "data-td-blog-default" in attributes:
+            self.blog_default = attributes["data-td-blog-default"]
         if tag == "meta" and attributes.get("http-equiv", "").lower() == "refresh":
             match = re.search(r"(?:^|;)\s*url\s*=\s*(.+)\s*$", attributes.get("content", ""), re.I)
             if match:
@@ -107,8 +110,22 @@ def main() -> int:
     }
 
     failures: dict[str, list[str]] = collections.defaultdict(list)
+    for language_root in (public, public / "zh"):
+        home = language_root / "index.html"
+        document = documents.get(home)
+        if document is None or document.redirect_target or "hero-title" not in document.ids:
+            failures["missing landing page"].append(route_for_file(public, home))
+
+        release = language_root / "release" / "index.html"
+        index = documents.get(release)
+        if (
+            index is None
+            or index.blog_default != "cards"
+            or "/images/blog/sow-release.webp" not in index.links
+        ):
+            failures["missing default illustrated release cards"].append(route_for_file(public, release))
+
     checked = 0
-    resolved_paths: dict[str, pathlib.Path | None] = {}
     for source_path, document in documents.items():
         source_route = route_for_file(public, source_path)
         for identifier in sorted(document.duplicate_ids):
@@ -120,7 +137,7 @@ def main() -> int:
             checked += 1
             route, fragment = target
             candidates = target_candidates(public, route)
-            existing = next((candidate.resolve() for candidate in candidates if candidate.exists()), None)
+            existing = next((candidate.resolve() for candidate in candidates if candidate.is_file()), None)
             if existing is None:
                 failures[f"missing target {route}"].append(source_route)
                 continue

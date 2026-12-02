@@ -46,7 +46,8 @@ The intentional site-level template surface is:
 - `data/download/sow.yaml` and `data/landing/download/{en,zh}.yaml` for release
   assets and installation choices;
 - `layouts/_partials/sow/content-section.html` and
-  `layouts/_partials/page-meta-lastmod.html` for the two site-specific rendering hooks;
+  `layouts/_partials/page-meta-lastmod.html` for landing content and edit history;
+- `layouts/_partials/hooks/head-end.html` to open the left navigation when a reader enters a docs page;
 - `layouts/robots.txt` for the deployment-specific crawler policy.
 
 All docs/blog base templates, navigation, table of contents, search, Markdown/LLMS and
@@ -69,6 +70,10 @@ Start the local server with:
 ```bash
 make s
 ```
+
+Hugo prints the local site address on startup. On its default port, open
+[the English homepage](http://localhost:1313/) or [the Chinese homepage](http://localhost:1313/zh/).
+The Docs links on those pages open `/docs/` and `/zh/docs/`.
 
 Build the static site with:
 
