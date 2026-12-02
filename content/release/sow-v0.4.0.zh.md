@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.4.0"
 linkTitle: "SOW v0.4.0"
-date: 2026-08-24
+date: 2026-08-25T00:58:42+08:00
 authors: [Vonng]
 description: "SOW v0.4.0 减少重复校验，独立验证 RPM 密钥集合，支持目标重绑定，并改进迁移与发布恢复。"
 categories: [Release]
@@ -31,11 +31,13 @@ set -euo pipefail
 rsync -aH /srv/sow/ /srv/sow.backup-before-0.4.0/
 sow repo migrate pigsty -C /srv/sow
 sow repo migrate pgsql -C /srv/sow
+sow build -r pigsty -C /srv/sow
+sow build -r pgsql -C /srv/sow
 sow check -r pigsty -C /srv/sow
 sow check -r pgsql -C /srv/sow
 ```
 
-本例的仓库名为 `pigsty` 与 `pgsql`，请换成 `sow.yml` 中的实际名称。保留备份用于回退：SOW 0.3 无法打开迁移后的数据库。
+如果迁移后仍有 `dirty` 的 Dist，`build` 会先把它构建完，随后 `check` 才能确认仓库可交付。本例的仓库名为 `pigsty` 与 `pgsql`，请换成 `sow.yml` 中的实际名称。保留备份用于回退：SOW 0.3 无法打开迁移后的数据库。
 
 Schema v11 修复了 0.3 的状态错误：一个 Dist 仍为 dirty 时，Repository 可能错误显示 clean。现在，Dist 变更与仓库状态在同一事务中更新。迁移还修复发布与签名者记录；从未记录的历史签名身份仍标记为未验证。
 
@@ -113,7 +115,7 @@ SOW 检查普通客户端 URL。过期内容与 404 最多等待 `max_cache_ttl`
 
 发布检查覆盖 Go 测试、静态分析、漏洞与 RPM 分支源码检查、竞态测试、Linux amd64/arm64 构建，以及上述包读取次数限制。
 
-本版包含四个 Linux/macOS 归档、两个 RPM、两个 DEB 与 `SHA256SUMS`。归档包含 `sow`、`README.md`、`CHANGELOG.md` 与 `LICENSE`。Linux 软件包随可执行文件安装协议文件。
+本版包含四个 Linux/macOS 归档、两个 RPM、两个 DEB 与 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.4.0/SHA256SUMS)。归档包含 `sow`、`README.md`、`CHANGELOG.md` 与 `LICENSE`。Linux 软件包随可执行文件安装协议文件。
 
 <span id="获取发布版本" data-td-print-local></span>
 <span id="获取-040" data-td-print-local></span>

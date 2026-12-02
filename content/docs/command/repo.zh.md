@@ -186,7 +186,7 @@ removed dist el9 from alpha
 
 `repo migrate` 把仓库的数据库和布局升级到当前 schema（v13），并继续或放弃一次尚未完成的布局转换。
 只有早期版本创建的工作区才需要它，具体是哪些见[升级指南](/zh/docs/start/install/#upgrade-to-090)。
-写命令拒绝处理未迁移的数据库（退出码 `6`），兼容的只读命令仍可以查看它。
+0.9.0 的 `sow status` 可以读取 schema v12，读取 v8 或 v10 时返回 `5`。对这三种 schema 运行 `sow build` 都会返回 `6`，提示先迁移。见[升级后的故障处理](/zh/docs/reference/troubleshooting/#after-upgrading)。
 
 1. 停止工作区的所有写操作。
 2. 备份整个工作区，并保留硬链接。
@@ -251,7 +251,7 @@ migrated repository pigsty: single-payload-v1 -> single-payload-v1 schema=13->13
 | `2` | 用法错误（包括对 `repo ls`、`repo new`、`repo rm` 使用 `-r`）、工作区未找到，或仓库选择有歧义 |
 | `4` | 工作区锁被占用，且给了 `--no-wait` 或 `--timeout` 到期 |
 | `5` | 工作区日志的完整性或恢复错误 |
-| `6` | 名称非法或为保留名、仓库不存在、非空但未给 `-f`、`protected`、`NAME` 与 `-r` 冲突、写操作遇到未迁移的数据库，或 `--abort` 没有可放弃的转换 |
+| `6` | 名称非法或为保留名、仓库不存在、非空但未给 `-f`、`protected`、`NAME` 与 `-r` 冲突、写操作要求先迁移旧 schema，或 `--abort` 没有可放弃的转换 |
 {.wide .expand}
 
 ## 参见 {#see-also}

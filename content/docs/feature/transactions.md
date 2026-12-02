@@ -1,7 +1,7 @@
 ---
 title: "Transactions & Recovery"
 linkTitle: "Transactions & Recovery"
-description: "Find out what state a repository is in after an interruption, finish the update with one command, and see why clients never read a half-written repository."
+description: "Inspect an interrupted repository operation, resume it, and see how local builds switch each Dist."
 categories: [Feature]
 tags: [transaction, generation, audit]
 url: "/docs/feature/transactions/"
@@ -14,8 +14,7 @@ and the pointer files (`repomd.xml`, `InRelease`) that clients read first. If an
 halfway, through Ctrl-C, a crash, or a full disk, or if two writers run at once, a copy-and-index
 script can leave indexes that name packages that are not there, and nobody knows what state the
 repository is in. In a [standard repository](/docs/start/concepts/#plain-or-managed), SOW
-records each change in a journal before applying it, installs files in an order that clients
-cannot observe half-done, and lets one writer at a time change the repository. After an
+journals a change before applying it and allows one writer at a time per repository. A build stages the package files and switches each complete Dist directory atomically. After an
 interruption, recovery is usually a single command.
 
 <span id="crash-recovery" data-td-print-local></span>
@@ -86,35 +85,23 @@ for common causes and [`publish`](/docs/command/publish/#abort-and-recovery) for
 <span id="the-invariant" data-td-print-local></span>
 <span id="the-commit-order" data-td-print-local></span>
 
-## Build order: packages first, pointers last {#local-build-order}
+## How a local build switches Dists {#local-build-order}
 
-Clients read a repository from the top down: a pointer file names the metadata files, and the
-metadata names the package files and their checksums. SOW stages and validates the new tree on
-the same filesystem, then installs it from the bottom up:
+Clients read an entry point first, then fetch the metadata and packages it names. A local build makes each new file available before clients can discover it through a new entry point.
 
 ```text
-package bytes → metadata → client pointers → obsolete metadata cleanup
+stage and validate Dists → install packages in pool/ → switch each Dist directory → record the Generation
 ```
 
-1. Put package bytes in the canonical `pool/` path.
-2. Install checksum-named RPM metadata and APT direct and by-hash indexes.
-3. Install RPM `repomd.xml` and its configured signature, or APT `Release`, `InRelease`, and
-   `Release.gpg` as applicable.
-4. Remove obsolete metadata after the replacement is durable.
+1. Prepare each affected Dist on the same filesystem. The staged tree includes all architecture views, indexes, client entry points, and configured signatures. It also carries the preceding build’s checksum-named RPM metadata and APT by-hash indexes.
+2. Install new package files in the public `pool/`. The old Dist directories are still available.
+3. Atomically exchange each staged tree with its live `dists/<dist>/` directory. All views, indexes, entry points, and signatures for that Dist switch together.
+4. After every affected Dist has switched and the public tree has been checked, record the repository Generation.
 {.steps .td-steps-compact}
 
-Until step 3, clients read the old pointer, which names old metadata and old packages that are
-all still present. After step 3, the new pointer names files that are already in place. So a
-client never follows a pointer to a file that does not exist yet, wherever the build stops.
-The build also keeps the previous build's immutable RPM metadata and APT by-hash files, so a
-client that fetched the old pointer just before the switch can finish reading. Keeping older
-builds is a separate, explicit feature; see [`retain`](/docs/command/retain/).
+A reader can see Dists from different builds while a multi-Dist build is switching them. Clients that just read the old entry point can still fetch the preceding metadata by digest. To keep older builds, see [`sow retain`](/docs/command/retain/).
 
-A dirty repository keeps serving its last built Generation, the most recent completed build.
-When an operation touches several Dists (package sets such as `el9`), each Dist's view can
-switch at a different moment. This order protects the local tree. Remote HTTP
-requests and caches have their own lifetimes, so use `sow publish` to update a live target;
-`sow changes` only lists the local file changes.
+`sow build` updates the local tree. To deliver a checked build to a live target, use [`sow publish`](/docs/command/publish/). It transfers objects in phases, sending packages and metadata before updating client entry points.
 
 <span id="two-durable-journals" data-td-print-local></span>
 <span id="the-operation-lifecycle" data-td-print-local></span>

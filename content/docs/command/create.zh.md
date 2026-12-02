@@ -101,12 +101,15 @@ sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set t
 DEB 部分是 flat 格式的 APT 仓库，也就是没有 `dists/` 层级、也没有 `Release` 文件的 APT 仓库，所以 APT 客户端用 `deb [trusted=yes] URL ./` 引用它。
 软件包文件保持不动，只有两个例外：`--pigsty` 会删除命中规则的包，`--sign-with` 会用签名后的副本替换 RPM。
 
-个别坏输入不会让整次运行失败。损坏或不可读的文件、源码 RPM（`src`/`nosrc`），以及坐标冲突（包括 `1.0-1` 与 `1.00-1`
-这类 Debian 版本等价冲突）都会跳过并告警，其余有效的包照常进入索引。使用 `--pigsty` 时，清理规则先于重复文件名检查执行。
-某种格式的包全部失败时，SOW 保留该格式原有的索引、历史记录与完成状态，另一种格式照常发布，全新的 `--pigsty` 目录也是如此。
-目录里一个包都没有时，命令成功结束并给出告警，不写任何文件；加了 `--pigsty` 时只写入一个空的 `repo_complete`。
+`create` 默认跳过损坏、不可读的软件包和源码 RPM（`src`、`nosrc`），并发出告警。`--pigsty` 的清理规则先于包坐标检查执行。
 
-文本模式把告警写到 stderr；成功的 `--json` 运行把 `warnings` 与 `skipped` 放进 stdout 的封装里，stderr 保持为空。
+同一包名、架构和版本出现多次时，`create` 按文件名排序，索引采用首个有效文件。例如，DEB 的 `1.0-1` 和 `1.00-1` 版本相等。后续文件如果 SHA-256 不同，会被跳过并告警。如果字节相同，两个文件都计入 `kept`，使用 `--pigsty` 时也都写入完成标记，索引里只有一条记录。
+
+某种格式的候选包全部失败时，SOW 保留该格式的旧索引，仍可发布另一种格式。在 `--pigsty` 模式下，保留旧索引还需要能从原有的 `repo_complete` 读出对应格式的条目。如果无法沿用这些条目，SOW 会告警并跳过整次更新。新目录没有需要沿用的旧索引。
+
+如果把某种格式的包全部移走，再次构建会清理该格式原有的索引。全新的空目录默认只产生告警。加上 `--pigsty` 时，空目录会得到一份空的 `repo_complete`。
+
+文本模式把告警写到 stderr。成功的 `--json` 运行将诊断写到 stdout，存在告警或跳过的文件时才分别返回 `result.warnings` 或 `result.skipped`。
 
 加上 `--strict` 后，任何被跳过的包、坐标冲突或空目录（未加 `--pigsty` 时）都会在写入之前失败。损坏或不可读的包以退出码 `1` 结束；
 源码 RPM、坐标冲突或空目录以退出码 `6` 结束：
@@ -183,8 +186,7 @@ plain: sign rpm: --sign-with requires at least one retained top-level RPM packag
 1. 删除解析架构为 `i386` 的 DEB；RPM 不会仅因为架构是 `i386/i486/i586/i686` 而被删除。
 2. 删除二进制包名恰为 `patroni` 且上游版本恰为 `3.0.4` 的 RPM/DEB。RPM 比较 `VERSION`，忽略
    epoch 与 release；DEB 先剥掉 epoch 与 Debian revision 再比。`3.0.4+foo` 不算命中。
-3. 全部索引渲染成功后写出 `repo_complete`：剩余顶层 RPM/DEB 的 SHA-256，按文件名字节序排序，
-   格式为 `<sha256><两个空格><basename>`。
+3. 在 `repo_complete` 中按文件名字节序写入保留包的摘要，格式为 `<sha256><两个空格><basename>`。本轮跳过的新输入会留在磁盘上，没有新条目。如果沿用某种格式的旧索引，也沿用该格式原有的标记条目。
 
 ```console
 sow create /srv/pigsty --pigsty

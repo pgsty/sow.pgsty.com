@@ -1,22 +1,19 @@
 ---
 title: "SOW v0.2.0"
 linkTitle: "SOW v0.2.0"
-date: 2026-08-08
+date: 2026-08-08T12:23:04+08:00
 authors: [Vonng]
 description: "SOW v0.2.0 引入 Plain 与 Managed RPM/DEB 仓库、签名、发布、构建快照保留与 RPM Leaf 导出。"
 categories: [Release]
 tags: [release, managed, signing, publish, generation]
 weight: 10
 url: "/zh/release/sow-docs-launch/"
-release_url: https://github.com/pgsty/sow/releases/tag/v0.2.0
 aliases: [/blog/release/sow-docs-launch/]
 ---
 
-{{< release-card >}}
-
 SOW 0.2.0 引入了面向 RPM 与 DEB 仓库的 Plain 和 Managed 工作流。它以单个 Go 可执行文件，在 Linux 或 macOS 上构建静态软件包仓库。
 
-本文记录 0.2.0 发布时的功能。当前安装与操作方法见[现行文档](/zh/docs/)。
+v0.2.0 的公开记录是[源码标签](https://github.com/pgsty/sow/tree/v0.2.0)。该版本没有公开的 GitHub 安装包。此标签创建的 Managed 仓库使用 SQLite schema v8。迁移到 0.9.0 的步骤见[旧版工作区升级说明](/zh/docs/start/install/#upgrade-from-04-to-05)。
 
 <span id="两种工作模式" data-td-print-local></span>
 <span id="构建平面仓库" data-td-print-local></span>

@@ -17,14 +17,14 @@ SOW 只是一个可执行文件。它不需要守护进程、数据库服务或�
 | [Pigsty 软件源](#from-the-pigsty-repository) | Linux，`amd64` / `arm64` | 希望用 `apt` 或 `dnf` 安装和更新 SOW |
 | [RPM 或 DEB 安装包](#install-a-linux-package) | Linux，`amd64` / `arm64` | 需要固定版本，或在离线主机上安装 |
 | [归档](#install-an-archive) | Linux 与 macOS，`amd64` / `arm64` | 在 macOS 上使用，或不想安装系统软件包 |
-| [源码](#build-from-source) | 任何能运行 Go 的平台 | 自行构建二进制 |
+| [源码](#build-from-source) | Linux 或 macOS（`amd64` 或 `arm64`） | 自行构建二进制 |
 {.wide .expand}
 
 SOW 0.9.0 的安装包、归档和 `SHA256SUMS` 见[下载页](/zh/download/)。
 
 ## 从 Pigsty 软件源安装 {#from-the-pigsty-repository}
 
-SOW 收录在 Pigsty infra 软件源中。这是一个滚动渠道：装到的是软件源当前提供的 SOW 版本，可能比本文档更新。
+SOW 收录在 Pigsty infra 软件源中。这是滚动渠道，安装版本取决于所配置的软件源。需要固定版本时，请下载对应版本的发布制品。
 
 ```bash
 # Debian / Ubuntu
@@ -128,25 +128,17 @@ SOW 依赖文件锁、`fsync` 和原子重命名，而网络文件系统无法�
 
 下一步：简易仓库看[快速上手](/zh/docs/start/quickstart/)，标准仓库看[第一个标准仓库](/zh/docs/start/workspace/)。
 
-<span id="升级-03-managed-workspace" data-td-print-local></span>
-<span id="升级到-060" data-td-print-local></span>
-<span id="升级到-061" data-td-print-local></span>
-<span id="升级到-070" data-td-print-local></span>
-<span id="upgrade-to-070" data-td-print-local></span>
-<span id="upgrade-to-071" data-td-print-local></span>
-<span id="upgrade-to-080" data-td-print-local></span>
-
 ## 升级到 0.9.0 {#upgrade-to-090}
 
 SOW 0.5.0 到 0.8.0 创建的工作区已经在使用数据库 schema v13，不需要迁移：安装新版本、重新构建、再检查即可。原有的 `sow/v3` 配置和公开 URL 都保持不变。
 
 > [!WARNING]
 > **先检查配置了 `max_cache_ttl: 0s` 的发布目标。** 0.9.0 之前，无论 TTL 设成多少，目标 GC 都会把被取代的文件至少保留 30 天。
-> 0.9.0 直接以 `max_cache_ttl` 作为宽限期，所以设为 `0s` 时，下一次 `sow gc TARGET` 可能删除仍被客户端缓存索引引用的文件。升级前已记录的截止时间继续有效。
+> 0.9.0 直接以 `max_cache_ttl` 作为宽限期。设为 `0s` 时，文件系统目标在下次 `sow gc TARGET` 就可能删除符合条件的文件。R2 默认只报告候选对象，删除需加 `--delete`。升级前已记录的截止时间继续有效。
 
 1. 停止所有写入该工作区的任务。
 2. 用保留硬链接的工具备份完整工作区，例如 `rsync -aH` 或 `tar`。
-3. 对每个配置了 `max_cache_ttl: 0s` 的目标，判断客户端是否需要更长的保留窗口；如需调整，修改 `sow.yml` 并通过 `sow publish TARGET --rebind` 生效。
+3. 对每个配置了 `max_cache_ttl: 0s` 的目标，判断客户端是否需要更长的保留窗口；如需延长，在下次发布前把所需时长写入 `sow.yml`。
 4. 安装 SOW 0.9.0。
 5. 对 `sow.yml` 中的每个仓库执行构建与检查：
 {.steps .td-steps-compact}
@@ -159,13 +151,17 @@ sow check -r REPOSITORY -C /srv/sow
 
 `REPOSITORY` 是 `sow.yml` 中的仓库名。没有待处理变更的仓库会得到一次空构建，构建快照编号和元数据时间戳都保持不变，客户端不会看到任何变化。
 
-在 0.7.1 下中断、且 `manifest` 数组为空的本地 GC 计划，可以直接由 0.9.0 恢复。要降级到 0.6.1 或更早版本，先从 `sow.yml` 中删除 `passfile` 字段，因为这些版本不接受它。
+如果改了已发布目标的 TTL，等构建检查通过、准备交付时，再用 `sow publish TARGET --rebind` 接受新设置。首次发布的目标直接运行 `sow publish TARGET` 即可。
 
+在 0.7.1 下中断、且 `manifest` 数组为空的本地 GC 计划，可以直接由 0.9.0 恢复。回退时，按目标版本检查配置兼容性。0.8.0 及更早版本只识别 `sow.yml`，0.6.1 及更早版本还会拒绝 `passfile` 字段。
+
+<span id="升级-03-managed-workspace" data-td-print-local></span>
+<span id="upgrade-a-03-managed-workspace" data-td-print-local></span>
 <span id="从-04-升级到-05" data-td-print-local></span>
 
-### 从 0.3 或 0.4 升级 {#upgrade-from-04-to-05}
+### 从 0.2、0.3 或 0.4 升级 {#upgrade-from-04-to-05}
 
-这些工作区使用旧版 schema，第一次构建之前必须先迁移。备份并安装 0.9.0 后，对每个仓库执行：
+0.2.0、0.3.0、0.4.0 创建的仓库分别使用 SQLite schema v8、v10、v12。三种版本都可以由 0.9.0 直接迁移到 v13。停止写入并备份完整工作区，保留硬链接。安装 0.9.0 后，对每个仓库执行以下命令。
 
 ```bash
 sow repo migrate REPOSITORY -C /srv/sow
@@ -173,8 +169,22 @@ sow build -r REPOSITORY -C /srv/sow
 sow check -r REPOSITORY -C /srv/sow
 ```
 
-`repo migrate` 更新数据库，随后的重建会应用当前的 RPM 验签与 APT 元数据规则。如果需要回到使用旧 schema 的版本，请恢复备份。
+`repo migrate` 会报告迁移前后的 schema。`build` 更新需要重建的视图，已经是最新的视图可能返回 `noop=true`。最后用 `check` 校验整个仓库。如果需要回到使用旧 schema 的版本，请恢复备份。
 详见 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 与 [0.9.0 发布注记](/zh/release/sow-v0.9.0/)。
+
+### 对应版本的升级说明 {#earlier-upgrades}
+
+| 目标版本 | 升级注意事项 |
+|---|---|
+| <span id="升级到-080" data-td-print-local></span><span id="upgrade-to-080" data-td-print-local></span>[0.8.0](/zh/release/sow-v0.8.0/#upgrade) | 从 0.7.1 升级时先处理未完成的本地 GC。 |
+| <span id="升级到-071" data-td-print-local></span><span id="upgrade-to-071" data-td-print-local></span>[0.7.1](/zh/release/sow-v0.7.1/#upgrade) | 使用 schema v13 的工作区无需迁移。 |
+| <span id="升级到-070" data-td-print-local></span><span id="upgrade-to-070" data-td-print-local></span>[0.7.0](/zh/release/sow-v0.7.0/#upgrade) | 回退到更早版本前检查 `passfile`。 |
+| <span id="升级到-061" data-td-print-local></span><span id="upgrade-to-061" data-td-print-local></span>[0.6.1](/zh/release/sow-v0.6.1/#upgrade) | 从 0.5.0 或 0.6.0 升级无需迁移。 |
+| <span id="升级到-060" data-td-print-local></span><span id="upgrade-to-060" data-td-print-local></span>[0.6.0](/zh/release/sow-v0.6.0/#upgrade-from-050) | 核对简易 YUM 仓库的发布时间。 |
+| [0.5.0](/zh/release/sow-v0.5.0/#upgrade-a-managed-workspace) | 标准仓库迁移到 schema v13。 |
+| [0.4.0](/zh/release/sow-v0.4.0/#upgrade-from-03-to-04) | 从 0.3 升级的迁移步骤。 |
+| [0.3.0](/zh/release/sow-v0.3.0/#upgrade-from-020) | 将 0.2.0 工作区从 schema v8 迁移到 v10。 |
+{.wide .expand}
 
 ## 升级简易仓库 {#upgrade-a-plain-repository}
 

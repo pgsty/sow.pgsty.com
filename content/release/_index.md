@@ -32,15 +32,19 @@ cascade:
 aliases: [/blog/release/]
 ---
 
-Read the changes and upgrade steps for each SOW release, with the newest version first.
+The current documentation covers **SOW 0.9.0**. For releases with published binaries, each version links to its own downloads. Release dates use China Standard Time (UTC+8).
 
-[SOW 0.9.0](/release/sow-v0.9.0/) makes flat `create` and `prune` fault-tolerant by default with a `--strict` opt-in, adds RPM format v6 and native OPENPGP multi-signature verification, accepts both `sow.yml` and `sow.yaml`, supports ECDSA/DSA metadata keys and FIFO passfiles, and aligns target GC grace directly with `max_cache_ttl`. Workspaces on 0.5.0 through 0.8.0 keep schema v13; review any target with `max_cache_ttl: 0s` before upgrading. See the [0.9.0 upgrade guide](/docs/start/install/#upgrade-to-090).
+| Version | Database schema | What changed | Upgrade and availability |
+|---|---|---|---|
+| [0.9.0](/release/sow-v0.9.0/) | v13 | RPM v6, tolerant package scans, and the two workspace configuration filenames. | Review `max_cache_ttl: 0s` before the first target GC. [Steps](/release/sow-v0.9.0/#upgrade) |
+| [0.8.0](/release/sow-v0.8.0/) | v13 | R2 conditional deletion with `gc TARGET --delete`. | Finish interrupted 0.7.1 local GC with 0.7.1 before installing 0.8.0. [Steps](/release/sow-v0.8.0/#upgrade) |
+| [0.7.1](/release/sow-v0.7.1/) | v13 | Recovery, package validation, and S3/R2 fixes. | Existing schema v13 workspaces need no migration. [Steps](/release/sow-v0.7.1/#upgrade) |
+| [0.7.0](/release/sow-v0.7.0/) | v13 | Flat RPM pruning and password files for signing. | A configuration containing `passfile` requires 0.7.0 or newer. [Steps](/release/sow-v0.7.0/#upgrade) |
+| [0.6.1](/release/sow-v0.6.1/) | v13 | Go 1.27.3 and clearer invalid-input diagnostics. | No schema migration from 0.5.0 or 0.6.0. [Steps](/release/sow-v0.6.1/#upgrade) |
+| [0.6.0](/release/sow-v0.6.0/) | v13 | Flat RPM index retention and recorded publication times for workspace builds. | No schema migration from 0.5.0. [Steps](/release/sow-v0.6.0/#upgrade-from-050) |
+| [0.5.0](/release/sow-v0.5.0/) | v13 | Schema v13 and configurable timestamps for existing flat YUM repositories. | Migrate each 0.3 or 0.4 repository, then build and check it. [Steps](/release/sow-v0.5.0/#upgrade-a-managed-workspace) |
+| [0.4.0](/release/sow-v0.4.0/) | v12 | Target rebinding and schema v12. | Back up the workspace before migrating from 0.3. [Steps](/release/sow-v0.4.0/#upgrade-from-03-to-04) |
+| [0.3.0](/release/sow-v0.3.0/) | v10 | Single-pass flat indexing and batched operations in workspaces. | Earliest binary release currently available on GitHub. [Upgrade from 0.2.0](/release/sow-v0.3.0/#upgrade-from-020) |
+{.wide .expand}
 
-[SOW 0.8.0](/release/sow-v0.8.0/) adds opt-in R2 conditional deletion (`sow gc TARGET --delete`), allows external secret and keyring symlinks outside the workspace, drops `.deb` `control.tar.lzma` support, hardens DEB/RPM verification, and accelerates large-repository publication and GC. Workspaces on 0.5.0 through 0.7.1 keep schema v13; complete any interrupted 0.7.1 local GC before upgrading. See the [0.8.0 upgrade guide](/docs/start/install/#upgrade-to-080).
-
-[SOW 0.7.1](/release/sow-v0.7.1/) upgrades to Go 1.27.4, refreshes dependencies, and fixes recovery, input validation, and S3/R2 handling. Workspaces on 0.5.0 through 0.7.0 need no schema migration. See the [0.7.1 upgrade guide](/docs/start/install/#upgrade-to-071).
-
-[SOW 0.7.0](/release/sow-v0.7.0/) adds flat RPM pruning and password-file signing, fixes migration and recovery defects, and updates dependencies. Workspaces on 0.5.0 through 0.6.1 need no schema migration. See the [0.7.0 upgrade guide](/docs/start/install/#upgrade-to-070).
-
-[SOW 0.6.1](/release/sow-v0.6.1/) updates Go to 1.27.3, refreshes dependencies, and improves invalid-input diagnostics.
-Workspaces already on 0.5.0 or 0.6.0 need no schema migration. See the [upgrade guide](/docs/start/install/#upgrade-to-061).
+**Early source tags.** [v0.2.0](/release/sow-docs-launch/) introduced simple repositories and workspace-managed repositories with SQLite schema v8. It is available as a public source tag. [v0.1.0](https://github.com/pgsty/sow/tree/v0.1.0) archived the original Git-ref and SHA-256 object store prototype. The [upstream changelog](https://github.com/pgsty/sow/blob/v0.9.0/CHANGELOG.md) dates that baseline to July 31, 2026.

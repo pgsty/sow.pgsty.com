@@ -59,8 +59,8 @@ sow gc prod --delete --json
 
 ## 升级与下载 {#upgrade}
 
-先停止工作区写入，备份整个工作区并保留硬链接。**如果 0.7.1 的本地 GC 曾中断，先用 0.7.1 的二进制执行 `sow gc -r REPOSITORY -C WORKSPACE` 完成恢复。** 旧计划中的 `manifest` 可能是空数组，需要旧版读取。随后安装 0.8.0，对各仓库运行 `sow build` 和 `sow check`。从 0.5.0 至 0.7.1 升级均无需迁移数据库。详见[升级指南](/zh/docs/start/install/#upgrade-to-080)。
+先停止工作区写入，备份整个工作区并保留硬链接。**如果 0.7.1 的本地 GC 曾中断，先用 0.7.1 的二进制执行 `sow gc -r REPOSITORY -C WORKSPACE` 完成恢复。** 旧计划中的 `manifest` 可能是空数组，需要旧版读取。随后安装 0.8.0，对各仓库运行 `sow build` 和 `sow check`。从 0.5.0 至 0.7.1 升级均无需迁移数据库。
 
-Linux 和 macOS 归档、Linux RPM 与 DEB 安装包及校验值见[下载页](/zh/download/)。[完整变更记录](https://github.com/pgsty/sow/compare/v0.7.1...v0.8.0)。
+Linux 和 macOS 归档、Linux RPM 与 DEB 安装包见 [v0.8.0 发布页](https://github.com/pgsty/sow/releases/tag/v0.8.0)，校验文件为 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.8.0/SHA256SUMS)。[完整变更记录](https://github.com/pgsty/sow/compare/v0.7.1...v0.8.0)。
 
 {{< release-assets src="release/sow-v0.8.0-checksums.txt" group="auto" >}}{{< /release-assets >}}

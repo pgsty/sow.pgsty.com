@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.6.0"
 linkTitle: "SOW v0.6.0"
-date: 2026-10-17T00:00:00+08:00
+date: 2026-10-17T18:43:13+08:00
 lastmod: 2026-10-17
 authors: [Vonng]
 description: "SOW 0.6.0 保留上一轮 Plain RPM 索引，记录 Managed 发布时间，强化校验与恢复，并减少重复 I/O。"
@@ -18,8 +18,7 @@ aliases: [/blog/release/sow-v0.6.0/]
 SOW 0.6.0 改进仓库更新、文件校验和中断恢复，保持现有命令、配置格式与公开仓库布局不变。
 已使用 0.5.0 的 Managed 工作区无需迁移数据库。
 
-本文记录自 0.5.0 以来的变化。升级步骤见[安装说明](/zh/docs/start/install/)，
-制品发布状态见[下载页](/zh/download/)。
+本文记录自 0.5.0 以来的变化。从 0.5.0 升级请按[本文步骤](#upgrade-from-050)操作。安装包和归档见 [v0.6.0 发布页](https://github.com/pgsty/sow/releases/tag/v0.6.0)。
 
 <span id="仓库维护者需要了解的变化" data-td-print-local></span>
 
@@ -161,7 +160,7 @@ R2 垃圾回收仍只报告候选对象，不删除远端对象。
 即使 Go 自动选择了下载的工具链，修补后的 RPM 解析模块也能完成上游来源验证。
 
 发布目标仍为 Linux 与 macOS 的 `amd64`、`arm64`。
-打包产物包括四个归档、两个 RPM、两个 DEB 和 `SHA256SUMS`。
+打包产物包括四个归档、两个 RPM、两个 DEB 和 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.6.0/SHA256SUMS)。
 归档与安装包继续包含许可证文件和第三方许可声明。
 可复现源码交付会将本地代理说明排除在产品源码之外。
 
@@ -195,4 +194,4 @@ sow check -C /srv/sow -r REPOSITORY
 需要把新的构建快照交付到配置目标时，再执行发布。
 
 从 0.3 或 0.4 工作区升级时，先执行 `sow repo migrate REPOSITORY`，再构建。
-详见[完整升级步骤](/zh/docs/start/install/#升级到-060)。
+迁移命令见 [v0.6.0 的 README](https://github.com/pgsty/sow/blob/v0.6.0/README.md)。

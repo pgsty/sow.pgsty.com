@@ -89,6 +89,8 @@ curl --fail http://127.0.0.1:8080/Packages.gz >/dev/null
 
 在运行服务器的 Linux 主机上，把仓库加到包管理器里。这个仓库没有签名，所以下面的示例关闭了签名检查；如何开启签名见[仓库签名](/zh/docs/tutorial/signing/)。
 
+将 `PACKAGE_NAME` 换成测试源中适配该客户端、尚未安装的软件包名。下面的命令只启用测试源，因此依赖须已安装，或也能从该源获取。
+
 {{< tabs group="package-manager" default="dnf" label="选择包管理器" >}}
 {{< tab label="DNF / YUM" value="dnf" >}}
 把以下内容保存为 `/etc/yum.repos.d/sow-quickstart.repo`：
@@ -106,7 +108,7 @@ repo_gpgcheck=0
 
 ```bash {copy="all"}
 sudo dnf --disablerepo='*' --enablerepo=sow-quickstart makecache
-sudo dnf install PACKAGE_NAME
+sudo dnf --disablerepo='*' --enablerepo=sow-quickstart install PACKAGE_NAME
 ```
 {{< /tab >}}
 {{< tab label="APT" value="apt" >}}
@@ -119,13 +121,15 @@ deb [trusted=yes] http://127.0.0.1:8080/ ./
 末尾的 `./` 告诉 APT 这是 flat 格式的仓库。加载索引并安装其中一个软件包：
 
 ```bash {copy="all"}
-sudo apt update
-sudo apt install PACKAGE_NAME
+sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/sow-quickstart.list \
+  -o Dir::Etc::sourceparts=- update
+sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/sow-quickstart.list \
+  -o Dir::Etc::sourceparts=- install PACKAGE_NAME
 ```
 {{< /tab >}}
 {{< /tabs >}}
 
-`PACKAGE_NAME` 是软件包的名称，比如 `pg-exporter`，而不是文件名。安装成功，就说明整条链路都通了。
+软件包下载并安装成功，就验证了客户端可以使用这个仓库。
 
 <span id="5-更新仓库" data-td-print-local></span>
 ## 更新仓库 {#5-update-the-repository}

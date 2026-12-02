@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.6.1"
 linkTitle: "SOW v0.6.1"
-date: 2026-10-22T20:30:00+08:00
+date: 2026-10-22T20:29:32+08:00
 lastmod: 2026-10-22
 authors: [Vonng]
 description: "SOW 0.6.1 updates Go to 1.27.3, refreshes dependencies, and fixes invalid-input diagnostics without changing workspace formats."
@@ -19,8 +19,7 @@ SOW 0.6.1 is a maintenance release with updated dependencies and clearer error m
 It keeps the CLI, database schema **v13**, configuration **sow/v3**, and public repository layout.
 Workspaces already on 0.5.0 or 0.6.0 need no schema migration.
 
-Get the packages and archives from the [download page](/download/), with checksums from the
-[v0.6.1 release](https://github.com/pgsty/sow/releases/tag/v0.6.1).
+Get the packages, archives, and matching checksums from the [v0.6.1 release](https://github.com/pgsty/sow/releases/tag/v0.6.1).
 
 ## Toolchain and dependencies
 
@@ -62,7 +61,7 @@ sow check -r REPOSITORY -C /srv/sow
 ```
 
 Replace `REPOSITORY` with a name from `sow.yml`. An unchanged repository reports a no-op build and keeps its Generation and timestamps.
-See the [installation guide](/docs/start/install/#upgrade-to-061) for package commands and migration from 0.3 or 0.4.
+For a 0.3 or 0.4 workspace, migrate each repository with `sow repo migrate REPOSITORY` before building. See the [v0.6.1 README](https://github.com/pgsty/sow/blob/v0.6.1/README.md).
 
 Release validation covered package tests, race checks, APT/DNF clients, S3-compatible transport, and 50,000-package RPM metadata generation.
 Upgrade and rollback checks used RPM/DEB workspaces created by the published 0.6.0 binary, operated by 0.6.1, then reopened by 0.6.0.
@@ -76,5 +75,5 @@ SOW uses the maintained ProtonMail fork; the legacy package is absent from all f
 The release build strips symbol tables from the release binaries. For these binaries, `govulncheck -mode=binary` falls back to module-level precision and reports that notice.
 This explains why its binary scan differs from the source scan.
 
-The release includes Linux and macOS archives for `amd64` and `arm64`, two RPMs, two DEBs, and `SHA256SUMS`.
+The release includes Linux and macOS archives for `amd64` and `arm64`, two RPMs, two DEBs, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.6.1/SHA256SUMS).
 See the [complete changes](https://github.com/pgsty/sow/compare/v0.6.0...v0.6.1) for the source diff.

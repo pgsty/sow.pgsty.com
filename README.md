@@ -2,7 +2,7 @@
 
 This repository contains the bilingual docs for **SOW 0.9.0**. Public packages,
 archives, and installation examples use the published 0.9.0 release.
-SOW is the self-contained APT / YUM package repository manager by [Pigsty](https://pigsty.io). It uses
+SOW is the self-contained APT / YUM package repository manager by [Pigsty](https://pigsty.io). This site uses
 [Hugo](https://gohugo.io/) and the [OINK](https://github.com/pgsty/oink) docs
 theme, with English at `/` and Simplified Chinese at `/zh/`.
 
@@ -20,14 +20,13 @@ content/
     feature/           # explanation: how SOW works
     command/           # complete command reference
     reference/         # sow.yml, layouts, exit codes, compatibility
-  blog/
-    design/            # dated architecture decisions and rationale
-    release/           # release notes and announcements
+  blog/design/         # dated architecture decisions and rationale
+  release/             # release notes and announcements
 data/home/{en,zh}.yaml # OINK landing-page structure and bilingual copy
 data/download/sow.yaml            # install channels, assets, and release switch
 data/landing/download/{en,zh}.yaml # bilingual download-page composition
 layouts/_partials/                # narrow SOW-specific theme extensions
-assets/scss/                      # minimal SOW download-page styles
+assets/css/project.css            # site-specific styles
 ```
 
 OINK owns the common docs/blog shell, navigation, search, content blocks, and core
@@ -36,7 +35,7 @@ OINK or Docsy templates into this repository.
 
 ## Theme dependency
 
-OINK 1.5.1 is imported as a Hugo Module in `hugo.yaml` and pinned in `go.mod`. The homepage is
+OINK 1.8.0 is imported as a Hugo Module in `hugo.yaml` and pinned in `go.mod`. The homepage is
 composed by OINK from bilingual data. Docs and blog pages also render through the theme;
 the site keeps only product-specific data and templates.
 
@@ -63,7 +62,7 @@ make d
 
 ## Local development
 
-Install Hugo Extended 0.168.0, Go 1.27.3, and Git for the local checks.
+Use Hugo 0.170 or newer, Go 1.27.4, and Git for the local checks. OINK 1.8.0 ships plain CSS and builds with the standard Hugo binary.
 
 Start the local server with:
 
@@ -83,8 +82,7 @@ Run the module verification and production build with:
 make c
 ```
 
-GitHub Actions pins Go 1.27.3 and Hugo Extended 0.168.0
-for production builds. SCSS uses Hugo’s built-in compiler.
+The GitHub Pages workflow requests Go 1.27.4 and the latest Hugo release, then runs `make check`.
 
 The corresponding long targets are `debug`, `serve`, `build`, and `check`;
 `make dev` uses the sibling OINK checkout while `make serve` retains the pinned-theme preview. Do not run `go mod tidy`: OINK is a Hugo
@@ -95,14 +93,7 @@ runtimes with the theme, so this repository has no Node.js or CDN build dependen
 
 ## Cloudflare Pages
 
-Set `HUGO_VERSION=0.168.0` in both the Production and Preview environments of
-the `sow-pgsty-com` Pages project. The build command is `hugo`, and the output
-directory is `public`. No external Sass installation is required.
-
-The `hugoVersion.min` setting in `hugo.yaml` declares the required version;
-it does not install that version in Cloudflare. Without the environment variable,
-an older default Hugo can reject OINK's translation files. See the
-[Cloudflare Hugo guide](https://developers.cloudflare.com/pages/framework-guides/deploy-a-hugo-site/).
+For a Cloudflare Pages deployment, pin the Hugo version in both Production and Preview. `HUGO_VERSION=0.170.1` matches the locally tested build. Use `hugo` as the build command and `public` as the output directory. See the [Cloudflare Hugo guide](https://developers.cloudflare.com/pages/framework-guides/deploy-a-hugo-site/).
 
 ## Writing guide
 
@@ -213,4 +204,4 @@ their respective licenses; OINK itself is licensed under Apache License 2.0.
 
 ### Custom anchors in Print
 
-Page-local HTML anchors declare `data-td-print-local`. OINK 1.5.1 preserves their ordinary HTML and single-page Print IDs, and namespaces them when chapters are aggregated for Print. Keep this marker on legacy heading aliases and package-profile headings so chapters do not share IDs. Use `make dev` with the sibling `../oink` checkout for local theme development; production builds use the published module pin.
+Page-local HTML anchors declare `data-td-print-local`. OINK 1.8.0 preserves their ordinary HTML and single-page Print IDs, and namespaces them when chapters are aggregated for Print. Keep this marker on legacy heading aliases and package-profile headings so chapters do not share IDs. Use `make dev` with the sibling `../oink` checkout for local theme development; production builds use the published module pin.

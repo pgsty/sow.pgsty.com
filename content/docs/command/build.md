@@ -9,9 +9,7 @@ weight: 1200
 icon: fa-solid fa-hammer
 ---
 
-`sow build` turns desired state into a new Generation: it re-applies the current `limit` and
-`exclude` policy, renders and signs the indexes of every affected Dist, and updates the client entry
-points last. `add` and `rm` build on their own, so you run `build` yourself after `add --skip` or
+`sow build` reapplies the current `limit` and `exclude` policy and renders the indexes and configured signatures for each affected Dist. Once packages are in `pool/`, it atomically switches each Dist directory and records the repository Generation after the switches complete. `add` and `rm` build by default. Run `build` yourself after `add --skip` or
 `rm --skip`, after editing `sow.yml`, or to finish an interrupted operation. Run
 [`sow check`](/docs/command/check/) afterwards before you deliver the tree.
 

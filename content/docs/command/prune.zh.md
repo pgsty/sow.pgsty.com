@@ -53,8 +53,7 @@ removed centos-release-6-0.el6.centos.5.x86_64.rpm (keep centos-release-7-2.1511
 pruned /srv/candidate: kept=2 candidates=1 removed=1 index_updated=true noop=false
 ```
 
-再运行一次就没有事可做，报告 `noop=true`。`--dry-run` 会校验软件包，但不改动任何文件；
-如果有会让正式运行停下的情况，例如 `repomd.xml` 已签名或含有不支持的元数据，预览也会给出告警。
+本例中，再次运行会报告 `noop=true`。`--dry-run` 会校验软件包，列出候选项，并对已签名的 `repomd.xml` 或不支持的元数据等情况发出告警。预览不会渲染索引，即使预览返回 `noop=true`，正式运行仍可能更新过时的索引。
 
 需要保留某些包的多个版本时，按精确包名保护它们。预览和正式运行要使用相同的 `--protect` 选项：
 
@@ -73,7 +72,7 @@ sow prune /srv/candidate --protect age_18 --protect age_18-llvmjit
 都会告警并安全跳过；发生冲突时，整个包名与架构分组都会保留。如果全部 RPM 都被跳过，原有的 `repodata/` 和完成标记保持不变。
 
 希望在发布前遇错即停时，传入 `--strict`。这时退出码说明了是哪类问题：损坏或不可读的包返回 `1`，未匹配的 `--protect` 名称返回 `2`，
-源码 RPM、同版本冲突或目录中没有软件包返回 `6`。
+源码 RPM、未受保护分组中的同版本冲突或顶层没有 RPM（包括只有 DEB 的目录）返回 `6`。`--protect` 命中的分组保留所有版本，不作同版本冲突检查。
 
 文本模式把告警写到 stderr；成功的 `--json` 运行把告警放进 stdout 的封装里，stderr 保持为空。
 JSON 结果包含 `dir`、`dry_run`、`kept`、`candidates`（每个旧 `path` 及其 `latest` 替换包）、`removed`、可选的 `skipped`
@@ -115,7 +114,7 @@ SQLite、zchunk 等其他包索引编码可以接受：它们编码的是 `prune
 | `2` | 参数无效、缺少 `DIR`，或（使用 `--strict` 时）`--protect` 名称未匹配 |
 | `3` | 部分完成：发布筛选后的索引或删除至少一个 RPM 后发生失败 |
 | `4` | 目录锁被其他进程占用 |
-| `6` | 仓库状态不受支持（目录位于工作区内、已签名的 `repomd.xml`、外部元数据、上一版 `repomd.xml` 超过 16 MiB），或使用 `--strict` 时遇到源码 RPM、EVR 相同但内容不同的包，或目录中没有软件包 |
+| `6` | 仓库状态不受支持（目录位于工作区内、已签名的 `repomd.xml`、外部元数据、上一版 `repomd.xml` 超过 16 MiB），或使用 `--strict` 时遇到源码 RPM、EVR 相同但内容不同的包，或顶层没有 RPM |
 | `130` | 被 SIGINT 或 SIGTERM 中断 |
 {.wide .expand}
 

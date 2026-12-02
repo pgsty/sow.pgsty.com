@@ -11,8 +11,7 @@ icon: fa-solid fa-seedling
 ---
 
 `sow init` turns a directory into a workspace, the home of one or more
-[standard repositories](/docs/start/concepts/#plain-or-managed): it writes `sow.yml` if there is
-none and creates the private `.sow/` state directory. If the configuration already declares
+[standard repositories](/docs/start/concepts/#plain-or-managed): it creates the private `.sow/` state directory, reads an existing `sow.yml` or `sow.yaml`, and writes a default `sow.yml` if neither configuration file exists. If the configuration already declares
 repositories and Dists, it creates the ones that are missing, so you can write `sow.yml` first (or
 keep it in version control) and let `init` build everything it describes. It is safe to rerun at
 any time. To add one repository or Dist to an existing workspace, [`sow repo new`](/docs/command/repo/) and

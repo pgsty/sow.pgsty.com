@@ -82,10 +82,7 @@ and `^` snapshots), for both RPM v4 and v6 packages. `--protect NAME` keeps ever
 an exact package name. In a mixed directory, prune touches only RPMs and leaves the DEB index
 as it is.
 
-Prune writes the new index before it deletes any file, so a client never downloads an index
-that names a missing package. A client that cached the previous index can still ask for an
-old file, though, so prune the directory you publish from and let your publication step
-decide when old files disappear from the server.
+`prune` publishes an index that names the retained packages, then removes superseded files. Clients with the previous index may still request those files. For a live repository, prune the publication source and keep old files on the server until client caches expire.
 
 Prune is stricter than `create` about what it accepts: a live run refuses a signed
 `repodata/` or a `repomd.xml` that registers metadata SOW does not generate, such as `group`.
@@ -211,12 +208,9 @@ unreadable packages, source RPMs (`src` and `nosrc`), and coordinate conflicts, 
 Debian versions that compare equal, such as `1.0-1` and `1.00-1`. The remaining packages are
 still indexed. Pass `--strict` to fail before writing anything instead.
 
-- If every candidate of one format fails, SOW keeps that format's previous index, history,
-  and completion state, and still publishes the valid packages of the other format, also in
-  a fresh `--pigsty` directory.
-- An empty directory produces a warning, and fails under `--strict` unless `--pigsty` is set.
-- Text output prints warnings to stderr. Successful `--json` output carries `warnings` and
-  `skipped` in the stdout envelope and leaves stderr empty.
+- If every candidate of one format fails, `create` preserves its old index. A `--pigsty` update can proceed with the other format if there is no old index to preserve or its marker entries can be carried forward. Otherwise SOW warns and skips the update.
+- Removing all packages of a format clears its generated indexes on the next ordinary build. A fresh empty directory produces a warning by default and fails under `--strict` unless `--pigsty` is set.
+- Text output prints warnings to stderr. A successful `--json` run reports diagnostics on stdout, with optional `result.warnings` and `result.skipped` fields.
 
 ### Existing `repomd.xml` and dropped metadata {#dropped-metadata}
 

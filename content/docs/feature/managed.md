@@ -26,7 +26,7 @@ For each standard repository, SOW records two states:
   **Generation** with a manifest of every file it wrote.
 
 `sow add` and `sow rm` change the desired state, and a build turns it into a new Generation.
-Because clients only read built output, a half-finished change never reaches them. Removing
+Membership changes made with `--skip` reach the indexes on the next build. During a build that affects several Dists, their public directories switch one at a time. Removing
 a package drops it from the next build's indexes, while its file stays in the pool until no
 built, retained, recovery, or publication record needs it. And because both states are
 recorded, `sow status` can tell you at any time whether the repository needs a build.
@@ -222,7 +222,7 @@ add an architecture to an existing Dist, run `sow build` to create the new view.
 
 To upgrade an existing workspace, follow the [upgrade steps](/docs/start/install/#upgrade-to-090).
 Workspaces created by SOW 0.5.0 through 0.8.0 already use 0.9.0's database schema (v13). For
-a 0.3 or 0.4 workspace, back up the complete workspace, then run
+a workspace created by 0.2.0 through 0.4.0, back up the complete workspace, then run
 [`sow repo migrate`](/docs/command/repo/#sow-repo-migrate). Never edit the SQLite schema
 version by hand.
 

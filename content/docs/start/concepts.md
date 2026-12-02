@@ -74,7 +74,7 @@ Standard repositories live in a workspace. Using the names from
 
 A **workspace** is the directory that `sow init` creates: it holds `sow.yml` and the private
 `.sow/` directory. One workspace usually serves one host or team and can hold several
-repositories. Commands that operate on standard repositories find it by looking for `sow.yml`,
+repositories. Commands that operate on standard repositories find it by looking for `sow.yml` or `sow.yaml`,
 which is why this docs site calls them workspace commands.
 
 A **repository** is what clients see: `pool/` plus `dists/`, served as one tree. It is also
@@ -134,11 +134,7 @@ flowchart LR
   built -- "sow publish TARGET" --> target["Publication target<br/>directory or R2"]
 ```
 
-Because clients only ever see built output, a half-made change, such as a failed import or a
-batch still in progress, never reaches them. Normally you don't notice the split: `add` and
-`rm` update membership and build in one command. Pass `--skip` to update membership only,
-then run `sow build` once at the end of a batch. Run `sow build` after editing filters,
-architectures, or signing in `sow.yml`, too.
+`add` and `rm` normally update membership and trigger a build. For a batch, pass `--skip` on each change and run `sow build` once at the end. Clients keep reading the old indexes until the build switches each affected Dist. Also run `sow build` after editing filters, architectures, or signing in `sow.yml`.
 
 A build writes new metadata; packages stay in the shared pool, so keeping history is cheap.
 These commands work with built state:

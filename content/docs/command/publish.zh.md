@@ -73,7 +73,7 @@ publication demo generation=00000000000000000005 to local is already current (no
 
 `objects` 是目标上现有的文件数。`phase=grace` 表示检查点已记录，新构建快照不再需要的文件进入宽限期：客户端
 和 CDN 可能在 `max_cache_ttl` 内仍持有旧入口文件，而旧入口指向的正是这些旧文件。`publish` 从不删除它们，
-宽限期过后由 [`sow gc TARGET`](/zh/docs/command/gc/#target-gc) 删除。没有新内容时再次运行 `publish` 不做任何事。
+宽限期过后，文件系统目标可用 [`sow gc TARGET`](/zh/docs/command/gc/#target-gc) 清理符合条件的文件。R2 默认只报告候选对象，实际删除需加 `--delete`。没有新内容时再次运行 `publish` 不做任何事。
 
 ## 续传或放弃 {#abort-and-recovery}
 
@@ -115,7 +115,7 @@ sow publish local --rebind
 | `max_cache_ttl` | 存储桶或 `prefix` |
 {.wide .expand}
 
-- 新的 `max_cache_ttl` 只作用于此后记录的宽限期，已记录的截止时间不变。
+- GC 取两个时间中较晚的一个：已记录的截止时间，或检查点发布时间加当前 `max_cache_ttl`。提高 TTL 会延长先前发布的保护期，降低 TTL 也要满足已记录的最短期限。
 - 修改 `max_cache_ttl` 前，先完成被中断的 `sow gc TARGET`；修改 `public_endpoint` 前，先完成进行中的条件删除。
 - 从未发布过的目标没有可重绑定的内容，先不带 `--rebind` 发布一次。
 

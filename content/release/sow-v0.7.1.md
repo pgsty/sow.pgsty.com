@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.7.1"
 linkTitle: "SOW v0.7.1"
-date: 2026-11-11T22:00:00+08:00
+date: 2026-11-11T22:28:57+08:00
 lastmod: 2026-11-11
 authors: [Vonng]
 description: "SOW 0.7.1 upgrades to Go 1.27.4, refreshes dependencies, and fixes recovery, package validation, and S3/R2 handling."
@@ -17,7 +17,7 @@ aliases: [/blog/release/sow-v0.7.1/]
 
 SOW 0.7.1 updates the Go toolchain and dependencies. It also fixes recovery, package validation, RPM export, and S3/R2 handling.
 
-Download the release from [GitHub](https://github.com/pgsty/sow/releases/tag/v0.7.1) or the [Download page](/download/).
+Get the binaries and checksums from the [v0.7.1 release](https://github.com/pgsty/sow/releases/tag/v0.7.1).
 
 These notes cover changes since **0.7.0**. Database schema **v13**, configuration schema **sow/v3**, the CLI, and the public repository layout remain compatible. Workspaces on **0.5.0 through 0.7.0** need no schema migration.
 
@@ -46,7 +46,7 @@ SOW also finds HTTP status codes inside joined errors. An HTTP 404 during multip
 
 ## Toolchain and dependencies {#dependencies}
 
-Source builds require **Go 1.27.4 or newer**. All 35 required module versions were checked against the latest available versions during release preparation.
+Source builds require **Go 1.27.4 or newer**. The release declares 13 direct and 22 indirect module requirements. [v0.7.1 module manifest](https://github.com/pgsty/sow/blob/v0.7.1/go.mod)
 
 | Component | 0.7.0 | 0.7.1 |
 |---|---|---|
@@ -75,6 +75,6 @@ An unchanged build is a no-op. Workspaces from 0.3 or 0.4 still need `sow repo m
 
 SOW 0.6.1 and older cannot read configurations containing `passfile`. Remove those fields before downgrading. RPM v6 remains unsupported.
 
-The release includes four Linux/macOS archives, two RPMs, two DEBs, and `SHA256SUMS`. See the [upgrade guide](/docs/start/install/#upgrade-to-071) and [complete changes](https://github.com/pgsty/sow/compare/v0.7.0...v0.7.1).
+The release includes four Linux/macOS archives, two RPMs, two DEBs, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.7.1/SHA256SUMS). See the [complete changes](https://github.com/pgsty/sow/compare/v0.7.0...v0.7.1).
 
 {{< release-assets src="release/sow-v0.7.1-checksums.txt" group="auto" >}}{{< /release-assets >}}

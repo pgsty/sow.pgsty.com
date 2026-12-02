@@ -35,7 +35,7 @@ cd /srv/sow
 └── .sow/     # databases, locks, and recovery records, managed by SOW
 ```
 
-Running `init` again is safe: it fills in anything missing and never resets packages or history.
+Running `init` again initializes newly declared repositories and Dists and can recreate a missing per-repository lock. If a populated workspace has lost `.sow/workspace.lock`, follow [offline lock recovery](/docs/reference/troubleshooting/#a-command-waits-for-a-lock).
 
 ## Create a repository and two Dists {#2-create-a-repository-and-two-dists}
 
@@ -126,7 +126,7 @@ Between the `--skip` imports and the build, `sow status` reports `dirty` and
 ## Selection rules {#selection-rules}
 
 The commands above did not name a workspace or repository because SOW found them: it looks for
-`sow.yml` in the current directory and its parents, and a workspace with a single repository
+`sow.yml` or `sow.yaml` in the current directory and its parents, and a workspace with a single repository
 selects it automatically. From another directory, add `-C /srv/sow`. Once a workspace holds
 several repositories, add `-r local`. `-d NAME` selects a Dist and can be repeated.
 The full rules are in [Commands](/docs/command/#repository-selection).

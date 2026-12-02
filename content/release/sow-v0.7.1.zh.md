@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.7.1"
 linkTitle: "SOW v0.7.1"
-date: 2026-11-11T22:00:00+08:00
+date: 2026-11-11T22:28:57+08:00
 lastmod: 2026-11-11
 authors: [Vonng]
 description: "SOW 0.7.1 升级到 Go 1.27.4，更新依赖，并修复恢复、软件包校验和 S3/R2 处理。"
@@ -17,7 +17,7 @@ aliases: [/blog/release/sow-v0.7.1/]
 
 SOW 0.7.1 更新 Go 工具链与依赖，并修复恢复、软件包校验、RPM 导出和 S3/R2 处理中的问题。
 
-可从 [GitHub](https://github.com/pgsty/sow/releases/tag/v0.7.1) 或[下载页](/zh/download/)获取本版本。
+安装包、归档和校验值见 [v0.7.1 发布页](https://github.com/pgsty/sow/releases/tag/v0.7.1)。
 
 本说明覆盖 **0.7.0** 以来的变化。数据库 schema **v13**、配置 schema **sow/v3**、CLI 与公开仓库布局保持兼容。**0.5.0 至 0.7.0** 的工作区无需迁移数据库。
 
@@ -46,7 +46,7 @@ SOW 还能从组合错误中提取 HTTP 状态码。中止 multipart 上传时�
 
 ## 工具链与依赖 {#dependencies}
 
-源码构建要求 **Go 1.27.4 或更新版本**。发布准备期间，已逐一核对全部 35 个显式依赖的最新可用版本。
+源码构建要求 **Go 1.27.4 或更新版本**。该标签的 `go.mod` 列有 13 个直接依赖和 22 个间接依赖。[v0.7.1 依赖清单](https://github.com/pgsty/sow/blob/v0.7.1/go.mod)
 
 | 组件 | 0.7.0 | 0.7.1 |
 |---|---|---|
@@ -75,6 +75,6 @@ sow check -r REPOSITORY -C /srv/sow
 
 SOW 0.6.1 及更早版本无法读取包含 `passfile` 的配置，降级前须移除这些字段。RPM v6 仍不受支持。
 
-本版本提供四个 Linux/macOS 归档、两个 RPM、两个 DEB，以及 `SHA256SUMS`。详见[升级指南](/zh/docs/start/install/#upgrade-to-071)和[完整变更](https://github.com/pgsty/sow/compare/v0.7.0...v0.7.1)。
+本版本提供四个 Linux/macOS 归档、两个 RPM、两个 DEB，以及 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.7.1/SHA256SUMS)。详见[完整变更](https://github.com/pgsty/sow/compare/v0.7.0...v0.7.1)。
 
 {{< release-assets src="release/sow-v0.7.1-checksums.txt" group="auto" >}}{{< /release-assets >}}

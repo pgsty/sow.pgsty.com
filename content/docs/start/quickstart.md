@@ -91,6 +91,8 @@ On the Linux host running the server, add the repository to your package manager
 repository is unsigned, so these examples turn signature checks off; [Sign your repository](/docs/tutorial/signing/)
 shows how to turn them on.
 
+Replace `PACKAGE_NAME` with an uninstalled package from your test repository that matches the client architecture. The commands enable only that repository, so its dependencies must already be installed or available there.
+
 {{< tabs group="package-manager" default="dnf" label="Choose a package manager" >}}
 {{< tab label="DNF / YUM" value="dnf" >}}
 Save this as `/etc/yum.repos.d/sow-quickstart.repo`:
@@ -108,7 +110,7 @@ Load the index and install one of your packages:
 
 ```bash {copy="all"}
 sudo dnf --disablerepo='*' --enablerepo=sow-quickstart makecache
-sudo dnf install PACKAGE_NAME
+sudo dnf --disablerepo='*' --enablerepo=sow-quickstart install PACKAGE_NAME
 ```
 {{< /tab >}}
 {{< tab label="APT" value="apt" >}}
@@ -121,14 +123,15 @@ deb [trusted=yes] http://127.0.0.1:8080/ ./
 The trailing `./` tells APT this is a flat repository. Load the index and install one of your packages:
 
 ```bash {copy="all"}
-sudo apt update
-sudo apt install PACKAGE_NAME
+sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/sow-quickstart.list \
+  -o Dir::Etc::sourceparts=- update
+sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/sow-quickstart.list \
+  -o Dir::Etc::sourceparts=- install PACKAGE_NAME
 ```
 {{< /tab >}}
 {{< /tabs >}}
 
-`PACKAGE_NAME` is the package's name, such as `pg-exporter`, not its file name. If the
-install succeeds, the repository works end to end.
+A successful download and install verifies that the client can use the repository.
 
 ## Update the repository {#5-update-the-repository}
 

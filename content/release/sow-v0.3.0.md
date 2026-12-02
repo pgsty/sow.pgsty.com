@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.3.0"
 linkTitle: "SOW v0.3.0"
-date: 2026-08-10
+date: 2026-08-10T22:43:26+08:00
 authors: [Vonng]
 description: "SOW v0.3.0 reduces repeated package reads and database queries, batches package commits, and adds build progress events."
 categories: [Release]
@@ -67,10 +67,22 @@ R2 publication keeps the storage operations SOW needs: list, HEAD, GET, and cond
 - Integration tests cover mixed RPM/DEB workflows and an unsigned Plain APT installation on Ubuntu 22.04.
   They also test DNF signature transitions on AlmaLinux 8/9 and `pgsty/el10`, plus conditional S3 operations against a pinned MinIO version.
 
+## Upgrade from 0.2.0 to 0.3.0 {#upgrade-from-020}
+
+Managed repositories created by 0.2.0 use SQLite schema v8. Version 0.3.0 uses v10. Stop writers, back up the complete workspace with hard links preserved, and install 0.3.0. From the workspace directory, run these commands for each repository, replacing `REPOSITORY` with its name.
+
+```bash
+sow repo migrate REPOSITORY
+sow build -r REPOSITORY
+sow check -r REPOSITORY
+```
+
+Before migration, 0.3.0 returns exit code `5` when `status` or `build` opens a v8 repository. A Plain repository has no database and can be reindexed with the new binary.
+
 <span id="get-the-release" data-td-print-local></span>
 
 ## Get version 0.3.0
 
-Use the [v0.3.0 GitHub release](https://github.com/pgsty/sow/releases/tag/v0.3.0) for that version's Linux/macOS archives, Linux RPM/DEB packages, and `SHA256SUMS`. Run `sow version` after installation. The source tag requires Go 1.26.5 or newer.
+Use the [v0.3.0 GitHub release](https://github.com/pgsty/sow/releases/tag/v0.3.0) for that version's Linux/macOS archives, Linux RPM/DEB packages, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.3.0/SHA256SUMS). Run `sow version` after installation. The source tag requires Go 1.26.5 or newer.
 
 For a new installation today, use the [current download page](/download/). Current behavior is documented in [Plain Mode](/docs/feature/plain/), [Managed Workspaces](/docs/feature/managed/), and [Platforms & Integrations](/docs/reference/compatibility/).

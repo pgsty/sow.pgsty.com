@@ -62,13 +62,9 @@ local gc demo: no unreachable payloads (noop)
 
 ### 缓存宽限期 {#cache-grace}
 
-客户端或 CDN 可能在目标的 `max_cache_ttl` 内一直持有旧的 `repomd.xml` 或 `InRelease`，并继续下载旧入口列出的
-文件。过早删除这些文件，一次普通更新就会让这些客户端遇到 404。因此每次成功的 [`publish`](/zh/docs/command/publish/)
-都会为它替换掉的文件记录一个宽限截止时间：发布通过验证的时间加上 `max_cache_ttl`，但不早于该目标已记录的任何
-截止时间。
+客户端或 CDN 可能仍缓存旧的 `repomd.xml` 或 `InRelease`，并继续请求其中引用的文件。[`sow publish`](/zh/docs/command/publish/) 在写入新的发布检查点时记录宽限截止时间。它从本次发布通过验证的时刻算起，加上目标的 `max_cache_ttl`，并沿用该目标已有的更晚期限。
 
-目标 GC 只处理截止时间已过的发布，而且只删除目标当前构建快照和仍在宽限期内的发布都不再引用的对象。
-`max_cache_ttl: 0s` 时，发布本身不增加宽限期，它替换掉的文件在下一次目标 GC 时即可删除。
+目标 GC 同时检查已记录的截止时间、当前 TTL 和对象引用。重新绑定目标并提高 TTL，可以延长旧发布的实际保护期。使用 `max_cache_ttl: 0s` 时，如果此前的宽限期也已结束，且当前发布或其他受保护的发布都不再引用某个对象，它最早可在下次目标 GC 成为候选。文件系统目标会删除符合条件的文件，R2 默认只报告候选对象。
 
 > [!NOTE]
 > 要升级配置了 `max_cache_ttl: 0s` 的目标？请先阅读[升级说明](/zh/docs/start/install/#upgrade-to-090)：从 0.9.0

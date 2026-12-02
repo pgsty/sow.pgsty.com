@@ -194,8 +194,7 @@ removed dist el9 from alpha
 
 `repo migrate` brings a repository's database and layout up to the current schema (v13) and
 resumes or abandons an unfinished layout transition. Only workspaces from early releases need it;
-the [upgrade guide](/docs/start/install/#upgrade-to-090) says which. Write commands refuse an
-unmigrated database (exit `6`), while compatible read-only commands can still inspect it.
+the [upgrade guide](/docs/start/install/#upgrade-to-090) says which. In 0.9.0, `sow status` can inspect schema v12 and returns `5` for v8 or v10. `sow build` exits `6` and requests migration on all three. See [Troubleshooting after an upgrade](/docs/reference/troubleshooting/#after-upgrading).
 
 1. Stop all workspace writers.
 2. Back up the whole workspace, preserving hard links.
@@ -269,7 +268,7 @@ workspace.
 | `2` | Usage error (including `-r` on `repo ls`, `repo new`, or `repo rm`), workspace not found, or an ambiguous repository selection |
 | `4` | Workspace lock held and `--no-wait` given or `--timeout` expired |
 | `5` | Integrity or recovery error in the workspace journal |
-| `6` | Invalid or reserved name, unknown repository, non-empty without `-f`, `protected`, `NAME` conflicting with `-r`, unmigrated database for a write, or `--abort` with nothing to abandon |
+| `6` | Invalid or reserved name, unknown repository, non-empty without `-f`, `protected`, `NAME` conflicting with `-r`, migration required before a write, or `--abort` with nothing to abandon |
 {.wide .expand}
 
 ## See also

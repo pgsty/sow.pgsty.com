@@ -67,16 +67,9 @@ command changes nothing.
 
 ### Cache grace
 
-A client or CDN may keep an old `repomd.xml` or `InRelease` for up to the target's `max_cache_ttl`,
-and it keeps fetching the files that old entry point lists. Deleting those files too early turns a
-routine update into 404s. So every successful [`publish`](/docs/command/publish/) records a grace
-deadline for the files it superseded: the time the publication was verified plus `max_cache_ttl`,
-but never earlier than a deadline already recorded for that target.
+Clients and CDNs may still hold an old `repomd.xml` or `InRelease` and request the files it lists. When [`sow publish`](/docs/command/publish/) records a new checkpoint, it sets a grace deadline from the time the publication was verified plus the target’s `max_cache_ttl`. A later deadline already recorded for the target is carried forward.
 
-Target GC acts only on publications whose deadline has passed. Even then it deletes only objects that
-neither the target's current Generation nor any publication still in grace refers to. With
-`max_cache_ttl: 0s`, a publication adds no grace of its own, so the files it superseded can be
-deleted at the next target GC.
+Target GC checks the recorded deadline, the current TTL, and live references. Rebinding a target with a longer TTL can extend protection for an earlier publication. With `max_cache_ttl: 0s`, a superseded object can become a candidate at the next target GC if earlier grace has elapsed and neither the current publication nor any protected publication references it. Filesystem targets delete eligible files. R2 reports candidates by default.
 
 > [!NOTE]
 > Upgrading a target configured with `max_cache_ttl: 0s`? Read the

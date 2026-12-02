@@ -76,7 +76,7 @@ sow rm example -r demo -d el9 --check
 `where` 可以返回多个仓库；各仓库中的版本或字节不同时，用 `-r` 或更精确的引用缩小范围。
 其他引用形式在单个仓库中必须确定唯一对象。匹配不到或存在歧义时，退出码为 `6`。
 
-用于简易仓库的 `sow prune --protect NAME` 同样只接受精确的二进制 RPM 包名，不接受坐标、摘要或文件名。
+用于简易仓库的 `sow prune DIR --protect NAME` 同样只接受精确的二进制 RPM 包名，不接受坐标、摘要或文件名。
 
 <span id="作用域" data-td-print-local></span>
 

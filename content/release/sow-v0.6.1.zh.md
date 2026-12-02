@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.6.1"
 linkTitle: "SOW v0.6.1"
-date: 2026-10-22T20:30:00+08:00
+date: 2026-10-22T20:29:32+08:00
 lastmod: 2026-10-22
 authors: [Vonng]
 description: "SOW 0.6.1 升级到 Go 1.27.3，更新依赖并修复无效输入的错误信息，工作区格式保持兼容。"
@@ -19,8 +19,7 @@ SOW 0.6.1 是一次维护更新，升级依赖并改善错误信息。
 命令接口、数据库 **schema v13**、配置 **sow/v3** 与公开仓库布局保持不变。
 已使用 0.5.0 或 0.6.0 的工作区无需迁移数据库。
 
-软件包与归档见[下载页](/zh/download/)，校验和来自
-[v0.6.1 发布页](https://github.com/pgsty/sow/releases/tag/v0.6.1)。
+软件包、归档及其校验值均见 [v0.6.1 发布页](https://github.com/pgsty/sow/releases/tag/v0.6.1)。
 
 <span id="工具链与依赖" data-td-print-local></span>
 
@@ -68,7 +67,7 @@ sow check -r REPOSITORY -C /srv/sow
 ```
 
 把 `REPOSITORY` 换成 `sow.yml` 中的仓库名。没有变化的仓库会报告空操作，保留原构建快照编号与时间戳。
-安装命令以及从 0.3、0.4 迁移的步骤，见[安装指南](/zh/docs/start/install/#upgrade-to-061)。
+0.3 或 0.4 的工作区须先对每个仓库执行 `sow repo migrate REPOSITORY`，再构建。见 [v0.6.1 的 README](https://github.com/pgsty/sow/blob/v0.6.1/README.md)。
 
 发布验证覆盖包测试、竞态检查、APT/DNF 客户端、S3 兼容传输，以及 50,000 包的 RPM 元数据生成。
 升级与回退检查使用已发布的 0.6.0 二进制创建 RPM/DEB 工作区，由 0.6.1 操作后，再用 0.6.0 重新打开。
@@ -84,5 +83,5 @@ SOW 使用维护中的 ProtonMail 分支；四个发布目标的导入图均不�
 发布二进制移除了符号表。对这类二进制，`govulncheck -mode=binary` 会退回模块级判断并报告此提示，
 因此其二进制扫描结果与源码扫描不同。
 
-发布附件包含 Linux 与 macOS 的 `amd64`、`arm64` 归档，两个 RPM、两个 DEB，以及 `SHA256SUMS`。
+发布附件包含 Linux 与 macOS 的 `amd64`、`arm64` 归档，两个 RPM、两个 DEB，以及 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.6.1/SHA256SUMS)。
 源码变化见[完整差异](https://github.com/pgsty/sow/compare/v0.6.0...v0.6.1)。

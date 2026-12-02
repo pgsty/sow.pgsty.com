@@ -1,7 +1,7 @@
 ---
 title: "事务与恢复"
 linkTitle: "事务与恢复"
-description: "中断之后弄清仓库处于什么状态、用一条命令完成更新，并理解客户端为什么永远不会读到写了一半的仓库。"
+description: "查看中断后的仓库状态，恢复未完成的操作，了解本地构建如何逐个切换 Dist。"
 categories: [Feature]
 tags: [transaction, generation, audit]
 url: "/zh/docs/feature/transactions/"
@@ -11,8 +11,7 @@ icon: fa-solid fa-shield-halved
 
 一次仓库更新要改写很多文件：软件包、各架构的索引、签名，以及客户端最先读取的入口文件（`repomd.xml`、`InRelease`）。
 如果更新中途停下，比如按了 Ctrl-C、进程崩溃、磁盘写满，或者两个写者同时运行，靠复制文件再生成索引的脚本可能留下指向不存在软件包的索引，
-而且没人说得清仓库现在是什么状态。对于[标准仓库](/zh/docs/start/concepts/#plain-or-managed)，SOW 会在动手之前把每项变更记进日志，按客户端无法观察到“半成品”的顺序安装文件，
-并且同一时间只允许一个写者修改一个仓库。中断之后，恢复通常只需要一条命令。
+而且没人说得清仓库现在是什么状态。对于[标准仓库](/zh/docs/start/concepts/#plain-or-managed)，SOW 会在动手之前把每项变更记进日志，每个仓库同时只允许一个写者。构建会先准备软件包，再逐个原子切换 Dist 的完整目录。中断之后，恢复通常只需要一条命令。
 
 <span id="崩溃恢复" data-td-print-local></span>
 <span id="恢复中断操作" data-td-print-local></span>
@@ -78,29 +77,23 @@ ID	KIND	STATE	CREATED	UPDATED
 <span id="提交顺序" data-td-print-local></span>
 <span id="本地构建顺序" data-td-print-local></span>
 
-## 构建顺序：先软件包，后入口 {#local-build-order}
+## 本地构建如何切换 Dist {#local-build-order}
 
-客户端自上而下读取仓库：入口文件列出元数据文件，元数据列出软件包文件及其校验和。
-SOW 在同一文件系统上暂存并检查新的目录树，然后自下而上安装：
+客户端先读取入口文件，再按其中的路径和校验和读取元数据和软件包。为了让入口引用的文件及时就位，本地构建按以下顺序进行。
 
 ```text
-包字节 → 元数据 → 客户端入口 → 过时元数据清理
+暂存并校验 Dist → 软件包就位于 pool/ → 逐个切换 Dist 目录 → 记录仓库构建快照
 ```
 
-1. 把包字节放入规范 `pool/` 路径。
-2. 安装按校验和命名的 RPM 元数据，以及 APT 直接索引和 by-hash 索引。
-3. 安装 RPM 的 `repomd.xml` 及已配置的签名，或适用的 APT `Release`、`InRelease`、`Release.gpg`。
-4. 替换结果持久化之后，清理过时的元数据。
+1. 在同一文件系统上为各个待构建的 Dist 生成完整目录，包括架构视图、索引、客户端入口和已配置的签名。暂存目录还会带上上一版按校验和命名的 RPM 元数据和 APT by-hash 索引。
+2. 将新软件包放入公开的 `pool/`。此时客户端仍可读取旧的 Dist 目录。
+3. 逐个原子交换暂存目录与公开的 `dists/<dist>/`，每个 Dist 的架构视图、索引、入口和签名随目录一起切换。
+4. 所有相关 Dist 切换完成、公开目录校验通过后，记录仓库的构建快照（Generation）。
 {.steps .td-steps-compact}
 
-第 3 步之前，客户端读到的都是旧入口，它指向的旧元数据和旧软件包都还在；第 3 步之后，新入口指向的文件都已就位。
-所以无论构建停在哪一步，客户端都不会顺着入口去找一个还不存在的文件。
-构建还会保留上一次构建的 RPM 不可变元数据和 APT by-hash 文件，让在切换前刚拿到旧入口的客户端仍能读完。
-保留更早的构建是另一项需要显式开启的功能，见 [`retain`](/zh/docs/command/retain/)。
+一次构建涉及多个 Dist 时，读者在切换期间可能看到不同批次的 Dist。刚读到旧入口的客户端仍可按旧摘要获取上一版元数据。要保留更早的构建，见 [`sow retain`](/zh/docs/command/retain/)。
 
-脏仓库继续提供最近一次完成的构建快照；一个操作涉及多个 Dist（`el9` 这样的软件包集合）时，各 Dist 的视图可能在不同时刻切换。
-这个顺序保护的是本地目录树。远端 HTTP 请求和缓存有各自的存续时间，在线目标请用 `sow publish` 更新；
-`sow changes` 只列出本地文件变化。
+`sow build` 更新本地目录。向在线目标交付已检查的构建，请用 [`sow publish`](/zh/docs/command/publish/)。它按阶段传输对象，先传软件包及元数据，再更新客户端入口。
 
 <span id="两类持久日志" data-td-print-local></span>
 <span id="操作生命周期" data-td-print-local></span>

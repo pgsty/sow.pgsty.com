@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.3.0"
 linkTitle: "SOW v0.3.0"
-date: 2026-08-10
+date: 2026-08-10T22:43:26+08:00
 authors: [Vonng]
 description: "SOW v0.3.0 减少重复软件包读取与数据库查询，批量提交包文件，并增加构建进度事件。"
 categories: [Release]
@@ -71,11 +71,23 @@ R2 发布保留 SOW 所需的存储操作：list、HEAD、GET 与条件 PUT。�
 - CI 覆盖格式化、模块一致性、静态分析、死代码检查、测试、竞态检测、源码交付与软件包构建。
 - 集成测试覆盖混合 RPM/DEB 流程、Ubuntu 22.04 上未签名 Plain APT 安装、AlmaLinux 8/9 与 `pgsty/el10` 的 DNF 签名切换，以及固定 MinIO 版本上的 S3 条件操作。
 
+## 从 0.2.0 升级到 0.3.0 {#upgrade-from-020}
+
+0.2.0 创建的 Managed 仓库使用 SQLite schema v8，0.3.0 使用 v10。停止写入，备份整个工作区并保留硬链接。安装 0.3.0 后，在工作区目录中对每个仓库依次执行以下命令，将 `REPOSITORY` 替换为实际仓库名。
+
+```bash
+sow repo migrate REPOSITORY
+sow build -r REPOSITORY
+sow check -r REPOSITORY
+```
+
+迁移前，用 0.3.0 运行 `status` 或 `build` 读取 v8 仓库会返回退出码 `5`。Plain 仓库没有数据库，只需用新版本重新生成索引。
+
 <span id="获取发布版本" data-td-print-local></span>
 <span id="获取-030" data-td-print-local></span>
 
 ## 获取 0.3.0 {#get-version-030}
 
-在 [v0.3.0 GitHub Release](https://github.com/pgsty/sow/releases/tag/v0.3.0) 下载该版本的 Linux/macOS 归档、Linux RPM/DEB 软件包与 `SHA256SUMS`。安装后执行 `sow version`。该源码标签要求 Go 1.26.5 或更新版本。
+在 [v0.3.0 GitHub Release](https://github.com/pgsty/sow/releases/tag/v0.3.0) 下载该版本的 Linux/macOS 归档、Linux RPM/DEB 软件包与 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.3.0/SHA256SUMS)。安装后执行 `sow version`。该源码标签要求 Go 1.26.5 或更新版本。
 
 现在首次安装请使用[当前下载页](/zh/download/)。当前行为见 [Plain 模式](/zh/docs/feature/plain/)、[Managed 工作区](/zh/docs/feature/managed/)与[平台与集成](/zh/docs/reference/compatibility/)。

@@ -109,7 +109,7 @@ EL7 YUM 会把元数据的 data timestamp 与已缓存的副本比较，所以�
 
 ## 如何测试 {#automated-coverage}
 
-源码仓库的 CI 运行以下检查：
+下表列出 v0.9.0 的自动化检查。可核对该版本的 [CI 结果](https://github.com/pgsty/sow/actions/runs/45947899349)、[集成测试结果](https://github.com/pgsty/sow/actions/runs/45947899255)和[发行构建结果](https://github.com/pgsty/sow/actions/runs/45950009604)。
 
 | 检查 | 环境 | 验证内容 |
 |---|---|---|

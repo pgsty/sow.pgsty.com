@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.5.0"
 linkTitle: "SOW v0.5.0"
-date: 2026-09-29T00:00:00+08:00
+date: 2026-09-29T15:14:13+08:00
 lastmod: 2026-10-13
 authors: [Vonng]
 description: "SOW v0.5.0 adds Plain RPM publication timestamps and fixes repository recovery, signing, and package paths."
@@ -20,7 +20,7 @@ SOW 0.5.0 adds publication timestamps for existing YUM repositories and fixes Ma
 repository recovery, signing, and package-path handling. It also reduces repeated package
 verification during builds.
 
-Install the release from [Download SOW](/download/). If you use a Managed workspace from
+Install the release from [the v0.5.0 release](https://github.com/pgsty/sow/releases/tag/v0.5.0). If you use a Managed workspace from
 0.3 or 0.4, migrate each Repository before further writes.
 
 <span id="upgrade-and-developer-notes" data-td-print-local></span>
@@ -42,8 +42,7 @@ The migration updates the database to schema v13. Configuration remains `sow/v3`
 public layout remains `pool/` plus `dists/`. The first build refreshes RPM authentication
 and APT metadata records. Later builds reuse matching RPM verification records.
 
-Use SOW 0.5.0 or newer with the migrated database. For backup and installation steps, see
-[Install and upgrade](/docs/start/install/#upgrade-from-04-to-05).
+Use SOW 0.5.0 or newer with the migrated database. The [v0.5.0 README](https://github.com/pgsty/sow/blob/v0.5.0/README.md) records the migration procedure.
 
 <span id="publication-time-for-an-existing-yum-repository" data-td-print-local></span>
 
@@ -133,7 +132,7 @@ and client coverage.
 Source builds require Go 1.27.1 or newer. The release uses x/crypto v0.56.0 and
 GoReleaser v2.18.2. Archives and native packages include `THIRD_PARTY_NOTICES`.
 
-The release contains four Linux/macOS archives, two RPMs, two DEBs, and `SHA256SUMS`.
+The release contains four Linux/macOS archives, two RPMs, two DEBs, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.5.0/SHA256SUMS).
 Get a specific artifact from the [v0.5.0 release](https://github.com/pgsty/sow/releases/tag/v0.5.0).
 Compatibility tests are in `qa/compat/`; performance tests are in `qa/perf/`.
 The S3 integration fixture uses a digest-pinned `pgsty/silo` image.

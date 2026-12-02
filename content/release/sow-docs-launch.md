@@ -1,22 +1,19 @@
 ---
 title: "SOW v0.2.0"
 linkTitle: "SOW v0.2.0"
-date: 2026-08-08
+date: 2026-08-08T12:23:04+08:00
 authors: [Vonng]
 description: "SOW v0.2.0 introduced Plain and Managed RPM/DEB repositories, signing, publication, retained generations, and RPM leaf export."
 categories: [Release]
 tags: [release, managed, signing, publish, generation]
 weight: 10
 url: "/release/sow-docs-launch/"
-release_url: https://github.com/pgsty/sow/releases/tag/v0.2.0
 aliases: [/blog/release/sow-docs-launch/]
 ---
 
-{{< release-card >}}
-
 SOW 0.2.0 introduced Plain and Managed workflows for RPM and DEB repositories. It builds static package repositories with one Go executable on Linux or macOS.
 
-This page describes the 0.2.0 release. Use the [current documentation](/docs/) for installation and operations today.
+The [v0.2.0 source tag](https://github.com/pgsty/sow/tree/v0.2.0) is public. GitHub has no public binary release for this tag. Managed repositories created by this tag use SQLite schema v8. To migrate one to 0.9.0, follow the [upgrade instructions for older workspaces](/docs/start/install/#upgrade-from-04-to-05).
 
 <span id="two-operating-modes" data-td-print-local></span>
 

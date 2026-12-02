@@ -10,7 +10,7 @@ weight: 200
 icon: fa-solid fa-seedling
 ---
 
-`sow init` 把一个目录变成工作区，用来存放一个或多个[标准仓库](/zh/docs/start/concepts/#plain-or-managed)：没有 `sow.yml` 就写一份，并创建私有状态目录 `.sow/`。
+`sow init` 把一个目录变成工作区，用来存放一个或多个[标准仓库](/zh/docs/start/concepts/#plain-or-managed)：它创建私有状态目录 `.sow/`，并读取已有的 `sow.yml` 或 `sow.yaml`。两个配置文件都不存在时，才写入默认的 `sow.yml`。
 如果配置里已经声明了仓库和 Dist，它会把缺少的那些创建出来。所以你可以先写好 `sow.yml`（或者把它放进版本控制），
 再让 `init` 把其中描述的一切建好。它随时可以重复运行。只想给已有工作区加一个仓库或 Dist 时，
 [`sow repo new`](/zh/docs/command/repo/) 和 [`sow dist new`](/zh/docs/command/dist/) 针对单个对象做同样的事。

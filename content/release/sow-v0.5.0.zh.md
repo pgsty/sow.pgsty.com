@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.5.0"
 linkTitle: "SOW v0.5.0"
-date: 2026-09-29T00:00:00+08:00
+date: 2026-09-29T15:14:13+08:00
 lastmod: 2026-10-13
 authors: [Vonng]
 description: "SOW v0.5.0 新增 Plain RPM 发布时间参数，并修复仓库恢复、签名与包路径问题。"
@@ -19,7 +19,7 @@ aliases: [/blog/release/sow-v0.5.0/]
 SOW 0.5.0 为已有 YUM 仓库增加发布时间参数，并修复 Managed 仓库的恢复、签名和包路径处理。
 构建过程也减少了对未变化软件包的重复校验。
 
-安装方式见[下载 SOW](/zh/download/)。使用 0.3 或 0.4 Managed 工作区时，先迁移各个 Repository，再进行写操作。
+安装方式见[v0.5.0 发布页](https://github.com/pgsty/sow/releases/tag/v0.5.0)。使用 0.3 或 0.4 Managed 工作区时，先迁移各个 Repository，再进行写操作。
 
 <span id="升级与开发者说明" data-td-print-local></span>
 <span id="升级-managed-工作区" data-td-print-local></span>
@@ -40,8 +40,7 @@ sow check -r pgsql -C /srv/sow
 迁移将数据库更新到 schema v13。配置仍使用 `sow/v3`，公共目录仍由 `pool/` 和 `dists/` 组成。
 首次构建刷新 RPM 认证与 APT 元数据记录；后续构建会复用匹配的 RPM 校验记录。
 
-迁移后的数据库使用 SOW 0.5.0 或更新版本。备份与安装步骤见
-[安装与升级](/zh/docs/start/install/#upgrade-from-04-to-05)。
+迁移后的数据库使用 SOW 0.5.0 或更新版本。迁移步骤也收录在 [v0.5.0 的 README](https://github.com/pgsty/sow/blob/v0.5.0/README.md)。
 
 <span id="已有-yum-仓库的发布时间" data-td-print-local></span>
 <span id="保持-yum-发布时间递增" data-td-print-local></span>
@@ -125,6 +124,6 @@ Agent 签名固定签名时间，并选择可用的签名子钥。新 APT 发布
 源码构建需要 Go 1.27.1 或更新版本。本版使用 x/crypto v0.56.0 与 GoReleaser v2.18.2。
 二进制归档和原生安装包均包含 `THIRD_PARTY_NOTICES`。
 
-发布文件包括四个 Linux/macOS 归档、两个 RPM、两个 DEB 和 `SHA256SUMS`。
+发布文件包括四个 Linux/macOS 归档、两个 RPM、两个 DEB 和 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.5.0/SHA256SUMS)。
 指定版本文件见 [v0.5.0 发布页](https://github.com/pgsty/sow/releases/tag/v0.5.0)。
 兼容性测试位于 `qa/compat/`，性能测试位于 `qa/perf/`。S3 集成测试使用按摘要固定的 `pgsty/silo` 镜像。

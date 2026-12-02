@@ -107,8 +107,8 @@ sow status -r demo --json | jq '.result.status'
 | 结果字段 | 含义 |
 |---|---|
 | `dir` | 已索引目录的绝对路径 |
-| `rpm`、`deb` | 进入索引的包数量 |
-| `kept` | 排序后的已收录文件名 |
+| `rpm`、`deb` | 本轮扫描保留的 RPM、DEB 文件数。内容相同的副本分别计数，共用一条索引记录 |
+| `kept` | 本轮扫描保留的文件名，按文件名排序 |
 | `removed` | `--pigsty` 删除的文件 |
 | `skipped` | 默认容错模式下跳过的包，每项为 `{path, reason}`，存在时返回 |
 | `warnings` | 扫描或发布期间的告警字符串，存在时返回 |
@@ -133,7 +133,7 @@ sow status -r demo --json | jq '.result.status'
 | `warnings` | 告警字符串，如损坏的包、同版本冲突或未匹配的 `--protect` 名称，存在时返回 |
 | `index_updated` | 是否重写了 `repodata/` |
 | `marker` | 完成后是否存在 `repo_complete` |
-| `noop` | 没有需要删除的包、也没有写入索引时为 `true` |
+| `noop` | 正式运行是否未作改动。预览只看删除候选和待恢复的完成标记，无法据此判断正式运行是否会更新索引 |
 {.wide .expand}
 
 <span id="init" data-td-print-local></span>
@@ -216,7 +216,7 @@ sow status -r demo --json | jq '.result.status'
 
 `check` 返回 `repository`、`status`、`ready_to_copy`、`built_generation`、`desired_revision` 和 `layers[]`，每层有 `name`、`ok`、`checked`、`issues`。
 正常的检查层依次为 `config`、`state`、`public-modes`、`retained`、`package-bytes`、`desired-membership`、`index`、`signature`、`generation-manifest`。
-存在活动的布局转换时，前三层之后改为 `layout-transition`。脏仓库可以通过所有一致性检查层，但因为尚不可交付，仍返回 `5`。
+存在活动的布局转换时，前三层之后改为 `layout-transition`。全仓检查可能通过所有一致性校验，仍因存在待构建变更而返回 `5`。指定 `-d` 时，`status` 与 `check` 的 `ready_to_copy` 对应所选 Dist。交付整个仓库前，应省略 `-d`。
 
 ## `changes` {#changes}
 

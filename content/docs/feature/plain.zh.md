@@ -68,8 +68,7 @@ warning: directory also contains DEB packages; prune operates on RPM packages on
 版本比较遵循 RPM 自己的规则（epoch、version、release，包括 `~` 预发布与 `^` 快照版本），RPM v4 与 v6 包都支持。
 `--protect NAME` 保留某个包名的全部版本（名称须完全一致）。在 RPM 与 DEB 混放的目录里，prune 只处理 RPM，DEB 索引原样保留。
 
-prune 先写新索引，再删文件，所以客户端永远不会下载到一份指向缺失包的索引。
-不过缓存了上一份索引的客户端仍可能请求旧文件，所以应在发布源目录上运行 prune，由发布环节决定旧文件何时从服务器上消失。
+`prune` 先发布只引用保留包的新索引，再删除被取代的文件。持有旧索引的客户端仍可能请求这些文件。在线上提供仓库时，在发布源目录执行 `prune`，让服务器保留旧文件直到客户端缓存过期。
 
 prune 对仓库的要求比 `create` 更严：已签名的 `repodata/`，或者登记了 SOW 不生成的元数据（例如 `group`）的 `repomd.xml`，
 非预览的 prune 都会拒绝处理。见[支持的仓库](/zh/docs/command/prune/#supported-repositories)。
@@ -170,9 +169,9 @@ SOW 会先在暂存目录里生成并检查全部索引，然后才动公开文�
 以及坐标冲突，包括比较结果相等的 Debian 版本（例如 `1.0-1` 与 `1.00-1`）。其余的包照常进入索引。
 传入 `--strict` 则改为在写入任何东西之前失败。
 
-- 某种格式的全部候选包都失败时，SOW 保留该格式原有的索引、历史记录与完成状态，另一种格式的有效包照常发布，全新的 `--pigsty` 目录也一样。
-- 空目录只输出告警；在 `--strict` 下会失败，除非同时设置了 `--pigsty`。
-- 文本输出把告警写到 stderr。成功的 `--json` 输出在 stdout 的结果信封里携带 `warnings` 与 `skipped`，stderr 保持为空。
+- 某种格式的候选包全部失败时，`create` 保留它的旧索引。使用 `--pigsty` 时，只有在该格式没有旧索引，或能沿用旧索引的标记条目时，才会更新另一种格式。否则 SOW 会告警并跳过本次更新。
+- 移走某种格式的全部包后，下次普通构建会清理该格式的索引。全新空目录默认只产生告警，单独使用 `--strict` 时会失败。
+- 文本输出把告警写到 stderr。成功的 `--json` 运行将诊断写入 stdout，存在告警或跳过的文件时分别返回 `result.warnings` 或 `result.skipped`。
 
 ### 已有的 `repomd.xml` 与被丢弃的元数据 {#dropped-metadata}
 

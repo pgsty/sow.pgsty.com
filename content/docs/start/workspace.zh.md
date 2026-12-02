@@ -32,7 +32,7 @@ cd /srv/sow
 └── .sow/     # 数据库、锁与恢复记录，由 SOW 管理
 ```
 
-重复执行 `init` 是安全的：它只补齐缺失的部分，不会重置软件包或历史。
+再次运行 `init` 可以初始化新声明的仓库和 Dist，也能补建缺失的单仓库锁。已有数据的工作区如果丢失 `.sow/workspace.lock`，请按[离线恢复步骤](/zh/docs/reference/troubleshooting/#a-command-waits-for-a-lock)处理。
 
 <span id="2-创建-repository-与两个-dist" data-td-print-local></span>
 ## 创建仓库与两个 Dist {#2-create-a-repository-and-two-dists}
@@ -117,7 +117,7 @@ sow build
 
 ## 选择规则 {#selection-rules}
 
-上面的命令都没有指定工作区或仓库，因为 SOW 会自己找：它在当前目录及其上级目录中查找 `sow.yml`，而只有一个仓库的工作区会自动选中这个仓库。
+上面的命令都没有指定工作区或仓库，因为 SOW 会自己找：它在当前目录及其上级目录中查找 `sow.yml` 或 `sow.yaml`，而只有一个仓库的工作区会自动选中这个仓库。
 在其他目录下执行时，加上 `-C /srv/sow`；工作区里有多个仓库后，加上 `-r local`。`-d NAME` 选择 Dist，可以重复使用。
 完整规则见[命令](/zh/docs/command/#repository-selection)。
 

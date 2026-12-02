@@ -84,7 +84,7 @@ repositories hold different versions or bytes, narrow it with `-r` or a more spe
 reference. Every other form must identify one object within a repository. A reference
 that matches nothing or is ambiguous returns exit `6`.
 
-`sow prune --protect NAME`, used on simple repositories, also takes only an exact binary
+`sow prune DIR --protect NAME`, used on simple repositories, also takes only an exact binary
 RPM package name, not a coordinate, digest, or file name.
 
 <span id="scope" data-td-print-local></span>

@@ -32,15 +32,19 @@ cascade:
 aliases: [/blog/release/]
 ---
 
-查看各版 SOW 的变化和升级步骤，版本按从新到旧排列。
+当前文档对应 **SOW 0.9.0**。下表按版本列出变化和升级条件。已发布二进制包的版本均可从对应的 GitHub Release 下载，发布日期按北京时间显示。
 
-[SOW 0.9.0](/zh/release/sow-v0.9.0/) 让平面 `create` 与 `prune` 默认容错并提供 `--strict` 选项，新增 RPM 格式 v6 与原生 OPENPGP 多签名验签，同时支持 `sow.yml` 与 `sow.yaml`，支持 ECDSA/DSA 元数据签名与 FIFO 口令文件，并使目标 GC 宽限期直接遵循 `max_cache_ttl`。0.5.0 至 0.8.0 的工作区保持 schema v13；升级前请检查配置为 `max_cache_ttl: 0s` 的发布目标，详见 [0.9.0 升级说明](/zh/docs/start/install/#upgrade-to-090)。
+| 版本 | 数据库 schema | 主要变化 | 升级与下载 |
+|---|---|---|---|
+| [0.9.0](/zh/release/sow-v0.9.0/) | v13 | 支持 RPM v6，扫描时可跳过坏包，工作区可用两种配置文件名。 | 首次运行目标 GC 前核对 `max_cache_ttl: 0s`。 [步骤](/zh/release/sow-v0.9.0/#upgrade) |
+| [0.8.0](/zh/release/sow-v0.8.0/) | v13 | R2 支持通过 `gc TARGET --delete` 条件删除对象。 | 从 0.7.1 升到 0.8.0 时，先用 0.7.1 完成中断的本地 GC。 [步骤](/zh/release/sow-v0.8.0/#upgrade) |
+| [0.7.1](/zh/release/sow-v0.7.1/) | v13 | 修复恢复流程、包校验和 S3/R2 传输。 | 使用 schema v13 的工作区可直接升级。 [步骤](/zh/release/sow-v0.7.1/#upgrade) |
+| [0.7.0](/zh/release/sow-v0.7.0/) | v13 | 新增简易 RPM 仓库裁剪和签名口令文件。 | 配置中含 `passfile` 时，需要 0.7.0 或更新版本。 [步骤](/zh/release/sow-v0.7.0/#upgrade) |
+| [0.6.1](/zh/release/sow-v0.6.1/) | v13 | 更新至 Go 1.27.3，改进了无效输入的诊断。 | 从 0.5.0 或 0.6.0 升级无需迁移数据库。 [步骤](/zh/release/sow-v0.6.1/#upgrade) |
+| [0.6.0](/zh/release/sow-v0.6.0/) | v13 | 简易 RPM 仓库保留上一版索引，工作区构建记录发布时间。 | 从 0.5.0 升级无需迁移数据库。 [步骤](/zh/release/sow-v0.6.0/#upgrade-from-050) |
+| [0.5.0](/zh/release/sow-v0.5.0/) | v13 | 引入 schema v13，支持为已有的简易 YUM 仓库指定元数据时间戳。 | 从 0.3 或 0.4 升级时，先逐仓库迁移，再构建和检查。 [步骤](/zh/release/sow-v0.5.0/#upgrade-a-managed-workspace) |
+| [0.4.0](/zh/release/sow-v0.4.0/) | v12 | 引入发布目标重新绑定和 schema v12。 | 从 0.3 升级时，先备份工作区，再迁移。 [步骤](/zh/release/sow-v0.4.0/#upgrade-from-03-to-04) |
+| [0.3.0](/zh/release/sow-v0.3.0/) | v10 | 简易仓库单遍生成索引，工作区批量提交软件包。 | 目前最早可从 GitHub 下载二进制包的版本。[从 0.2.0 升级](/zh/release/sow-v0.3.0/#upgrade-from-020) |
+{.wide .expand}
 
-[SOW 0.8.0](/zh/release/sow-v0.8.0/) 新增按需 R2 条件删除（`sow gc TARGET --delete`），支持工作区外的外部密钥与口令文件符号链接挂载，移除 `.deb` 的 `control.tar.lzma` 支持，加固 DEB/RPM 校验，并提升大型仓库发布与 GC 性能。0.5.0 至 0.7.1 的工作区保持 schema v13，升级前需先完成中断的 0.7.1 本地 GC，详见 [0.8.0 升级说明](/zh/docs/start/install/#upgrade-to-080)。
-
-[SOW 0.7.1](/zh/release/sow-v0.7.1/) 升级到 Go 1.27.4，更新依赖，并修复恢复、输入校验和 S3/R2 处理。0.5.0 至 0.7.0 的工作区无需迁移数据库，详见 [0.7.1 升级说明](/zh/docs/start/install/#upgrade-to-071)。
-
-[SOW 0.7.0](/zh/release/sow-v0.7.0/) 新增平面 RPM 仓库裁剪与口令文件签名，修复迁移和恢复缺陷并更新依赖。0.5.0 至 0.6.1 的工作区无需迁移数据库，详见 [0.7.0 升级说明](/zh/docs/start/install/#升级到-070)。
-
-[SOW 0.6.1](/zh/release/sow-v0.6.1/) 升级到 Go 1.27.3，更新依赖，并修复无效输入的错误信息。
-已使用 0.5.0 或 0.6.0 的工作区无需迁移数据库，详见[升级说明](/zh/docs/start/install/#升级到-061)。
+**早期源码版本。** [v0.2.0](/zh/release/sow-docs-launch/) 引入了简易仓库和使用 SQLite schema v8 的标准仓库，目前提供公开源码标签。更早的 [v0.1.0](https://github.com/pgsty/sow/tree/v0.1.0) 是 Git 引用与 SHA-256 对象存储原型，上游变更记录将其归档于 2026 年 7 月 31 日。[上游变更记录](https://github.com/pgsty/sow/blob/v0.9.0/CHANGELOG.md)

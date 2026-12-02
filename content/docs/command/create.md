@@ -110,16 +110,15 @@ APT repository, with no `dists/` hierarchy and no `Release` file, so APT clients
 `deb [trusted=yes] URL ./`. Package files stay untouched, except that `--pigsty` deletes matching
 packages and `--sign-with` replaces RPMs with signed copies.
 
-A bad input does not stop the run. Corrupt or unreadable files, source RPMs (`src`/`nosrc`), and
-coordinate conflicts, including Debian version-equivalent ones such as `1.0-1` and `1.00-1`, are
-skipped with a warning so the valid packages are still indexed. With `--pigsty`, the cleanup rules
-run before the duplicate-filename check. If every package of one format fails, SOW keeps that
-format's previous index, history, and completion state and still publishes the other format,
-including in a fresh `--pigsty` directory. A directory with no packages at all succeeds with a
-warning and writes nothing; with `--pigsty` it gets an empty `repo_complete`.
+By default, `create` warns and skips corrupt or unreadable packages and source RPMs (`src` and `nosrc`). The `--pigsty` cleanup rules run before the package coordinate check.
 
-Text output sends warnings to stderr. A successful `--json` run puts `warnings` and `skipped` in
-the stdout envelope and leaves stderr empty.
+For a given package name, architecture, and version, the index uses the first valid file in basename order. Debian versions `1.0-1` and `1.00-1`, for example, compare equal. A subsequent file with a different SHA-256 is skipped with a warning. Byte-identical copies both appear in `kept` and, with `--pigsty`, in the completion marker. They share one index entry.
+
+If all candidates of one format fail, SOW keeps that format's previous index and can still publish the other format. In `--pigsty` mode, keeping an existing index also requires its entries in the previous `repo_complete`. If SOW cannot carry them forward, it warns and skips the whole update. A fresh directory has no old index to preserve.
+
+Removing the last package of a format has a different effect. On the next build SOW removes that format's generated indexes. A fresh empty directory produces only a warning by default. With `--pigsty`, an empty directory gets an empty `repo_complete`.
+
+Text output sends warnings to stderr. A successful `--json` run reports diagnostics on stdout. It includes `result.warnings` when there are warnings and `result.skipped` when files were skipped.
 
 Pass `--strict` to make any skipped package, coordinate conflict, or empty directory (without
 `--pigsty`) fail before anything is written. A corrupt or unreadable package then exits `1`; a
@@ -211,8 +210,7 @@ plain: sign rpm: --sign-with requires at least one retained top-level RPM packag
 2. Delete RPM/DEB whose binary package name is exactly `patroni` and whose upstream version is
    exactly `3.0.4`. RPM compares `VERSION`, ignoring epoch and release; DEB strips epoch and Debian
    revision first. `3.0.4+foo` is not a match.
-3. After all indexes render successfully, write `repo_complete`: the SHA-256 of every remaining
-   top-level RPM/DEB, sorted by basename byte order, formatted `<sha256><two spaces><basename>`.
+3. Write `repo_complete` with the SHA-256 of each retained package, sorted by basename in byte order, in the form `<sha256><two spaces><basename>`. Newly skipped inputs stay on disk and have no new entry. When SOW preserves a format's old index it carries its previous marker entries forward.
 
 ```console
 sow create /srv/pigsty --pigsty

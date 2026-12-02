@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.4.0"
 linkTitle: "SOW v0.4.0"
-date: 2026-08-24
+date: 2026-08-25T00:58:42+08:00
 authors: [Vonng]
 description: "SOW v0.4.0 reduces repeated verification, verifies RPM key sets independently, adds target rebinding, and improves migration and publication recovery."
 categories: [Release]
@@ -30,11 +30,13 @@ set -euo pipefail
 rsync -aH /srv/sow/ /srv/sow.backup-before-0.4.0/
 sow repo migrate pigsty -C /srv/sow
 sow repo migrate pgsql -C /srv/sow
+sow build -r pigsty -C /srv/sow
+sow build -r pgsql -C /srv/sow
 sow check -r pigsty -C /srv/sow
 sow check -r pgsql -C /srv/sow
 ```
 
-The example has repositories named `pigsty` and `pgsql`; use the names from your `sow.yml`. Keep the backup for rollback because SOW 0.3 cannot open the migrated database.
+If a Dist is still dirty after migration, `build` applies its pending changes before `check` verifies delivery readiness. The example has repositories named `pigsty` and `pgsql`; use the names from your `sow.yml`. Keep the backup for rollback because SOW 0.3 cannot open the migrated database.
 
 Schema v11 fixed a 0.3 status bug: a Repository could appear clean while one of its Dists remained dirty. Status is now updated in the transaction that changes the Dists. Migration also repairs recorded publication and signer information. A historical signing identity that was never recorded remains unverified.
 
@@ -105,7 +107,7 @@ The release used Go 1.27.0, up from Go 1.26.5 in 0.3. AWS SDK, SQLite, compressi
 
 Release checks covered Go tests, static analysis, vulnerability and RPM-fork source checks, race tests, Linux amd64/arm64 builds, and the package-read limits described above.
 
-The release includes four Linux/macOS archives, two RPMs, two DEBs, and `SHA256SUMS`. Archives contain `sow`, `README.md`, `CHANGELOG.md`, and `LICENSE`. Linux packages install the license with the executable.
+The release includes four Linux/macOS archives, two RPMs, two DEBs, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.4.0/SHA256SUMS). Archives contain `sow`, `README.md`, `CHANGELOG.md`, and `LICENSE`. Linux packages install the license with the executable.
 
 <span id="get-the-release" data-td-print-local></span>
 

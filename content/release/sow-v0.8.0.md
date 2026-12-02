@@ -59,8 +59,8 @@ Source builds require **Go 1.27.4 or newer**. CI adds macOS contract tests and s
 
 ## Upgrade and downloads {#upgrade}
 
-Stop workspace writers and back up the complete workspace with hard links preserved. **If local GC was interrupted on 0.7.1, complete `sow gc -r REPOSITORY -C WORKSPACE` with the 0.7.1 binary before replacing it.** Its recovery plan may contain an empty `manifest` array that needs the old reader. Then install 0.8.0 and run `sow build` and `sow check` for each repository. Workspaces on 0.5.0 through 0.7.1 already use schema v13. See the [upgrade guide](/docs/start/install/#upgrade-to-080).
+Stop workspace writers and back up the complete workspace with hard links preserved. **If local GC was interrupted on 0.7.1, complete `sow gc -r REPOSITORY -C WORKSPACE` with the 0.7.1 binary before replacing it.** Its recovery plan may contain an empty `manifest` array that needs the old reader. Then install 0.8.0 and run `sow build` and `sow check` for each repository. Workspaces on 0.5.0 through 0.7.1 already use schema v13.
 
-Linux and macOS archives, Linux RPM and DEB packages, and their checksums are on the [download page](/download/). See the [full changelog](https://github.com/pgsty/sow/compare/v0.7.1...v0.8.0).
+Linux and macOS archives and Linux RPM and DEB packages are on the [v0.8.0 release](https://github.com/pgsty/sow/releases/tag/v0.8.0). Verify downloads against [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.8.0/SHA256SUMS). See the [full changelog](https://github.com/pgsty/sow/compare/v0.7.1...v0.8.0).
 
 {{< release-assets src="release/sow-v0.8.0-checksums.txt" group="auto" >}}{{< /release-assets >}}

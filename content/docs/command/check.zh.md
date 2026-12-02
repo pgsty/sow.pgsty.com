@@ -10,8 +10,7 @@ icon: fa-solid fa-list-check
 ---
 
 `sow check` 是复制或发布[标准仓库](/zh/docs/start/concepts/#plain-or-managed)前的最后一道关口。它重新计算每个包文件的哈希，验证所有已声明的签名，
-确认每份索引与它声称的成员一致，并把构建快照（Generation）清单与磁盘上的文件逐一比对。命令只读，只有仓库可交付时才返回
-`0`，脚本可以直接拿它做放行判断。只想快速看状态、不读文件时，用 [`sow status`](/zh/docs/command/status/)。
+确认每份索引与它声称的成员一致，并把构建快照（Generation）清单与磁盘上的文件逐一比对。`ready_to_copy` 对应本次校验的范围。要交付整个仓库，请运行 `sow check -r REPO`，省略 `-d`。只想快速查看状态、跳过包文件哈希校验时，用 [`sow status`](/zh/docs/command/status/)。
 
 <span id="语法" data-td-print-local></span>
 
@@ -26,9 +25,11 @@ sow check [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 | `-j, --jobs N` | 并行校验数，不得小于 `1` | 逻辑 CPU 数 |
 | `-C, --workdir DIR` | [工作区发现](/zh/docs/command/#workspace-discovery)起点 | 当前目录 |
 | `-r, --repo NAME` | 选择仓库 | [选择规则](/zh/docs/command/#repository-selection) |
-| `-d, --dist NAME` | 只校验这些 Dist；可重复 | 全部 Dist |
+| `-d, --dist NAME` | 校验所选 Dist 的成员与索引，可重复 | 全部 Dist |
 | `--json` | 输出 JSON | false |
 {.wide .expand}
+
+加 `-d` 时，即使另一个 Dist 处于 `dirty` 状态，所选 Dist 仍可返回 `0` 和 `ready_to_copy=true`。数据库、公开目录树权限和当前构建快照清单仍按整个仓库校验。
 
 ## 输出 {#output}
 
@@ -70,7 +71,7 @@ generation-manifest	ok=true	checked=1
 
 ## dirty 不可交付 {#dirty-is-not-deliverable}
 
-仓库为 dirty 时，即使所有文件完好，`check` 也不会通过；上次构建后修改了 `sow.yml` 中 `limit` 或 `exclude`
+整个仓库为 dirty 时，即使所有文件完好，省略 `-d` 的 `check` 也不会通过；上次构建后修改了 `sow.yml` 中 `limit` 或 `exclude`
 策略的情况同样如此。旧构建快照和新的期望状态各自都可以自洽，但两者不一致，磁盘上的仓库不是你要的那一份：
 
 ```console
@@ -104,7 +105,7 @@ integrity or recovery error: managed: repository is not ready to copy: repositor
 
 | 代码 | 触发条件 |
 |---|---|
-| `0` | 全部校验层通过，仓库可复制交付 |
+| `0` | 全部校验层通过，所选范围可交付 |
 | `1` | 校验期间发生 I/O 错误 |
 | `2` | 用法错误、未发现工作区或隐式仓库选择有歧义 |
 | `5` | 某个校验层失败，或仓库不可交付 |

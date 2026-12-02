@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.7.0"
 linkTitle: "SOW v0.7.0"
-date: 2026-11-09T09:00:00+08:00
+date: 2026-11-09T11:21:49+08:00
 lastmod: 2026-11-09
 authors: [Vonng]
 description: "SOW 0.7.0 新增平面 RPM 仓库裁剪与口令文件签名，修复恢复和发布缺陷，保持工作区格式兼容。"
@@ -17,7 +17,7 @@ aliases: [/blog/release/sow-v0.7.0/]
 
 SOW 0.7.0 新增 **平面 RPM 仓库裁剪** 与统一的 **口令文件签名接口**，并修复发布审核中发现的迁移、恢复、发布、RPM 验签与版本排序缺陷。
 
-**发布状态：** SOW 0.7.0 已正式发布，可从 [GitHub](https://github.com/pgsty/sow/releases/tag/v0.7.0) 或[下载页](/zh/download/)获取。
+安装包、归档和校验值见 [v0.7.0 发布页](https://github.com/pgsty/sow/releases/tag/v0.7.0)。
 
 本说明覆盖 **0.6.1** 以来的变化。数据库 schema **v13**、配置 schema **sow/v3** 与公开仓库布局保持不变，0.5.0 至 0.6.1 的工作区无需迁移数据库。
 
@@ -113,6 +113,6 @@ sow check -r REPOSITORY -C /srv/sow
 
 含有 `passfile` 的配置不能由 0.6.1 或更早版本读取，降级前应删除这些字段。口令文件不允许符号链接的限制保持不变，RPM v6 仍不受支持。
 
-本版本生成 Linux 与 macOS 的 `amd64`、`arm64` 归档、两个 RPM、两个 DEB，以及 `SHA256SUMS`。详见[安装与升级说明](/zh/docs/start/install/#upgrade-to-070)和 [0.6.1 以来的完整差异](https://github.com/pgsty/sow/compare/v0.6.1...v0.7.0)。
+本版本生成 Linux 与 macOS 的 `amd64`、`arm64` 归档、两个 RPM、两个 DEB，以及 [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.7.0/SHA256SUMS)。详见 [0.6.1 以来的完整差异](https://github.com/pgsty/sow/compare/v0.6.1...v0.7.0)。
 
 {{< release-assets src="release/sow-v0.7.0-checksums.txt" group="auto" >}}{{< /release-assets >}}

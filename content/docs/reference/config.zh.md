@@ -141,7 +141,7 @@ SOW 只有两个架构族：`x86_64` 和 `aarch64`。`amd64` 是 `x86_64` 的别
 
 仓库、Dist 和发布目标的名称必须匹配 `[a-z0-9][a-z0-9._-]*`，且不能是保留名称
 `.`、`..`、`.sow`、`pool`、`dists`、`sow.yml`、`workspace.lock`、`workspace-ops`、`repo-locks`。
-每个仓库的数据库位于 `.sow/<name>.db`，因此两个仓库名不能映射到同一个状态文件：`db` 与 `db.db` 不能共存。
+仓库的状态目录、数据库和 SQLite 伴随文件各自需要独立路径。例如，仓库 `db` 的数据库是 `.sow/db.db`，仓库 `db.db` 的状态目录也需要这个路径，因此两个名称不能同时使用。
 
 <span id="format" data-td-print-local></span>
 <span id="architectures-1" data-td-print-local></span>
@@ -157,8 +157,7 @@ SOW 只有两个架构族：`x86_64` 和 `aarch64`。`amd64` 是 `x86_64` 的别
 | `exclude` | 规则列表 | 空 | [排除规则](#exclusion-rules) |
 {.wide .expand}
 
-增加架构会让 Dist 变脏，随后 `sow build` 生成新的架构视图。成员或已构建的构建快照仍在使用某个架构，
-或者已配置的发布目标仍在发布该视图时（见[已发布的文件必须保留](#published-files-stay-put)），不能移除这个架构。
+增加架构会让 Dist 变脏，随后 `sow build` 生成新的架构视图。成员或构建快照仍引用某个架构时，不能移除它。如果变更会撤下已配置目标发布过且仍受保护的入口文件，例如某个 RPM 架构的 `repomd.xml`，构建也会拒绝这次变更。见[已发布的入口文件](#published-files-stay-put)。
 
 `limit` 必须为零或正数。RPM 按 epoch-version-release 比较版本，插入符 `^` 快照版本排在下一个正式修订版本之前（`2.0^20250611 < 2.0.1`）；
 DEB 使用 Debian 版本排序。架构无关包（`noarch`、`all`）单独成组。新版本进来时 `limit` 会移除较旧的成员，
@@ -381,7 +380,7 @@ filesystem 目标不允许出现 `region`、`bucket`、`credential`。能规范�
 
 **缓存寿命。** `max_cache_ttl` 是客户端、代理或 CDN 缓存一个已发布文件的最长时间。目标端 GC 会把某次发布替换下来的文件
 在发布后至少保留这么久，让缓存中的旧索引仍然找得到对应的软件包。把它设为 HTTP 服务使用的最长缓存寿命。
-`0s` 表示被替换的文件在下一次目标端 GC 时即可删除。取值必须小于 Go 最大 duration 减去 24 小时。
+设为 `0s` 后，只要已记录的宽限期结束且没有受保护的引用，被替换的文件最早可在下次目标 GC 时成为候选。R2 默认只报告候选对象，删除需指定 `--delete`。允许的上限是 Go 最大 duration 减去 24 小时，含上限。
 
 **写入权。** 三个权限字段声明了目标端 GC 所依赖的前提：此工作区是目标前缀下唯一的写者。它们默认为 `true`，不能关闭。
 同理，两个目标不能重叠：同一存储上，前缀不能相同或互相嵌套，空前缀与任何前缀都重叠；两个 R2 目标只要 endpoint 和 bucket 相同，
@@ -401,9 +400,7 @@ filesystem 目标不允许出现 `region`、`bucket`、`credential`。能规范�
 
 <span id="published-files-stay-put" data-td-print-local></span>
 
-**已发布的文件必须保留。** 只要发布目标还在配置中，它为某个 Dist 发布过的每个索引和签名文件都必须保留在本地目录树里。
-因此 `dist rm`，或者移除该 Dist 的架构、关闭其元数据签名之后的 `build`，会以退出码 `6` 失败并报告 `mutation would withdraw published pointer`。
-做这类变更之前，先从 `sow.yml` 中删除该目标，或把它换成新的目标和前缀。
+**已发布的入口。** 目标仍在配置中时，SOW 保护其已发布快照中的 `repomd.xml`、`Release`、`InRelease`、`Release.gpg` 和 `repomd.xml.asc` 路径。构建可以更新这些文件，也可以轮换按摘要命名的元数据。如果变更会撤下受保护的路径，例如删除已发布的 RPM 架构视图或关闭该视图的元数据签名，命令返回 `6` 并报告 `mutation would withdraw published pointer`。要撤下入口，先停用或迁移目标绑定。
 
 **修改发布目标。** 首次发布会把目标绑定到它的仓库、Provider、存储身份（endpoint、region、bucket）和前缀。
 之后要修改目标名称、`public_endpoint` 或 `max_cache_ttl`，编辑文件后用 [`publish --rebind`](/zh/docs/command/publish/#rebind-mutable-target-settings) 确认变更。

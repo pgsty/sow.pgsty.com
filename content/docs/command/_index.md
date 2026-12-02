@@ -78,8 +78,7 @@ sow [OPTIONS] COMMAND [ARGS]
 and `sow --version` print version and build information.
 
 An option works only on the commands that list it. Any other option, including an unknown one,
-is a usage error (exit `2`). A repeated single-value flag keeps its last value, boolean flags
-accept `=true` or `=false`, and `--` marks the start of positional arguments when one begins with `-`.
+is a usage error (exit `2`). A repeated single-value option keeps its last value. Repeat `-d` or `--protect` to accumulate names. Boolean switches such as `--strict` accept `=true` or `=false`. `--help` and `--version` take no value. Use `--` before a positional argument that starts with `-`.
 
 ## Signing passwords {#passfile}
 
@@ -137,13 +136,11 @@ The other commands default to a wider scope:
 
 ## Locking
 
-Locks stop two SOW processes from changing the same tree at once. `create` and `prune` lock only
-their target directory, so different simple repositories can be processed in parallel. Workspace
+Locks stop two SOW processes from changing the same tree at once. `create` and `prune` briefly lock the parent while opening the target directory. They release the parent before waiting for a busy target and hold the target lock during the run, so sibling repositories can be processed in parallel. Workspace
 commands that make changes take a workspace lock and per-repository locks.
 
 - Write commands accept `-T/--timeout DUR` and `-N/--no-wait`, except `init`, which always waits.
-  The default `--timeout 0` (or `0s`) waits indefinitely; positive durations use `ms`, `s`, `m`,
-  or `h`, such as `500ms`, `30s`, or `5m`. `--no-wait` fails at once when the lock is held and
+  The default `--timeout 0` (or `0s`) waits indefinitely; positive Go durations include `500ms`, `30s`, and `1m30s`. `--no-wait` fails at once when the lock is held and
   cannot be combined with a positive timeout. A lock that cannot be acquired returns exit `4`.
 - Read-only workspace commands take shared locks, wait behind a conflicting writer, and accept no
   lock options. `status` normally only probes the repository lock, so it can report on a writer

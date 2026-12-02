@@ -136,9 +136,9 @@ sow publish prod --rebind -C /srv/sow
 
 ## 变更会撤下已发布的文件 {#a-change-would-withdraw-a-published-file}
 
-`dist rm`，或者移除架构、关闭元数据签名之后的 `build`，以退出码 `6` 失败，并报告
+`dist rm`，或会撤下已发布 RPM 架构视图或元数据签名的 `build`，以退出码 `6` 失败，并报告
 `mutation would withdraw published pointer "dists/..." from configured target "prod"`。
-只要某个发布目标还配置在 `sow.yml` 中，它为某个 Dist 发布过的每个索引和签名文件都必须保留在本地目录树中，因此会删掉其中任何一个的变更都会被拒绝。
+目标已发布的快照会保护仓库入口及对应签名文件的路径。按摘要命名的索引仍可正常轮换。
 要继续这项变更，先停用该目标（从 `sow.yml` 中删除），或把它换成新的目标和前缀，再重新执行。想撤销的话，恢复原来的设置即可，仓库会回到已构建的状态。
 
 ## 命令等待锁 {#a-command-waits-for-a-lock}
@@ -153,7 +153,7 @@ sow publish prod --rebind -C /srv/sow
 
 1. 停止该工作区的所有 SOW 进程和定时任务。
 2. 以工作区所有者身份，独占创建一个权限为 `0600` 的空文件 `.sow/workspace.lock`。
-3. 运行 `sow init -C /srv/sow`，再重启任务。
+3. 运行 `sow init /srv/sow`，再重启任务。
 {.steps .td-steps-compact}
 
 锁模型见[事务与恢复](/zh/docs/feature/transactions/#locks-and-waiting)。
@@ -211,8 +211,9 @@ sow publish prod --rebind -C /srv/sow
 
 ### 数据库需要迁移 {#the-database-needs-migration}
 
-0.5.0 至 0.8.0 创建的工作区已经使用数据库 schema v13，无需迁移。0.3 或 0.4 的工作区需要迁移：写命令和 `init`
-遇到其 schema v12 数据库会返回退出码 `6`，只读命令能查看但不会迁移它。停止所有写入，备份完整工作区，然后对每个仓库运行：
+0.5.0 至 0.8.0 创建的仓库已经使用与 0.9.0 相同的 schema v13。0.2.0、0.3.0、0.4.0 创建的仓库依次使用 v8、v10、v12，都需要先迁移。在这些工作区中，0.9.0 的 `sow status` 可以读取 v12，读取 v8 或 v10 时会返回 `5`。`sow build` 和 `sow init` 遇到这三种旧 schema 都会返回 `6`，提示先迁移。
+
+停止所有写入，备份完整工作区并保留硬链接，再对每个仓库运行以下命令。
 
 ```bash
 sow repo migrate pgsql -C /srv/sow

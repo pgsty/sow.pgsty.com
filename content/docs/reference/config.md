@@ -157,9 +157,7 @@ package changes or `dist rm`. To remove a protected repository, set it to `false
 
 Repository, Dist, and target names must match `[a-z0-9][a-z0-9._-]*` and must not be one
 of the reserved names `.`, `..`, `.sow`, `pool`, `dists`, `sow.yml`, `workspace.lock`,
-`workspace-ops`, or `repo-locks`. Because each repository keeps a database at
-`.sow/<name>.db`, two repository names cannot map to the same state file: `db` and `db.db`
-cannot coexist.
+`workspace-ops`, or `repo-locks`. Each repository needs separate paths for its state directory, database, and SQLite sidecar files. For example, the database of repository `db` and the state directory of repository `db.db` would both be `.sow/db.db`, so the names cannot coexist.
 
 <span id="format" data-td-print-local></span>
 <span id="architectures-1" data-td-print-local></span>
@@ -175,10 +173,7 @@ cannot coexist.
 | `exclude` | rule list | Empty | [Exclusion rules](#exclusion-rules) |
 {.wide .expand}
 
-Adding an architecture marks the Dist dirty; `sow build` then generates the new view.
-Removing an architecture is rejected while members or built Generations still use it, or
-while a configured target still publishes that view (see
-[Published files stay put](#published-files-stay-put)).
+Adding an architecture marks the Dist dirty. `sow build` then generates the new view. Removing an architecture is rejected while members or built Generations still reference it. A build also rejects changes that withdraw a protected entry point, such as a published RPM architecture’s `repomd.xml`. See [Published entry points](#published-files-stay-put).
 
 `limit` must be zero or positive. RPM versions compare by epoch-version-release, with a
 caret snapshot sorting before the next point release (`2.0^20250611 < 2.0.1`); DEB
@@ -445,8 +440,7 @@ must already be canonical:
 **Cache lifetime.** `max_cache_ttl` is the longest time a client, proxy, or CDN may keep a
 published file. Target GC keeps the files a publication superseded for at least that long
 after the publication, so stale indexes in caches still find their packages. Set it to
-the longest cache lifetime your HTTP service uses. `0s` makes superseded files eligible
-at the next target GC. The value must stay below Go's maximum duration minus 24 hours.
+the longest cache lifetime your HTTP service uses. With `0s`, superseded files may become candidates at the next target GC, subject to existing deadlines and live references. R2 reports candidates by default and requires `--delete` for deletion. The maximum accepted value is Go's maximum duration minus 24 hours, inclusive.
 
 **Ownership.** The three authority fields state the assumption target GC depends on:
 this workspace is the only writer under the target's prefix. They default to `true` and
@@ -472,11 +466,7 @@ exits `5`. Credentials never appear in the public tree or in `config show`.
 
 <span id="published-files-stay-put" data-td-print-local></span>
 
-**Published files stay put.** As long as a target is configured, every index and
-signature file it has published for a Dist must stay in the local tree. So `dist rm`, or
-a `build` after you remove an architecture or turn off metadata signing for that Dist,
-exits `6` with `mutation would withdraw published pointer`. Remove the target from
-`sow.yml`, or move it to a new target and prefix, before such a change.
+**Published entry points.** A configured target protects the paths in its published Generation for `repomd.xml`, `Release`, `InRelease`, `Release.gpg`, and `repomd.xml.asc`. Builds can update these files and rotate checksum-named metadata. A change that removes a protected path, such as dropping a published RPM architecture view or disabling its metadata signature, exits `6` with `mutation would withdraw published pointer`. Retire or move the target binding before withdrawing that path.
 
 **Changing a target.** The first publish binds the target to its repository, provider,
 storage identity (endpoint, region, bucket), and prefix. To change the target name,

@@ -12,9 +12,7 @@ icon: fa-solid fa-list-check
 `sow check` is the gate before you copy or publish a
 [standard repository](/docs/start/concepts/#plain-or-managed). It hashes every package
 file again, verifies every declared signature, confirms that each index matches the membership it
-claims, and compares the current Generation's manifest with the files on disk. It is read-only and
-exits `0` only when the repository is deliverable, so a script can use it as a go/no-go test. For a
-quick state query that reads no files, use [`sow status`](/docs/command/status/).
+claims, and compares the current Generation's manifest with the files on disk. It is read-only and reports `ready_to_copy` for the scope you checked. Before delivering a whole repository, run `sow check -r REPO` without `-d`. For a quick state query that skips package hashing, use [`sow status`](/docs/command/status/).
 
 ## Synopsis
 
@@ -27,9 +25,11 @@ sow check [-j|--jobs N] [-C|--workdir DIR] [-r|--repo NAME] [-d|--dist NAME]... 
 | `-j, --jobs N` | Parallel verification workers; at least `1` | logical CPU count |
 | `-C, --workdir DIR` | [Workspace discovery](/docs/command/#workspace-discovery) start directory | current directory |
 | `-r, --repo NAME` | Select a repository | [selection rules](/docs/command/#repository-selection) |
-| `-d, --dist NAME` | Verify only these Dists; repeatable | all Dists |
+| `-d, --dist NAME` | Check membership and indexes for these Dists; repeatable | all Dists |
 | `--json` | Output JSON | false |
 {.wide .expand}
+
+With `-d`, a clean Dist can return `0` and `ready_to_copy=true` while another Dist is dirty. The database, public tree permissions, and current Generation manifest still receive repository-wide checks.
 
 ## Output
 
@@ -70,7 +70,7 @@ If a retained record is damaged, the `retained` layer names the Generation; see
 
 ## Dirty is not deliverable
 
-A dirty repository fails `check` even when every file is intact. This includes one whose
+A dirty repository fails an unscoped `check` even when every file is intact. This includes one whose
 `limit` or `exclude` policy in `sow.yml` changed since the last build. The last Generation and
 the new desired state can each be internally consistent, but they differ, so the tree on disk is not
 what you asked for:
@@ -106,7 +106,7 @@ migration.
 
 | Code | Trigger |
 |---|---|
-| `0` | Every layer passes and the repository is ready to copy |
+| `0` | Every layer passes and the selected scope is ready to copy |
 | `1` | I/O failure during verification |
 | `2` | Usage error, workspace not found, or implicit repository selection is ambiguous |
 | `5` | A verification layer failed, or the repository is not deliverable |

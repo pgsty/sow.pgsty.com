@@ -134,7 +134,7 @@ create a service. R2 public endpoints must use HTTP(S); filesystem targets also 
 
 ## How it is tested {#automated-coverage}
 
-These checks run in the source repository's CI:
+The table covers the v0.9.0 test suite. Results are available for the [CI run](https://github.com/pgsty/sow/actions/runs/45947899349), [integration tests](https://github.com/pgsty/sow/actions/runs/45947899255), and [release build](https://github.com/pgsty/sow/actions/runs/45950009604).
 
 | Check | Environment | What it proves |
 |---|---|---|

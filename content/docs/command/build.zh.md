@@ -9,10 +9,7 @@ weight: 1200
 icon: fa-solid fa-hammer
 ---
 
-`sow build` 把期望状态变成新的构建快照（Generation）：重新应用当前的 `limit` 与 `exclude` 策略，为每个受影响的 Dist
-渲染并签名索引，最后再更新客户端入口文件。`add` 和 `rm` 会自动构建，所以需要你手动运行 `build` 的场合是：
-`add --skip` 或 `rm --skip` 之后、修改 `sow.yml` 之后，以及完成被中断的操作。构建完成后，交付前先运行
-[`sow check`](/zh/docs/command/check/)。
+`sow build` 重新应用当前的 `limit` 与 `exclude` 策略，为受影响的 Dist 生成索引和已配置的签名。软件包在 `pool/` 就位后，SOW 逐个原子切换 Dist 目录，完成后记录仓库的构建快照（Generation）。`add` 和 `rm` 默认会自动构建。使用 `add --skip`、`rm --skip`，修改工作区配置，或需要继续中断的构建时，可以手动运行 `sow build`。交付前运行 [`sow check`](/zh/docs/command/check/)。
 
 <span id="语法" data-td-print-local></span>
 

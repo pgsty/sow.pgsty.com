@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.7.0"
 linkTitle: "SOW v0.7.0"
-date: 2026-11-09T09:00:00+08:00
+date: 2026-11-09T11:21:49+08:00
 lastmod: 2026-11-09
 authors: [Vonng]
 description: "SOW 0.7.0 adds flat RPM pruning and password-file signing, fixes recovery and publication defects, and preserves workspace formats."
@@ -17,7 +17,7 @@ aliases: [/blog/release/sow-v0.7.0/]
 
 SOW 0.7.0 adds **flat RPM pruning** and a shared **password-file signing interface**. It also fixes defects in migration, recovery, publication, RPM signature verification, and version ordering found during the release review.
 
-**Availability:** SOW 0.7.0 is available on [GitHub](https://github.com/pgsty/sow/releases/tag/v0.7.0) and the [Download page](/download/).
+Get the binaries and checksums from the [v0.7.0 release](https://github.com/pgsty/sow/releases/tag/v0.7.0).
 
 These notes cover the changes since **0.6.1**. Database schema **v13**, configuration schema **sow/v3**, and the public repository layout stay unchanged. Workspaces on 0.5.0 through 0.6.1 need no schema migration.
 
@@ -101,6 +101,6 @@ An unchanged build is a no-op. Workspaces from 0.3 or 0.4 still need `sow repo m
 
 SOW 0.6.1 and older cannot load a configuration that contains `passfile`; remove those fields before downgrading. The no-symlink rule for password files remains in force. SOW does not support RPM v6.
 
-The release produces Linux and macOS archives for `amd64` and `arm64`, two RPMs, two DEBs, and `SHA256SUMS`. See the [installation guide](/docs/start/install/#upgrade-to-070) and [all changes since 0.6.1](https://github.com/pgsty/sow/compare/v0.6.1...v0.7.0).
+The release produces Linux and macOS archives for `amd64` and `arm64`, two RPMs, two DEBs, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.7.0/SHA256SUMS). See [all changes since 0.6.1](https://github.com/pgsty/sow/compare/v0.6.1...v0.7.0).
 
 {{< release-assets src="release/sow-v0.7.0-checksums.txt" group="auto" >}}{{< /release-assets >}}

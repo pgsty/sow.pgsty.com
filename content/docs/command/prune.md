@@ -58,9 +58,7 @@ removed centos-release-6-0.el6.centos.5.x86_64.rpm (keep centos-release-7-2.1511
 pruned /srv/candidate: kept=2 candidates=1 removed=1 index_updated=true noop=false
 ```
 
-A second run finds nothing to do and reports `noop=true`. `--dry-run` validates the packages and
-changes no files. It also warns about anything that would stop the live run, such as a signed
-`repomd.xml` or unsupported metadata.
+A second run on this example reports `noop=true`. `--dry-run` validates the packages, lists removal candidates, and warns about conditions such as a signed `repomd.xml` or unsupported metadata. The preview skips index rendering, so a live run can refresh a stale index even when the preview reports `noop=true`.
 
 To keep several versions of some packages, protect them by exact name. Pass the same `--protect`
 options to the preview and the real run:
@@ -85,7 +83,7 @@ skipped, the previous `repodata/` and completion marker stay as they were.
 
 Pass `--strict` to fail before anything is published instead. The exit code then tells you which
 problem it was: `1` for a corrupt or unreadable package, `2` for an unmatched `--protect` name,
-and `6` for a source RPM, an equal-version conflict, or a directory without packages.
+and `6` for a source RPM, an equal-version conflict in an unprotected group, or a directory with no top-level RPMs (including a DEB-only directory). An explicitly protected group keeps all versions and skips the equal-version conflict check.
 
 Text output prints warnings to stderr. A successful `--json` run puts them in the stdout envelope
 and leaves stderr empty. The JSON result has `dir`, `dry_run`, `kept`, `candidates` (each old
@@ -138,7 +136,7 @@ deleted, the result reports exactly what changed and the command exits `3`; an i
 | `2` | Invalid flags, missing `DIR` argument, or (under `--strict`) unmatched `--protect` package name |
 | `3` | Partial completion: failure after publishing the filtered index or removing at least one RPM |
 | `4` | Directory lock is held by another process |
-| `6` | Unsupported repository state (directory inside a workspace, signed `repomd.xml`, foreign metadata, previous `repomd.xml` over 16 MiB), or under `--strict`: a source RPM, equal EVRs with different content, or no packages at all |
+| `6` | Unsupported repository state (directory inside a workspace, signed `repomd.xml`, foreign metadata, previous `repomd.xml` over 16 MiB), or under `--strict`: a source RPM, equal EVRs with different content, or no top-level RPMs |
 | `130` | Interrupted by SIGINT or SIGTERM |
 {.wide .expand}
 

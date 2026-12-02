@@ -114,8 +114,8 @@ in `result.locations` names its own `repository` either way.
 | Result field | Meaning |
 |---|---|
 | `dir` | Absolute path of the indexed directory |
-| `rpm`, `deb` | Number of packages indexed |
-| `kept` | Sorted file names that were included |
+| `rpm`, `deb` | Retained RPM and DEB file counts from this scan. Identical copies count separately and share one index entry |
+| `kept` | Sorted file names retained by this scan |
 | `removed` | Files removed by `--pigsty` |
 | `skipped` | `{path, reason}` objects for packages skipped in the default fault-tolerant mode, when present |
 | `warnings` | Warning strings from scanning or publication, when present |
@@ -140,7 +140,7 @@ in `result.locations` names its own `repository` either way.
 | `warnings` | Warning strings, such as corrupt packages, equal-version conflicts, or unmatched `--protect` names, when present |
 | `index_updated` | Whether `repodata/` was rewritten |
 | `marker` | Whether `repo_complete` exists after completion |
-| `noop` | `true` when nothing needed removal and no index was written |
+| `noop` | Whether a live run made no changes. A preview checks removal candidates and any pending completion marker. It does not predict an index rewrite |
 {.wide .expand}
 
 <span id="init" data-td-print-local></span>
@@ -240,8 +240,7 @@ that the repository is healthy. Run `check` before publishing or copying.
 The normal layers, in order, are `config`, `state`, `public-modes`, `retained`,
 `package-bytes`, `desired-membership`, `index`, `signature`, and `generation-manifest`.
 During an active layout transition, the first three are followed by `layout-transition`
-instead. A dirty repository can pass every consistency layer and still exit `5`, because
-it is not ready for delivery.
+instead. A repository-wide check can pass every consistency layer and still exit `5` when desired changes need building. With `-d`, `status` and `check` report `ready_to_copy` for the selected Dists. Omit `-d` to gate delivery of the entire repository.
 
 ## `changes`
 

@@ -18,15 +18,14 @@ to install either. Choose a channel:
 | [Pigsty repository](#from-the-pigsty-repository) | Linux, `amd64` / `arm64` | You want `apt` or `dnf` to install and update SOW |
 | [RPM or DEB package](#install-a-linux-package) | Linux, `amd64` / `arm64` | You need a specific version, or an offline host |
 | [Archive](#install-an-archive) | Linux and macOS, `amd64` / `arm64` | You are on macOS, or don't want a system package |
-| [Source](#build-from-source) | Anywhere Go runs | You build your own binaries |
+| [Source](#build-from-source) | Linux or macOS (`amd64` or `arm64`) | You build your own binaries |
 {.wide .expand}
 
 Release packages, archives, and `SHA256SUMS` for SOW 0.9.0 are on the [Download page](/download/).
 
 ## From the Pigsty repository {#from-the-pigsty-repository}
 
-SOW ships in the Pigsty infra repository. This channel is rolling: it installs whatever SOW
-version the repository currently serves, which may be newer than these docs.
+SOW ships in the Pigsty infra repository. This channel is rolling: it installs the SOW version available in the configured repository. Use a tagged release asset when you need an exact version.
 
 ```bash
 # Debian / Ubuntu
@@ -136,13 +135,6 @@ Signing is optional. Depending on how you sign, you may need host tools:
 Next: the [Quick start](/docs/start/quickstart/) for a simple repository, or
 [Your first standard repository](/docs/start/workspace/).
 
-<span id="upgrade-a-03-managed-workspace" data-td-print-local></span>
-<span id="upgrade-to-060" data-td-print-local></span>
-<span id="upgrade-to-061" data-td-print-local></span>
-<span id="upgrade-to-070" data-td-print-local></span>
-<span id="upgrade-to-071" data-td-print-local></span>
-<span id="upgrade-to-080" data-td-print-local></span>
-
 ## Upgrade to 0.9.0 {#upgrade-to-090}
 
 Workspaces created by SOW 0.5.0 through 0.8.0 already use database schema v13, so there is no
@@ -152,13 +144,13 @@ URLs stay as they are.
 > [!WARNING]
 > **Check targets with `max_cache_ttl: 0s` first.** Before 0.9.0, target GC kept superseded
 > files for at least 30 days whatever the TTL. 0.9.0 uses `max_cache_ttl` as the grace period
-> directly, so with `0s` the next `sow gc TARGET` may delete files that clients with cached
-> indexes still need. Deadlines recorded before the upgrade are kept.
+> directly. With `0s`, a filesystem target may delete eligible files at its next `sow gc TARGET`.
+> R2 reports candidates unless you pass `--delete`. Recorded deadlines still protect older publications.
 
 1. Stop everything that writes to the workspace.
 2. Back up the complete workspace with a tool that preserves hard links, such as `rsync -aH` or `tar`.
 3. For each target with `max_cache_ttl: 0s`, decide whether clients need a longer window;
-   change it in `sow.yml` and apply it with `sow publish TARGET --rebind`.
+   set the required lifetime in `sow.yml` before the next publication.
 4. Install SOW 0.9.0.
 5. Build and check each repository listed in `sow.yml`:
 {.steps .td-steps-compact}
@@ -173,14 +165,16 @@ sow check -r REPOSITORY -C /srv/sow
 produces a no-op build that keeps its Generation number and metadata timestamps, so clients
 see nothing new.
 
+If you changed the TTL of an already published target, use `sow publish TARGET --rebind` when you are ready to deliver the checked build. A target that has never been published gets its settings on its first `sow publish TARGET`.
+
 Local GC plans that were interrupted under 0.7.1 with an empty `manifest` array resume
-directly under 0.9.0. To downgrade to 0.6.1 or older, first remove `passfile` keys from
-`sow.yml`; those versions reject them.
+directly under 0.9.0. Before a downgrade, check the configuration against the target version. Versions through 0.8.0 require the name `sow.yml`. Versions through 0.6.1 also reject the `passfile` field.
 
-### Workspaces from 0.3 or 0.4 {#upgrade-from-04-to-05}
+<span id="upgrade-a-03-managed-workspace" data-td-print-local></span>
 
-These workspaces use an older schema and must be migrated before the first build. After
-backing up and installing 0.9.0, run for each repository:
+### Workspaces from 0.2, 0.3, or 0.4 {#upgrade-from-04-to-05}
+
+Repositories created by 0.2.0, 0.3.0, and 0.4.0 use SQLite schemas v8, v10, and v12 respectively. SOW 0.9.0 can migrate each directly to v13. Stop writers and back up the complete workspace with hard links preserved. After installing 0.9.0, run these commands for each repository.
 
 ```bash
 sow repo migrate REPOSITORY -C /srv/sow
@@ -188,10 +182,23 @@ sow build -r REPOSITORY -C /srv/sow
 sow check -r REPOSITORY -C /srv/sow
 ```
 
-`repo migrate` updates the database; the rebuild applies the current RPM verification and APT
-metadata rules. To go back to a version that uses the older schema, restore the backup.
+`repo migrate` reports the old and new schema versions. `build` refreshes views that need rebuilding and may report `noop=true` if they are current. Finish by checking the whole repository. To go back to a version that uses the older schema, restore the backup.
 See [`sow repo migrate`](/docs/command/repo/#sow-repo-migrate) and the
 [0.9.0 release notes](/release/sow-v0.9.0/).
+
+### Upgrade instructions for earlier releases {#earlier-upgrades}
+
+| Target version | Upgrade notes |
+|---|---|
+| <span id="upgrade-to-080" data-td-print-local></span>[0.8.0](/release/sow-v0.8.0/#upgrade) | Finish interrupted 0.7.1 local GC before upgrading. |
+| <span id="upgrade-to-071" data-td-print-local></span>[0.7.1](/release/sow-v0.7.1/#upgrade) | Existing schema v13 workspaces need no migration. |
+| <span id="upgrade-to-070" data-td-print-local></span>[0.7.0](/release/sow-v0.7.0/#upgrade) | Check `passfile` compatibility before downgrading. |
+| <span id="upgrade-to-061" data-td-print-local></span>[0.6.1](/release/sow-v0.6.1/#upgrade) | No migration from 0.5.0 or 0.6.0. |
+| <span id="upgrade-to-060" data-td-print-local></span>[0.6.0](/release/sow-v0.6.0/#upgrade-from-050) | Check the publication time of simple YUM repositories. |
+| [0.5.0](/release/sow-v0.5.0/#upgrade-a-managed-workspace) | Migrate standard repositories to schema v13. |
+| [0.4.0](/release/sow-v0.4.0/#upgrade-from-03-to-04) | Migrate a 0.3 workspace. |
+| [0.3.0](/release/sow-v0.3.0/#upgrade-from-020) | Migrate a 0.2.0 workspace from schema v8 to v10. |
+{.wide .expand}
 
 ## Upgrade a simple repository {#upgrade-a-plain-repository}
 

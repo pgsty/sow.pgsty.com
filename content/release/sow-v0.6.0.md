@@ -1,7 +1,7 @@
 ---
 title: "SOW v0.6.0"
 linkTitle: "SOW v0.6.0"
-date: 2026-10-17T00:00:00+08:00
+date: 2026-10-17T18:43:13+08:00
 lastmod: 2026-10-17
 authors: [Vonng]
 description: "SOW 0.6.0 keeps previous Plain RPM indexes, records Managed publication times, strengthens verification and recovery, and reduces repeated I/O."
@@ -19,8 +19,7 @@ SOW 0.6.0 improves repository updates, file verification, and recovery after an 
 It keeps the current command set, configuration format, and public repository layout.
 A Managed workspace already on 0.5.0 needs no database migration.
 
-This note covers the changes since 0.5.0. Use the [installation guide](/docs/start/install/) for upgrade steps
-and the [download page](/download/) for release availability.
+This note covers the changes since 0.5.0. Follow the [upgrade from 0.5.0](#upgrade-from-050) and use the artifacts from the [v0.6.0 release](https://github.com/pgsty/sow/releases/tag/v0.6.0).
 
 ## Changes for repository operators
 
@@ -147,7 +146,7 @@ Source builds require **Go 1.27.2 or newer**. Quality checks use staticcheck 0.8
 Upstream verification for the patched RPM parser also works when Go selected a downloaded toolchain.
 
 The release targets remain Linux and macOS on `amd64` and `arm64`.
-Packaging produces four archives, two RPMs, two DEBs, and `SHA256SUMS`.
+Packaging produces four archives, two RPMs, two DEBs, and [SHA256SUMS](https://github.com/pgsty/sow/releases/download/v0.6.0/SHA256SUMS).
 Archives and packages retain their license files and third-party notices.
 Deterministic source delivery excludes local agent instructions from the delivered product source.
 
@@ -179,4 +178,4 @@ A current 0.5.0 repository needs no schema migration or forced rebuild; `build` 
 Publish only when you intend to deliver a new Built Generation to a configured target.
 
 For 0.3 or 0.4 workspaces, run `sow repo migrate REPOSITORY` before building.
-See the [complete upgrade procedure](/docs/start/install/#upgrade-to-060).
+The [v0.6.0 README](https://github.com/pgsty/sow/blob/v0.6.0/README.md) includes the migration commands.

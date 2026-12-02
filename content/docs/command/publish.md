@@ -81,8 +81,7 @@ publication demo generation=00000000000000000005 to local is already current (no
 
 `objects` counts the files the target now holds. `phase=grace` means the checkpoint is recorded and
 the files this Generation no longer needs are in their grace period: clients and CDNs may still hold
-the old entry points for up to `max_cache_ttl`, and those point at the old files. `publish` never
-deletes them; [`sow gc TARGET`](/docs/command/gc/#target-gc) does, once the period has passed.
+the old entry points for up to `max_cache_ttl`, and those point at the old files. After grace expires, [`sow gc TARGET`](/docs/command/gc/#target-gc) can delete eligible files on a filesystem target. R2 reports candidates by default and requires `--delete` to remove them.
 Running `publish` again with nothing new to send is a no-op.
 
 ## Resume or abandon an attempt {#abort-and-recovery}
@@ -129,7 +128,7 @@ sow publish local --rebind
 | `max_cache_ttl` | bucket or `prefix` |
 {.wide .expand}
 
-- A new `max_cache_ttl` applies to grace periods recorded from now on; existing deadlines stay.
+- GC uses the later of the recorded deadline and the checkpoint's publication time plus the current `max_cache_ttl`. Raising the TTL can extend protection for an earlier publication. Lowering it preserves the recorded minimum.
 - Finish an interrupted `sow gc TARGET` before changing `max_cache_ttl`, and finish an active
   conditional delete before changing `public_endpoint`.
 - A target that was never published has nothing to rebind; publish it once without `--rebind`.

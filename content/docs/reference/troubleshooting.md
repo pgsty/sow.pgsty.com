@@ -163,11 +163,9 @@ Then rerun the command that was blocked.
 
 ## A change would withdraw a published file {#a-change-would-withdraw-a-published-file}
 
-`dist rm`, or a `build` after you removed an architecture or turned off metadata signing,
+`dist rm`, or a `build` that would remove a published RPM architecture view or metadata signature,
 exits `6` with `mutation would withdraw published pointer "dists/..." from configured target "prod"`.
-As long as a target is configured in `sow.yml`, every index and signature file it has
-published for a Dist must stay in the local tree, so a change that would drop one is
-refused. To go ahead, first retire the target (remove it from `sow.yml`) or move it to a
+The target's published Generation protects the paths of repository entry points and their signature companions. Content-addressed indexes can rotate normally. To go ahead, first retire the target (remove it from `sow.yml`) or move it to a
 new target and prefix, then repeat the change. To undo instead, restore the previous settings; the
 repository returns to its built state.
 
@@ -188,7 +186,7 @@ populated workspace has lost `.sow/workspace.lock`:
 
 1. Stop every SOW process and scheduled job for the workspace.
 2. As the workspace owner, exclusively create an empty `.sow/workspace.lock` with mode `0600`.
-3. Run `sow init -C /srv/sow`, then restart the jobs.
+3. Run `sow init /srv/sow`, then restart the jobs.
 {.steps .td-steps-compact}
 
 See [Transactions and recovery](/docs/feature/transactions/#locks-and-waiting) for the lock
@@ -261,10 +259,9 @@ These problems come only from workspaces created by older SOW releases. Follow t
 
 ### The database needs migration
 
-Workspaces from 0.5.0 through 0.8.0 already use database schema v13 and need no
-migration. A workspace from 0.3 or 0.4 does: write commands and `init` reject its schema
-v12 database with exit `6`, and read-only commands can inspect it but do not migrate it.
-Stop all writers, back up the complete workspace, then run for each repository:
+Repositories created by 0.5.0 through 0.8.0 already use the same schema v13 as 0.9.0. Releases 0.2.0, 0.3.0, and 0.4.0 created schemas v8, v10, and v12 respectively. All three need migration. In 0.9.0, `sow status` can inspect v12 and returns `5` for v8 or v10. On all three schemas, `sow build` and `sow init` exit `6` and ask for migration.
+
+Stop all writers and back up the complete workspace with hard links preserved. Then run the following commands for each repository.
 
 ```bash
 sow repo migrate pgsql -C /srv/sow

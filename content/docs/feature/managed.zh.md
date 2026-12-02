@@ -19,7 +19,7 @@ icon: fa-solid fa-sitemap
 - **期望状态** 是每个 Dist 应包含的内容：你加入的包，再经过该 Dist 的排除规则和版本上限筛选。
 - **构建状态** 是客户端看到的内容：最近一次完成的构建，记录为一个 **构建快照（Generation）**，附带它写出的每个文件的清单。
 
-`sow add` 和 `sow rm` 修改期望状态，构建再把它变成新的构建快照。客户端只读构建好的输出，所以做到一半的改动永远到不了客户端。
+`sow add` 和 `sow rm` 修改期望状态，构建再把它变成新的构建快照。使用 `--skip` 暂存的成员变更要等构建才出现在索引中。构建涉及多个 Dist 时，各 Dist 的公开目录逐个切换。
 移除一个包，会让它从下一次构建的索引中消失，但文件仍留在包池里，直到不再有任何构建、保留、恢复或发布记录需要它。
 两种状态都有记录，所以 `sow status` 随时能告诉你仓库是否需要构建。
 它与[简易仓库](/zh/docs/feature/plain/)的对比见[核心概念](/zh/docs/start/concepts/#plain-or-managed)。
@@ -189,7 +189,7 @@ sow add ./build/example.rpm -C /srv/repo -r demo -d el9
 修正错误后再运行一次即可。给已有 Dist 新增架构后，运行 `sow build` 生成新视图。
 
 升级已有工作区，请按[升级步骤](/zh/docs/start/install/#upgrade-to-090)操作。SOW 0.5.0 至 0.8.0 创建的工作区已经使用与 0.9.0 相同的数据库 schema（v13）。
-对于 0.3 或 0.4 的工作区，先备份完整工作区，再运行 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate)。不要手工修改 SQLite 的 schema 版本。
+对于 0.2.0 至 0.4.0 创建的工作区，先备份完整工作区，再运行 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate)。不要手工修改 SQLite 的 schema 版本。
 
 ## 细节 {#details}
 
