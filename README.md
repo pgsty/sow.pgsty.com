@@ -1,7 +1,7 @@
 # SOW Docs
 
-This repository contains the bilingual docs for **SOW 0.9.0**. Public packages,
-archives, and installation examples use the published 0.9.0 release.
+This repository contains the bilingual docs for **SOW 0.9.1**. Public packages,
+archives, and installation examples use the published 0.9.1 release.
 SOW is the self-contained APT / YUM package repository manager by [Pigsty](https://pigsty.io). This site uses
 [Hugo](https://gohugo.io/) and the [OINK](https://github.com/pgsty/oink) docs
 theme, with English at `/` and Simplified Chinese at `/zh/`.
@@ -63,7 +63,7 @@ make d
 
 ## Local development
 
-Use Hugo 0.170 or newer, Go 1.27.4, and Git for the local checks. OINK 1.9.0 ships plain CSS and builds with the standard Hugo binary.
+Use Hugo 0.170 or newer, Go 1.27.5, and Git for the local checks. OINK 1.9.0 ships plain CSS and builds with the standard Hugo binary.
 
 Start the local server with:
 
@@ -87,7 +87,7 @@ Run the module verification and production build with:
 make c
 ```
 
-The GitHub Pages workflow requests Go 1.27.4 and the latest Hugo release, then runs `make check`.
+The GitHub Pages workflow requests Go 1.27.5 and the latest Hugo release, then runs `make check`.
 
 The corresponding long targets are `debug`, `serve`, `build`, and `check`;
 `make dev` uses the sibling OINK checkout while `make serve` retains the pinned-theme preview. Do not run `go mod tidy`: OINK is a Hugo
@@ -192,7 +192,7 @@ anchors, but not its sentence shapes. Avoid translationese such as stacked passi
   After publication, advance that download version, update the bilingual download notes and installation examples,
   and copy the matching `SHA256SUMS` to `assets/release/sow-checksums.txt`. Check every filename and digest before
   setting `published: true`; a download version without public assets must use `published: false`.
-  Keep a versioned checksum copy for each release note, such as `assets/release/sow-v0.9.0-checksums.txt`.
+  Keep a versioned checksum copy for each release note, such as `assets/release/sow-v0.9.1-checksums.txt`.
   Historical release pages must use their own checksum copy when the current download version advances.
   Remove the draft notices when the release becomes public. The Pigsty repository is a separate rolling channel.
 - Keep whitespace around strong-emphasis delimiters next to Chinese prose.

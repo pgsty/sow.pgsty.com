@@ -185,8 +185,8 @@ removed dist el9 from alpha
 ## sow repo migrate {#sow-repo-migrate}
 
 `repo migrate` 把仓库的数据库和布局升级到当前 schema（v13），并继续或放弃一次尚未完成的布局转换。
-只有早期版本创建的工作区才需要它，具体是哪些见[升级指南](/zh/docs/start/install/#upgrade-to-090)。
-0.9.0 的 `sow status` 可以读取 schema v12，读取 v8 或 v10 时返回 `5`。对这三种 schema 运行 `sow build` 都会返回 `6`，提示先迁移。见[升级后的故障处理](/zh/docs/reference/troubleshooting/#after-upgrading)。
+只有早期版本创建的工作区才需要它，具体是哪些见[升级指南](/zh/docs/start/install/#upgrade-from-04-to-05)。
+0.9.1 的 `sow status` 可以读取 schema v12，读取 v8 或 v10 时返回 `5`。对这三种 schema 运行 `sow build` 都会返回 `6`，提示先迁移。见[升级后的故障处理](/zh/docs/reference/troubleshooting/#after-upgrading)。
 
 1. 停止工作区的所有写操作。
 2. 备份整个工作区，并保留硬链接。
@@ -195,7 +195,7 @@ removed dist el9 from alpha
 {.steps .td-steps-compact}
 
 ```bash
-rsync -aH /srv/sow/ /srv/sow.backup-before-0.9.0/
+rsync -aH /srv/sow/ /srv/sow.backup-before-0.9.1/
 sow repo migrate pigsty -C /srv/sow
 sow build -r pigsty -C /srv/sow
 sow check -r pigsty -C /srv/sow

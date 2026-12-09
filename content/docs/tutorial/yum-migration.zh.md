@@ -19,7 +19,7 @@ icon: fa-solid fa-arrows-rotate
 
 需要准备：
 
-- 构建主机上的 SOW 0.9.0，以及 GPG 与 Python 3。
+- 构建主机上的 SOW 0.9.1，以及 GPG 与 Python 3。
 - 线上仓库（下文为 `/srv/yum`），以及其软件包和元数据的备份。
 - 客户端启用了 `repo_gpgcheck=1` 时，元数据签名密钥。
 - 一台已经缓存过旧仓库、保留原有 `.repo` 文件的测试客户端。
@@ -54,7 +54,7 @@ SOW="$(command -v sow)"
 "$SOW" version
 ```
 
-版本必须是 0.9.0。
+版本必须是 0.9.1。
 
 ## 2. 选定发布时间戳 {#2-preserve-publication-history}
 

@@ -29,7 +29,7 @@ with their workarounds.
 
 Release binaries are built with `CGO_ENABLED=0` and need no language runtime. An archive
 contains the `sow` binary and the Apache-2.0 `LICENSE`; the Linux packages install
-`/usr/bin/sow` and the license. Building from source requires Go 1.27.4 or later.
+`/usr/bin/sow` and the license. Building from source requires Go 1.27.5 or later.
 `sow version` prints the binary's version, platform, and Go toolchain.
 
 ## Workspace filesystem
@@ -134,7 +134,7 @@ create a service. R2 public endpoints must use HTTP(S); filesystem targets also 
 
 ## How it is tested {#automated-coverage}
 
-The table covers the v0.9.0 test suite. Results are available for the [CI run](https://github.com/pgsty/sow/actions/runs/45947899349), [integration tests](https://github.com/pgsty/sow/actions/runs/45947899255), and [release build](https://github.com/pgsty/sow/actions/runs/45950009604).
+The table covers the v0.9.1 test suite. Results are available for the [CI run](https://github.com/pgsty/sow/actions/runs/48311363079), [integration tests](https://github.com/pgsty/sow/actions/runs/48311362887), and [release build](https://github.com/pgsty/sow/actions/runs/48317618741).
 
 | Check | Environment | What it proves |
 |---|---|---|

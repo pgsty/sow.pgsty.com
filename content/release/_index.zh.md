@@ -31,12 +31,13 @@ cascade:
 aliases: [/blog/release/]
 ---
 
-当前文档对应 **SOW 0.9.0**。已发布二进制包的版本均在发布说明中附有下载链接。发布日期按北京时间显示。
+当前文档对应 **SOW 0.9.1**。已发布二进制包的版本均在发布说明中附有下载链接。发布日期按北京时间显示。
 
 > [!DETAILS] 对照各版本变化和升级条件
 >
 > | 版本 | 数据库 schema | 主要变化 | 升级与下载 |
 > |---|---|---|---|
+> | [0.9.1](/zh/release/sow-v0.9.1/) | v13 | 升级 Go、S3 客户端和 SQLite 驱动。 | 从 0.9.0 升级只需替换程序。[步骤](/zh/release/sow-v0.9.1/#upgrade) |
 > | [0.9.0](/zh/release/sow-v0.9.0/) | v13 | 支持 RPM v6，扫描时可跳过坏包，工作区可用两种配置文件名。 | 首次运行目标 GC 前核对 `max_cache_ttl: 0s`。 [步骤](/zh/release/sow-v0.9.0/#upgrade) |
 > | [0.8.0](/zh/release/sow-v0.8.0/) | v13 | R2 支持通过 `gc TARGET --delete` 条件删除对象。 | 从 0.7.1 升到 0.8.0 时，先用 0.7.1 完成中断的本地 GC。 [步骤](/zh/release/sow-v0.8.0/#upgrade) |
 > | [0.7.1](/zh/release/sow-v0.7.1/) | v13 | 修复恢复流程、包校验和 S3/R2 传输。 | 使用 schema v13 的工作区可直接升级。 [步骤](/zh/release/sow-v0.7.1/#upgrade) |

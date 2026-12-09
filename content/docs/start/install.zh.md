@@ -20,7 +20,7 @@ SOW 只是一个可执行文件。它不需要守护进程、数据库服务或�
 | [源码](#build-from-source) | Linux 或 macOS（`amd64` 或 `arm64`） | 自行构建二进制 |
 {.wide .expand}
 
-SOW 0.9.0 的安装包、归档和 `SHA256SUMS` 见[下载页](/zh/download/)。
+SOW 0.9.1 的安装包、归档和 `SHA256SUMS` 见[下载页](/zh/download/)。
 
 ## 从 Pigsty 软件源安装 {#from-the-pigsty-repository}
 
@@ -55,10 +55,10 @@ sudo dnf makecache && sudo dnf install -y sow
 
 ```bash
 # RPM，x86_64
-sudo rpm -Uvh ./sow-0.9.0-1PGSTY.x86_64.rpm
+sudo rpm -Uvh ./sow-0.9.1-1PGSTY.x86_64.rpm
 
 # Debian 或 Ubuntu，amd64
-sudo apt install ./sow_0.9.0-1PGSTY_amd64.deb
+sudo apt install ./sow_0.9.1-1PGSTY_amd64.deb
 ```
 
 ARM64 主机请使用以 `.aarch64.rpm` 结尾的 RPM 或以 `_arm64.deb` 结尾的 DEB。安装包会把可执行文件装到 `/usr/bin/sow`。
@@ -69,8 +69,8 @@ ARM64 主机请使用以 `.aarch64.rpm` 结尾的 RPM 或以 `_arm64.deb` 结尾
 
 ```bash
 set -euo pipefail
-grep -F '  sow_0.9.0_linux_amd64.tar.gz' SHA256SUMS | sha256sum -c -
-tar -xzf sow_0.9.0_linux_amd64.tar.gz
+grep -F '  sow_0.9.1_linux_amd64.tar.gz' SHA256SUMS | sha256sum -c -
+tar -xzf sow_0.9.1_linux_amd64.tar.gz
 sudo install -m 0755 sow /usr/local/bin/sow
 ```
 
@@ -84,15 +84,15 @@ export PATH="$HOME/.local/bin:$PATH"   # 同时把这一行加入 shell 配置�
 
 ## 从源码构建 {#build-from-source}
 
-需要 Go 1.27.4 或更新版本，以及 Git。SOW 以 `CGO_ENABLED=0` 构建，不需要 C 编译器。
+需要 Go 1.27.5 或更新版本，以及 Git。SOW 以 `CGO_ENABLED=0` 构建，不需要 C 编译器。
 
 ```bash
 set -euo pipefail
-git clone --branch v0.9.0 https://github.com/pgsty/sow.git
+git clone --branch v0.9.1 https://github.com/pgsty/sow.git
 cd sow
 SOW_BUILD_DIR="$(mktemp -d)"
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags='-s -w -X github.com/pgsty/sow/internal/v2cli.Version=0.9.0' \
+  -ldflags='-s -w -X github.com/pgsty/sow/internal/v2cli.Version=0.9.1' \
   -o "$SOW_BUILD_DIR/sow" ./cmd/sow
 sudo install -m 0755 "$SOW_BUILD_DIR/sow" /usr/local/bin/sow
 ```
@@ -107,7 +107,7 @@ sow version
 sow help
 ```
 
-`sow version` 输出版本、平台和 Go 工具链，例如 `sow 0.9.0 linux/amd64 go1.27.4`。`sow help` 列出全部命令，`sow help COMMAND` 显示当前这个二进制实际支持的命令参数。
+`sow version` 输出版本、平台和 Go 工具链，例如 `sow 0.9.1 linux/amd64 go1.27.5`。`sow help` 列出全部命令，`sow help COMMAND` 显示当前这个二进制实际支持的命令参数。
 
 <span id="权限与可选工具" data-td-print-local></span>
 <span id="存储与可选工具" data-td-print-local></span>
@@ -128,7 +128,11 @@ SOW 依赖文件锁、`fsync` 和原子重命名，而网络文件系统无法�
 
 下一步：简易仓库看[快速上手](/zh/docs/start/quickstart/)，标准仓库看[第一个标准仓库](/zh/docs/start/workspace/)。
 
-## 升级到 0.9.0 {#upgrade-to-090}
+## 从 0.9.0 升级到 0.9.1 {#upgrade-to-091}
+
+等待正在运行的 SOW 写操作完成，再替换二进制或安装包。运行 `sow version` 确认版本为 0.9.1。工作区继续使用 schema v13，无需运行 `sow repo migrate`。
+
+## 从更早的版本升级 {#upgrade-to-090}
 
 SOW 0.5.0 到 0.8.0 创建的工作区已经在使用数据库 schema v13，不需要迁移：安装新版本、重新构建、再检查即可。原有的 `sow/v3` 配置和公开 URL 都保持不变。
 
@@ -139,7 +143,7 @@ SOW 0.5.0 到 0.8.0 创建的工作区已经在使用数据库 schema v13，不�
 1. 停止所有写入该工作区的任务。
 2. 用保留硬链接的工具备份完整工作区，例如 `rsync -aH` 或 `tar`。
 3. 对每个配置了 `max_cache_ttl: 0s` 的目标，判断客户端是否需要更长的保留窗口；如需延长，在下次发布前把所需时长写入 `sow.yml`。
-4. 安装 SOW 0.9.0。
+4. 安装 SOW 0.9.1。
 5. 对 `sow.yml` 中的每个仓库执行构建与检查：
 {.steps .td-steps-compact}
 
@@ -161,7 +165,7 @@ sow check -r REPOSITORY -C /srv/sow
 
 ### 从 0.2、0.3 或 0.4 升级 {#upgrade-from-04-to-05}
 
-0.2.0、0.3.0、0.4.0 创建的仓库分别使用 SQLite schema v8、v10、v12。三种版本都可以由 0.9.0 直接迁移到 v13。停止写入并备份完整工作区，保留硬链接。安装 0.9.0 后，对每个仓库执行以下命令。
+0.2.0、0.3.0、0.4.0 创建的仓库分别使用 SQLite schema v8、v10、v12。三种版本都可以由 0.9.0 直接迁移到 v13。停止写入并备份完整工作区，保留硬链接。安装 0.9.1 后，对每个仓库执行以下命令。
 
 ```bash
 sow repo migrate REPOSITORY -C /srv/sow

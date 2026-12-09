@@ -194,7 +194,7 @@ removed dist el9 from alpha
 
 `repo migrate` brings a repository's database and layout up to the current schema (v13) and
 resumes or abandons an unfinished layout transition. Only workspaces from early releases need it;
-the [upgrade guide](/docs/start/install/#upgrade-to-090) says which. In 0.9.0, `sow status` can inspect schema v12 and returns `5` for v8 or v10. `sow build` exits `6` and requests migration on all three. See [Troubleshooting after an upgrade](/docs/reference/troubleshooting/#after-upgrading).
+the [upgrade guide](/docs/start/install/#upgrade-from-04-to-05) says which. In 0.9.1, `sow status` can inspect schema v12 and returns `5` for v8 or v10. `sow build` exits `6` and requests migration on all three. See [Troubleshooting after an upgrade](/docs/reference/troubleshooting/#after-upgrading).
 
 1. Stop all workspace writers.
 2. Back up the whole workspace, preserving hard links.
@@ -203,7 +203,7 @@ the [upgrade guide](/docs/start/install/#upgrade-to-090) says which. In 0.9.0, `
 {.steps .td-steps-compact}
 
 ```bash
-rsync -aH /srv/sow/ /srv/sow.backup-before-0.9.0/
+rsync -aH /srv/sow/ /srv/sow.backup-before-0.9.1/
 sow repo migrate pigsty -C /srv/sow
 sow build -r pigsty -C /srv/sow
 sow check -r pigsty -C /srv/sow

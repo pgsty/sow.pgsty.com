@@ -26,7 +26,7 @@ icon: fa-solid fa-circle-check
 {.matrix}
 
 发布二进制以 `CGO_ENABLED=0` 构建，不需要语言运行时。归档包含 `sow` 可执行文件与 Apache-2.0 `LICENSE`；
-Linux 软件包安装 `/usr/bin/sow` 与许可证。从源码构建需要 Go 1.27.4 或更新版本。`sow version` 输出二进制的版本、平台和 Go 工具链。
+Linux 软件包安装 `/usr/bin/sow` 与许可证。从源码构建需要 Go 1.27.5 或更新版本。`sow version` 输出二进制的版本、平台和 Go 工具链。
 
 <span id="工作区文件系统" data-td-print-local></span>
 
@@ -109,7 +109,7 @@ EL7 YUM 会把元数据的 data timestamp 与已缓存的副本比较，所以�
 
 ## 如何测试 {#automated-coverage}
 
-下表列出 v0.9.0 的自动化检查。可核对该版本的 [CI 结果](https://github.com/pgsty/sow/actions/runs/45947899349)、[集成测试结果](https://github.com/pgsty/sow/actions/runs/45947899255)和[发行构建结果](https://github.com/pgsty/sow/actions/runs/45950009604)。
+下表列出 v0.9.1 的自动化检查。可核对该版本的 [CI 结果](https://github.com/pgsty/sow/actions/runs/48311363079)、[集成测试结果](https://github.com/pgsty/sow/actions/runs/48311362887)和[发行构建结果](https://github.com/pgsty/sow/actions/runs/48317618741)。
 
 | 检查 | 环境 | 验证内容 |
 |---|---|---|

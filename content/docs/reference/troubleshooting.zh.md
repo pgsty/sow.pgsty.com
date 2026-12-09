@@ -211,7 +211,7 @@ sow publish prod --rebind -C /srv/sow
 
 ### 数据库需要迁移 {#the-database-needs-migration}
 
-0.5.0 至 0.8.0 创建的仓库已经使用与 0.9.0 相同的 schema v13。0.2.0、0.3.0、0.4.0 创建的仓库依次使用 v8、v10、v12，都需要先迁移。在这些工作区中，0.9.0 的 `sow status` 可以读取 v12，读取 v8 或 v10 时会返回 `5`。`sow build` 和 `sow init` 遇到这三种旧 schema 都会返回 `6`，提示先迁移。
+0.5.0 至 0.9.0 创建的仓库已经使用与 0.9.1 相同的 schema v13。0.2.0、0.3.0、0.4.0 创建的仓库依次使用 v8、v10、v12，都需要先迁移。在这些工作区中，0.9.1 的 `sow status` 可以读取 v12，读取 v8 或 v10 时会返回 `5`。`sow build` 和 `sow init` 遇到这三种旧 schema 都会返回 `6`，提示先迁移。
 
 停止所有写入，备份完整工作区并保留硬链接，再对每个仓库运行以下命令。
 
@@ -223,7 +223,7 @@ sow check -C /srv/sow -r pgsql
 
 ### 旧版本遗留问题 {#leftovers-from-older-releases}
 
-- **0.7.1 中断的本地 GC 计划**，其中 `manifest` 数组为空：再次运行 `sow gc`，0.9.0 会直接继续执行。
+- **0.7.1 中断的本地 GC 计划**，其中 `manifest` 数组为空：再次运行 `sow gc`，0.9.1 会直接继续执行。
 - 由 SOW 0.5 或 0.6 从 C2 布局迁移的仓库，在后续构建后报告 **迁移锚点目标无效**：当前版本会自动恢复。
 - **C2 迁移暂存残留阻塞本地 GC**：重新运行 `sow repo migrate pgsql -C /srv/sow`。SOW 无法证明可以安全删除的文件会保留在
   `.sow/pgsql/abandoned/` 下并报告位置，删除前请先检查。

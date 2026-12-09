@@ -188,7 +188,7 @@ sow add ./build/example.rpm -C /srv/repo -r demo -d el9
 它会初始化缺失的对象，对已有对象只做检查，绝不重置它们的构建快照。如果它初始化了一部分对象后失败，会以退出码 `3` 结束并报告已完成的内容；
 修正错误后再运行一次即可。给已有 Dist 新增架构后，运行 `sow build` 生成新视图。
 
-升级已有工作区，请按[升级步骤](/zh/docs/start/install/#upgrade-to-090)操作。SOW 0.5.0 至 0.8.0 创建的工作区已经使用与 0.9.0 相同的数据库 schema（v13）。
+升级已有工作区，请按[升级步骤](/zh/docs/start/install/#upgrade-to-091)操作。SOW 0.5.0 至 0.9.0 创建的工作区已经使用与 0.9.1 相同的数据库 schema（v13）。
 对于 0.2.0 至 0.4.0 创建的工作区，先备份完整工作区，再运行 [`sow repo migrate`](/zh/docs/command/repo/#sow-repo-migrate)。不要手工修改 SQLite 的 schema 版本。
 
 ## 细节 {#details}

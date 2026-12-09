@@ -259,7 +259,7 @@ These problems come only from workspaces created by older SOW releases. Follow t
 
 ### The database needs migration
 
-Repositories created by 0.5.0 through 0.8.0 already use the same schema v13 as 0.9.0. Releases 0.2.0, 0.3.0, and 0.4.0 created schemas v8, v10, and v12 respectively. All three need migration. In 0.9.0, `sow status` can inspect v12 and returns `5` for v8 or v10. On all three schemas, `sow build` and `sow init` exit `6` and ask for migration.
+Repositories created by 0.5.0 through 0.9.0 already use the same schema v13 as 0.9.1. Releases 0.2.0, 0.3.0, and 0.4.0 created schemas v8, v10, and v12 respectively. All three need migration. In 0.9.1, `sow status` can inspect v12 and returns `5` for v8 or v10. On all three schemas, `sow build` and `sow init` exit `6` and ask for migration.
 
 Stop all writers and back up the complete workspace with hard links preserved. Then run the following commands for each repository.
 
@@ -272,7 +272,7 @@ sow check -C /srv/sow -r pgsql
 ### Leftovers from older releases {#leftovers-from-older-releases}
 
 - **Interrupted 0.7.1 local GC plan** with an empty `manifest` array: run `sow gc` again;
-  0.9.0 resumes it directly.
+  0.9.1 resumes it directly.
 - **Invalid transition control target** after a build, in a repository migrated from C2
   layout by SOW 0.5 or 0.6: current releases recover this automatically.
 - **Leftover C2 migration stage files block local GC**: rerun

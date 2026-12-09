@@ -15,7 +15,7 @@ icon: fa-solid fa-box-open
 
 需要准备：
 
-- SOW 0.9.0（见[安装](/zh/docs/start/install/)），以及用于预览服务的 Python 3。
+- SOW 0.9.1（见[安装](/zh/docs/start/install/)），以及用于预览服务的 Python 3。
 - 为目标客户端构建的 RPM 文件，下文为 `/path/to/packages/`。
 - 当前用户可创建、可写入的空目录 `/srv/sow`，或其他路径。
 - 第 5 步需要一台装有 `dnf` 的 EL 主机。预览服务只监听 `127.0.0.1`，所以客户端要在同一台主机上运行，否则先发布仓库。

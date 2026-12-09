@@ -85,7 +85,7 @@ The history file is not part of any client index and is not a recovery journal.
 `.sow/` and the pending directories are private (`0700`). Pending package files are
 `0644`, so a build can move them into public paths without changing their mode.
 
-SOW 0.9.0 uses database schema v13 and configuration schema `sow/v3` (in `sow.yml` or
+SOW 0.9.1 uses database schema v13 and configuration schema `sow/v3` (in `sow.yml` or
 `sow.yaml`); the two version numbers are independent. The database only makes sense
 together with the private and public files it describes, so back up and restore the
 workspace as a whole, and do it before [`repo migrate`](/docs/command/repo/#sow-repo-migrate).

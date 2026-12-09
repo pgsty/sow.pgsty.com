@@ -16,7 +16,7 @@ icon: fa-solid fa-hammer
 
 需要准备：
 
-- SOW 0.9.0、`jq` 与 Docker。客户端测试会运行 `rockylinux:9`、`ubuntu:24.04` 与 `nginx:alpine` 容器。
+- SOW 0.9.1、`jq` 与 Docker。客户端测试会运行 `rockylinux:9`、`ubuntu:24.04` 与 `nginx:alpine` 容器。
 - `infra-pkg` 源码目录 `~/pgsty/infra-pkg/dist/` 下已构建好的两种架构的 RPM 与 DEB。安装测试使用 `pg-exporter`，
   所以要包含它，以及客户端镜像中缺少的依赖。
 - 一个新的空目录 `~/repo`，作为工作区。
