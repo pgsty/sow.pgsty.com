@@ -23,7 +23,7 @@ existing client cache, and then switch over.
 
 You need:
 
-- SOW 0.9.1 on the build host, plus GPG and Python 3.
+- SOW 0.10.0 on the build host, plus GPG and Python 3.
 - The live repository, here `/srv/yum`, and a backup of its packages and metadata.
 - The metadata signing key, if clients use `repo_gpgcheck=1`.
 - A test client that already has the old repository cached, with its existing `.repo` file.
@@ -63,7 +63,7 @@ SOW="$(command -v sow)"
 "$SOW" version
 ```
 
-The version must be 0.9.1.
+The version must be 0.10.0.
 
 ## 2. Choose the publication timestamp {#2-preserve-publication-history}
 

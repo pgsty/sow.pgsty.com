@@ -1,15 +1,17 @@
 ---
-title: "SOW v0.10.0 preview"
-linkTitle: "SOW v0.10.0 preview"
-date: 2026-12-12T17:30:00+08:00
+title: "SOW v0.10.0"
+linkTitle: "SOW v0.10.0"
+date: 2026-12-12T18:32:46+08:00
+authors: [Vonng]
 description: "Trim Pigsty offline packages in one scan, select architectures for a new Dist, and check a changed public URL before rebinding."
 categories: [Release]
 tags: [release, rpm, deb, pigsty]
 weight: -72
 url: "/release/sow-v0.10.0/"
+release_url: https://github.com/pgsty/sow/releases/tag/v0.10.0
 ---
 
-**Release candidate.** [Downloads](/download/) still point to the stable 0.9.1 release.
+{{< release-card >}}
 
 ## Smaller offline bundles
 
@@ -31,4 +33,10 @@ Ordinary `--pigsty` also removes `patroni-etcd` 3.0.4 RPMs. That EL9 subpackage 
 - Ordinary writes verify the Generation chain and latest change. Run `sow check` for a full history audit.
 - Changing a public URL with `publish --rebind` verifies the published entry points. Carrying forward an unchanged package leaves its local GC grace deadline intact.
 
-[Upgrade the builder](/docs/start/install/#upgrade-to-0100) before enabling the new packaging workflow. Existing 0.9.1 workspaces stay on database schema v13.
+## Upgrade and downloads {#upgrade}
+
+To upgrade from 0.9.1, let active SOW writers finish and replace the executable or package. Existing workspaces stay on database schema v13 and need no migration. [Upgrade the Pigsty builder](/docs/start/install/#upgrade-to-0100) before enabling trimming and run `sow version` to confirm 0.10.0.
+
+Choose the file for your platform and verify it against this release’s `SHA256SUMS`. [GitHub release](https://github.com/pgsty/sow/releases/tag/v0.10.0) · [Changes since v0.9.1](https://github.com/pgsty/sow/compare/v0.9.1...v0.10.0)
+
+{{< release-assets src="release/sow-v0.10.0-checksums.txt" group="auto" >}}{{< /release-assets >}}

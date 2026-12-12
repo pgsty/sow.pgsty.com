@@ -1,7 +1,7 @@
 # SOW Docs
 
-This repository contains the bilingual docs for **SOW 0.9.1**. Public packages,
-archives, and installation examples use the published 0.9.1 release.
+This repository contains the bilingual docs for **SOW 0.10.0**. Public packages,
+archives, and installation examples use the published 0.10.0 release.
 SOW is the self-contained APT / YUM package repository manager by [Pigsty](https://pigsty.io). This site uses
 [Hugo](https://gohugo.io/) and the [OINK](https://github.com/pgsty/oink) docs
 theme, with English at `/` and Simplified Chinese at `/zh/`.
@@ -35,7 +35,7 @@ OINK or Docsy templates into this repository.
 
 ## Theme dependency
 
-OINK 1.9.0 is imported as a Hugo Module in `hugo.yaml` and pinned in `go.mod`. The homepage is
+OINK 1.9.1 is imported as a Hugo Module in `hugo.yaml` and pinned in `go.mod`. The homepage is
 composed by OINK from bilingual data. Docs and blog pages also render through the theme;
 the site keeps only product-specific data and templates.
 
@@ -63,7 +63,7 @@ make d
 
 ## Local development
 
-Use Hugo 0.170 or newer, Go 1.27.5, and Git for the local checks. OINK 1.9.0 ships plain CSS and builds with the standard Hugo binary.
+Use Hugo 0.170 or newer, Go 1.27.5, and Git for the local checks. OINK 1.9.1 ships plain CSS and builds with the standard Hugo binary.
 
 Start the local server with:
 
@@ -192,7 +192,7 @@ anchors, but not its sentence shapes. Avoid translationese such as stacked passi
   After publication, advance that download version, update the bilingual download notes and installation examples,
   and copy the matching `SHA256SUMS` to `assets/release/sow-checksums.txt`. Check every filename and digest before
   setting `published: true`; a download version without public assets must use `published: false`.
-  Keep a versioned checksum copy for each release note, such as `assets/release/sow-v0.9.1-checksums.txt`.
+  Keep a versioned checksum copy for each release note, such as `assets/release/sow-v0.10.0-checksums.txt`.
   Historical release pages must use their own checksum copy when the current download version advances.
   Remove the draft notices when the release becomes public. The Pigsty repository is a separate rolling channel.
 - Keep whitespace around strong-emphasis delimiters next to Chinese prose.
@@ -209,4 +209,4 @@ their respective licenses; OINK itself is licensed under Apache License 2.0.
 
 ### Custom anchors in Print
 
-Page-local HTML anchors declare `data-td-print-local`. OINK 1.9.0 preserves their ordinary HTML and single-page Print IDs, and namespaces them when chapters are aggregated for Print. Keep this marker on legacy heading aliases and package-profile headings so chapters do not share IDs. Use `make dev` with the sibling `../oink` checkout for local theme development; production builds use the published module pin.
+Page-local HTML anchors declare `data-td-print-local`. OINK 1.9.1 preserves their ordinary HTML and single-page Print IDs, and namespaces them when chapters are aggregated for Print. Keep this marker on legacy heading aliases and package-profile headings so chapters do not share IDs. Use `make dev` with the sibling `../oink` checkout for local theme development; production builds use the published module pin.

@@ -18,7 +18,7 @@ package pool, a policy that keeps only the newest version and drops debug packag
 
 You need:
 
-- SOW 0.9.1 ([Installation](/docs/start/install/)) and Python 3 for the preview server.
+- SOW 0.10.0 ([Installation](/docs/start/install/)) and Python 3 for the preview server.
 - RPM files built for your clients, here `/path/to/packages/`.
 - An empty `/srv/sow` directory your user can create and write to, or another path.
 - For step 5, an EL host with `dnf`. The preview listens on `127.0.0.1` only, so run the

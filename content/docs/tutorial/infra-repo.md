@@ -20,7 +20,7 @@ each stage.
 
 You need:
 
-- SOW 0.9.1, `jq`, and Docker. The client tests run `rockylinux:9`, `ubuntu:24.04`, and
+- SOW 0.10.0, `jq`, and Docker. The client tests run `rockylinux:9`, `ubuntu:24.04`, and
   `nginx:alpine` containers.
 - Built RPMs and DEBs for both architectures in an `infra-pkg` checkout at
   `~/pgsty/infra-pkg/dist/`. The install tests use `pg-exporter`, so include it and any

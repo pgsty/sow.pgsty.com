@@ -1,15 +1,17 @@
 ---
-title: "SOW v0.10.0 版本预览"
-linkTitle: "SOW v0.10.0 版本预览"
-date: 2026-12-12T17:30:00+08:00
+title: "SOW v0.10.0"
+linkTitle: "SOW v0.10.0"
+date: 2026-12-12T18:32:46+08:00
+authors: [Vonng]
 description: "一次扫描完成 Pigsty 离线包裁剪与建仓，创建 Dist 时指定架构，更换公开 URL 时验证已发布的入口文件。"
 categories: [Release]
 tags: [release, rpm, deb, pigsty]
 weight: -72
 url: "/zh/release/sow-v0.10.0/"
+release_url: https://github.com/pgsty/sow/releases/tag/v0.10.0
 ---
 
-**当前为候选版。** [下载页](/zh/download/)仍提供正式版 0.9.1。
+{{< release-card >}}
 
 ## 离线包裁剪
 
@@ -31,4 +33,10 @@ sow create --pigsty --trim /www/pigsty
 - 普通写入校验构建快照链和最近一次变更。用 `sow check` 审计全部历史。
 - 用 `publish --rebind` 更换公开 URL 时，SOW 会验证已发布入口。沿用未变的软件包不会重置本地 GC 的宽限期。
 
-使用新版离线打包流程前，请先[升级打包机](/zh/docs/start/install/#upgrade-to-0100)。0.9.1 工作区继续使用数据库 schema v13，无需迁移。
+## 升级与下载 {#upgrade}
+
+从 0.9.1 升级时，等待正在运行的 SOW 写操作完成，再替换程序或安装新版软件包。工作区仍使用数据库 schema v13，无需迁移。打包 Pigsty 离线仓库前，请先[升级打包机](/zh/docs/start/install/#upgrade-to-0100)，运行 `sow version` 确认版本为 0.10.0。
+
+选择与操作系统和架构匹配的文件，用同一版本的 `SHA256SUMS` 校验。[GitHub 发布页](https://github.com/pgsty/sow/releases/tag/v0.10.0) · [与 v0.9.1 对比](https://github.com/pgsty/sow/compare/v0.9.1...v0.10.0)
+
+{{< release-assets src="release/sow-v0.10.0-checksums.txt" group="auto" >}}{{< /release-assets >}}

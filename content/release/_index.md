@@ -31,12 +31,13 @@ cascade:
 aliases: [/blog/release/]
 ---
 
-The current documentation covers **SOW 0.9.1**. Releases with published binaries link to their downloads. Dates use China Standard Time (UTC+8).
+The current documentation covers **SOW 0.10.0**. Releases with published binaries link to their downloads. Dates use China Standard Time (UTC+8).
 
 > [!DETAILS] Compare versions and upgrade requirements
 >
 > | Version | Database schema | What changed | Upgrade and availability |
 > |---|---|---|---|
+> | [0.10.0](/release/sow-v0.10.0/) | v13 | Trim Pigsty bundles in one scan and select architectures for new Dists. | Upgrade the builder before enabling `--trim`. [Steps](/release/sow-v0.10.0/#upgrade) |
 > | [0.9.1](/release/sow-v0.9.1/) | v13 | Go, S3 client, and SQLite driver updates. | Replace the 0.9.0 binary or package. [Steps](/release/sow-v0.9.1/#upgrade) |
 > | [0.9.0](/release/sow-v0.9.0/) | v13 | RPM v6, tolerant package scans, and the two workspace configuration filenames. | Review `max_cache_ttl: 0s` before the first target GC. [Steps](/release/sow-v0.9.0/#upgrade) |
 > | [0.8.0](/release/sow-v0.8.0/) | v13 | R2 conditional deletion with `gc TARGET --delete`. | Finish interrupted 0.7.1 local GC with 0.7.1 before installing 0.8.0. [Steps](/release/sow-v0.8.0/#upgrade) |

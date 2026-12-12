@@ -17,7 +17,7 @@ single package pool, and an `apt` client that installs from it.
 
 You need:
 
-- SOW 0.9.1 ([Installation](/docs/start/install/)) and Python 3 for the preview server.
+- SOW 0.10.0 ([Installation](/docs/start/install/)) and Python 3 for the preview server.
 - DEB files built for your clients, here `/path/to/packages/`.
 - An empty `/srv/sow` directory your user can create and write to, or another path.
 - For step 5, a Debian or Ubuntu host with `apt`. The preview listens on `127.0.0.1` only,

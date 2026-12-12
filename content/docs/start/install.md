@@ -21,7 +21,7 @@ to install either. Choose a channel:
 | [Source](#build-from-source) | Linux or macOS (`amd64` or `arm64`) | You build your own binaries |
 {.wide .expand}
 
-Release packages, archives, and `SHA256SUMS` for SOW 0.9.1 are on the [Download page](/download/).
+Release packages, archives, and `SHA256SUMS` for SOW 0.10.0 are on the [Download page](/download/).
 
 ## From the Pigsty repository {#from-the-pigsty-repository}
 
@@ -58,10 +58,10 @@ line in `SHA256SUMS`, then install it:
 
 ```bash
 # RPM, x86_64
-sudo rpm -Uvh ./sow-0.9.1-1PGSTY.x86_64.rpm
+sudo rpm -Uvh ./sow-0.10.0-1PGSTY.x86_64.rpm
 
 # Debian or Ubuntu, amd64
-sudo apt install ./sow_0.9.1-1PGSTY_amd64.deb
+sudo apt install ./sow_0.10.0-1PGSTY_amd64.deb
 ```
 
 For ARM64, use the RPM ending in `.aarch64.rpm` or the DEB ending in `_arm64.deb`. The
@@ -73,8 +73,8 @@ Download the archive and `SHA256SUMS` into an empty directory. For Linux amd64:
 
 ```bash
 set -euo pipefail
-grep -F '  sow_0.9.1_linux_amd64.tar.gz' SHA256SUMS | sha256sum -c -
-tar -xzf sow_0.9.1_linux_amd64.tar.gz
+grep -F '  sow_0.10.0_linux_amd64.tar.gz' SHA256SUMS | sha256sum -c -
+tar -xzf sow_0.10.0_linux_amd64.tar.gz
 sudo install -m 0755 sow /usr/local/bin/sow
 ```
 
@@ -93,11 +93,11 @@ You need Go 1.27.5 or newer and Git. SOW builds with `CGO_ENABLED=0`, so no C co
 
 ```bash
 set -euo pipefail
-git clone --branch v0.9.1 https://github.com/pgsty/sow.git
+git clone --branch v0.10.0 https://github.com/pgsty/sow.git
 cd sow
 SOW_BUILD_DIR="$(mktemp -d)"
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags='-s -w -X github.com/pgsty/sow/internal/v2cli.Version=0.9.1' \
+  -ldflags='-s -w -X github.com/pgsty/sow/internal/v2cli.Version=0.10.0' \
   -o "$SOW_BUILD_DIR/sow" ./cmd/sow
 sudo install -m 0755 "$SOW_BUILD_DIR/sow" /usr/local/bin/sow
 ```
@@ -112,7 +112,7 @@ sow help
 ```
 
 `sow version` prints the version, platform, and Go toolchain, for example
-`sow 0.9.1 linux/amd64 go1.27.5`. `sow help` lists the commands, and `sow help COMMAND`
+`sow 0.10.0 linux/amd64 go1.27.5`. `sow help` lists the commands, and `sow help COMMAND`
 shows one command's options as implemented by the binary you have.
 
 <span id="permissions-and-optional-tools" data-td-print-local></span>
@@ -137,7 +137,9 @@ Next: the [Quick start](/docs/start/quickstart/) for a simple repository, or
 
 ## Upgrade from 0.9.1 to 0.10.0 {#upgrade-to-0100}
 
-The 0.10.0 build is a release candidate. To test it, let writers finish and replace SOW on the builder. Check `sow version` and confirm that `sow help create` lists `--trim`. Workspaces stay on schema v13 and require no migration. Installation examples on this page still use the stable 0.9.1 release.
+Let active SOW writers finish, then replace the executable or install the new package. Run `sow version` to confirm 0.10.0. Workspaces stay on schema v13 and need no migration.
+
+For Pigsty offline bundles, upgrade SOW on the builder first. Check that `sow help create` lists [`--trim`](/docs/command/create/#trim) before enabling it. This option deletes files in place.
 
 ## Upgrade from 0.9.0 to 0.9.1 {#upgrade-to-091}
 
@@ -159,7 +161,7 @@ URLs stay as they are.
 2. Back up the complete workspace with a tool that preserves hard links, such as `rsync -aH` or `tar`.
 3. For each target with `max_cache_ttl: 0s`, decide whether clients need a longer window;
    set the required lifetime in `sow.yml` before the next publication.
-4. Install SOW 0.9.1.
+4. Install SOW 0.10.0.
 5. Build and check each repository listed in `sow.yml`:
 {.steps .td-steps-compact}
 
@@ -182,7 +184,7 @@ directly under 0.9.0. Before a downgrade, check the configuration against the ta
 
 ### Workspaces from 0.2, 0.3, or 0.4 {#upgrade-from-04-to-05}
 
-Repositories created by 0.2.0, 0.3.0, and 0.4.0 use SQLite schemas v8, v10, and v12 respectively. SOW 0.9.0 can migrate each directly to v13. Stop writers and back up the complete workspace with hard links preserved. After installing 0.9.1, run these commands for each repository.
+Repositories created by 0.2.0, 0.3.0, and 0.4.0 use SQLite schemas v8, v10, and v12 respectively. SOW 0.10.0 can migrate each directly to v13. Stop writers and back up the complete workspace with hard links preserved. After installing 0.10.0, run these commands for each repository.
 
 ```bash
 sow repo migrate REPOSITORY -C /srv/sow
