@@ -130,6 +130,8 @@ relaxing `exclude` or `limit`, run `sow add` for it again.
 
 ## --skip
 
+If a Dist would contain equivalent DEB versions such as `1.0-1` and `1.00-1` for the same package and architecture, SOW rejects the batch before changing membership. This check also applies with `--skip`.
+
 `--skip` commits the change to the desired state and leaves `pool/`, `dists/`, and the current
 Generation alone. New package files wait in private pending storage until a build needs them. The
 repository becomes dirty when the desired state now differs from the built state; re-adding an

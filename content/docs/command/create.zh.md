@@ -18,7 +18,7 @@ icon: fa-solid fa-folder-tree
 ## 语法 {#synopsis}
 
 ```text
-sow create [DIR] [-j N] [--metadata-timestamp SECONDS] [--pigsty] [--strict] [-S KEY [--overwrite] [--passfile PATH]] [-T DUR | -N] [--json]
+sow create [DIR] [-j N] [--metadata-timestamp SECONDS] [--pigsty [--trim [--protect PATTERN]...]] [--strict] [-S KEY [--overwrite] [--passfile PATH]] [-T DUR | -N] [--json]
 ```
 
 `DIR` 默认为当前目录。`--passfile` 必须与 `--sign-with` 一起使用，单独设置 `SOW_GPG_PASSFILE` 不会开启签名；
@@ -31,6 +31,8 @@ sow create [DIR] [-j N] [--metadata-timestamp SECONDS] [--pigsty] [--strict] [-S
 | `-j, --jobs N` | 处理软件包的并发工作线程数 | 逻辑 CPU 数 |
 | `--metadata-timestamp SECONDS` | RPM repomd 的 data 时间戳，取值 `0` 至 `253402300799` 的 Unix 秒；不影响 DEB、包时间或 gzip 头 | `0` |
 | `--pigsty` | 启用 Pigsty 兼容清理与 `repo_complete` 门禁 | 关闭 |
+| `--trim` | 打包单个离线仓库时原地裁剪可选包，需要 `--pigsty` | 关闭 |
+| `--protect PATTERN` | 保护包名、DEB 虚拟包名或 `./文件名`，可重复，仅用于 `--trim` | 无 |
 | `--strict` | 遇到损坏、不可读、源码、冲突包（或非 `--pigsty` 空目录）时以非零退出失败，而不是跳过并告警 | 关闭 |
 | `-S, --sign-with KEY` | 用 GPG 密钥 ID 或指纹为未签名 RPM 补签 | 关闭 |
 | `--passfile PATH` | 为 `--sign-with` 提供口令文件 | `SOW_GPG_PASSFILE`，再沿用 RPM/GPG 行为 |
@@ -101,7 +103,7 @@ sow create /www/pigsty -j 8 --pigsty --metadata-timestamp "${PUBLISH_TIME:?Set t
 DEB 部分是 flat 格式的 APT 仓库，也就是没有 `dists/` 层级、也没有 `Release` 文件的 APT 仓库，所以 APT 客户端用 `deb [trusted=yes] URL ./` 引用它。
 软件包文件保持不动，只有两个例外：`--pigsty` 会删除命中规则的包，`--sign-with` 会用签名后的副本替换 RPM。
 
-`create` 默认跳过损坏、不可读的软件包和源码 RPM（`src`、`nosrc`），并发出告警。`--pigsty` 的清理规则先于包坐标检查执行。
+`create` 默认跳过损坏、不可读的软件包和源码 RPM（`src`、`nosrc`），并发出告警。`--pigsty` 的基础清理先于包坐标检查执行，`--trim` 在处理完冲突后执行。
 
 同一包名、架构和版本出现多次时，`create` 按文件名排序，索引采用首个有效文件。例如，DEB 的 `1.0-1` 和 `1.00-1` 版本相等。后续文件如果 SHA-256 不同，会被跳过并告警。如果字节相同，两个文件都计入 `kept`，使用 `--pigsty` 时也都写入完成标记，索引里只有一条记录。
 
@@ -184,8 +186,7 @@ plain: sign rpm: --sign-with requires at least one retained top-level RPM packag
 `--pigsty` 按 Pigsty 的清理规则处理包文件，并写入完成标记：
 
 1. 删除解析架构为 `i386` 的 DEB；RPM 不会仅因为架构是 `i386/i486/i586/i686` 而被删除。
-2. 删除二进制包名恰为 `patroni` 且上游版本恰为 `3.0.4` 的 RPM/DEB。RPM 比较 `VERSION`，忽略
-   epoch 与 release；DEB 先剥掉 epoch 与 Debian revision 再比。`3.0.4+foo` 不算命中。
+2. 删除上游版本恰为 `3.0.4` 的 `patroni` RPM 和 DEB。自 0.10.0 起，也删除同版本的 `patroni-etcd` RPM。SOW 读取包内元数据，文件改名不影响判断。RPM 比较 `VERSION`，DEB 去掉 epoch 与 Debian revision 后再比。
 3. 在 `repo_complete` 中按文件名字节序写入保留包的摘要，格式为 `<sha256><两个空格><basename>`。本轮跳过的新输入会留在磁盘上，没有新条目。如果沿用某种格式的旧索引，也沿用该格式原有的标记条目。
 
 ```console
@@ -202,6 +203,19 @@ d6f332ed157de1d42058ec785b392a1cc4b5836c27830af8fbf083cce29ef0ab  epel-release-7
 清理只处理解析成功且命中规则的顶层普通包文件；`annobin-docs` 这类文档包除非命中规则，否则保留。
 SOW 先撤下旧的 `repo_complete`，再替换索引、删除命中规则的包，最后写入新标记。所以标记缺失就说明构建还没完成：
 等 `repo_complete` 出现后再对外提供仓库。
+
+### 裁剪单个离线仓库 {#trim}
+
+从 0.10.0 起，打包机可以在生成索引时一并裁剪可选包。**这会从目录里删除文件。** 如果有其他仓库依赖这里的软件包，请省略 `--trim`。
+
+```bash
+sow create --pigsty --trim /www/pigsty
+```
+
+- 对带 EL9 及以上发行标记的 RPM，SOW 裁剪可选的 `proj-data` 与 `proj-data-*`，保留其他包硬依赖的数据包。DEB 的 `proj-data` 保留。
+- 对 DEB，只有 `gpg-agent` 依赖 `pinentry-curses | pinentry`，且每个目标架构都有适用的 `pinentry-curses` 时，SOW 才移除其他提供者和专属依赖。共享依赖和需要与保留包版本一致的关联包会保留。
+
+如果明确需要 Qt 前端，首次打包就指定 `--protect pinentry-qt`。文件名模式以 `./` 开头，如 `--protect './custom-*.deb'`。给通配符加引号。文件模式未匹配时，SOW 会告警并跳过本轮可选裁剪。`--protect` 不改变基础清理规则。变更保留清单时，从完整目录重新打包。
 
 <span id="repo_complete-门禁" data-td-print-local></span>
 

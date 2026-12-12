@@ -21,7 +21,7 @@ inspects, and removes Dists. To change a Dist's architectures or policy, edit `s
 
 ```text
 sow dist ls [-C DIR] [-r NAME] [--json]
-sow dist new NAME --format rpm|deb [-C DIR] [-r NAME] [-T DUR | -N] [--json] [--passfile PATH]
+sow dist new NAME --format rpm|deb [--arch ARCH]... [-C DIR] [-r NAME] [-T DUR | -N] [--json] [--passfile PATH]
 sow dist show NAME [-C DIR] [-r NAME] [--json]
 sow dist rm NAME [-f|--force] [-C DIR] [-r NAME] [-T DUR | -N] [--json] [--passfile PATH]
 ```
@@ -118,6 +118,7 @@ created trixie: format=deb architectures=x86_64,aarch64 members=0/0 generation=2
 
 | Flag | Description | Default |
 |---|---|---|
+| `--arch ARCH` | Select a workspace architecture. Repeat for a subset | all |
 | `--format FORMAT` | Required; `rpm` or `deb` | — |
 | `-C, --workdir DIR` | Workspace discovery start directory | current directory |
 | `-r, --repo NAME` | Select a repository | selection rules |
@@ -127,11 +128,9 @@ created trixie: format=deb architectures=x86_64,aarch64 members=0/0 generation=2
 | `--json` | Output JSON | false |
 {.wide .expand}
 
-A new Dist inherits the workspace architectures. To use a subset, or to set `limit` and
-`exclude`, edit `sow.yml`, then run `sow config check` and `sow build`.
+A new Dist inherits all workspace architectures by default. To select only x86_64, run `sow dist new el9 --format rpm --arch amd64`. SOW rejects removing a built architecture from `sow.yml`. After editing `limit` or `exclude`, run `sow config check` and `sow build`.
 
-Running `dist new` again with the same name and format prints the current state. The same name
-with a different format is rejected:
+Repeating the command for an existing name and format prints its current state. A different explicit architecture set or a different format fails.
 
 ```console
 sow dist new el9 --format deb -r alpha

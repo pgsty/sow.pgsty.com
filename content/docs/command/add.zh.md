@@ -123,6 +123,8 @@ item input="/srv/pkg/debs/pg-sample_1.17-1_all.deb" status=reused format=deb coo
 
 ## --skip {#skip}
 
+同一个 Dist 中，同名同架构的 DEB 若出现等价版本（如 `1.0-1` 和 `1.00-1`），SOW 会在修改成员前拒绝整批输入。`--skip` 也会执行这项检查。
+
 `--skip` 只提交期望状态的变更，`pool/`、`dists/` 和当前构建快照都保持不动。新的包文件放在私有的待构建存储里，等构建需要时再取用。
 期望状态与构建状态不同时，仓库变为 dirty；重新添加一个没有变化的成员，仓库可能仍是 clean。
 

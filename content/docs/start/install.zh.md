@@ -128,6 +128,10 @@ SOW 依赖文件锁、`fsync` 和原子重命名，而网络文件系统无法�
 
 下一步：简易仓库看[快速上手](/zh/docs/start/quickstart/)，标准仓库看[第一个标准仓库](/zh/docs/start/workspace/)。
 
+## 从 0.9.1 升级到 0.10.0 {#upgrade-to-0100}
+
+0.10.0 目前是候选版。测试时先等写入操作结束，再替换打包机上的 SOW。运行 `sow version` 与 `sow help create`，确认版本和 `--trim` 选项。工作区仍使用数据库 schema v13，无需迁移。本页的安装示例仍使用正式版 0.9.1。
+
 ## 从 0.9.0 升级到 0.9.1 {#upgrade-to-091}
 
 等待正在运行的 SOW 写操作完成，再替换二进制或安装包。运行 `sow version` 确认版本为 0.9.1。工作区继续使用 schema v13，无需运行 `sow repo migrate`。

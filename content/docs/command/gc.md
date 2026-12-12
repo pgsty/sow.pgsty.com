@@ -46,7 +46,7 @@ Local GC deletes pool files that no record refers to. A package is kept while an
   hold the old indexes;
 - an explicit [`retain`](/docs/command/retain/) record;
 - recovery records and unfinished operations;
-- publication records: attempts in progress and publications that target GC has not finished with;
+- pending and active publications, plus newly published payloads through cache grace. Carrying a package forward unchanged does not restart its grace period.
 - active maintenance work.
 
 Run it on a clean repository whose last build completed. A dirty repository, packages waiting in the

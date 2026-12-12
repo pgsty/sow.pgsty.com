@@ -94,6 +94,8 @@ SOW 会保存每次发布尝试的计划和进度。`publish` 因网络错误、
 
 ## 修改目标设置 {#rebind-mutable-target-settings}
 
+更换公开 URL 时，`--rebind` 会检查新地址能否提供已发布的入口文件。若构建快照未变且检查失败，SOW 保留原绑定。
+
 首次发布会把目标与其仓库、存储位置绑定。之后如果在 `sow.yml` 中修改了目标名称、`public_endpoint` 或
 `max_cache_ttl`，`publish` 会以退出码 `1` 停止，直到你确认修改：
 

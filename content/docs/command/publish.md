@@ -105,6 +105,8 @@ removes only private staging files. Without an attempt in progress, `--abort` ex
 
 ## Change target settings {#rebind-mutable-target-settings}
 
+When changing the public URL, `--rebind` checks that the new URL serves the published entry points. If verification fails on an unchanged Generation, SOW keeps the previous binding.
+
 The first publication binds the target to its repository and storage location. If you later change
 the target's name, `public_endpoint`, or `max_cache_ttl` in `sow.yml`, `publish` stops with exit
 `1` until you confirm the change:

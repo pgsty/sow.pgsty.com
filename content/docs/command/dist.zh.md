@@ -18,7 +18,7 @@ Dist 是客户端眼中的一个发行版，例如 `el9` 或 `trixie`。它只�
 
 ```text
 sow dist ls [-C DIR] [-r NAME] [--json]
-sow dist new NAME --format rpm|deb [-C DIR] [-r NAME] [-T DUR | -N] [--json] [--passfile PATH]
+sow dist new NAME --format rpm|deb [--arch ARCH]... [-C DIR] [-r NAME] [-T DUR | -N] [--json] [--passfile PATH]
 sow dist show NAME [-C DIR] [-r NAME] [--json]
 sow dist rm NAME [-f|--force] [-C DIR] [-r NAME] [-T DUR | -N] [--json] [--passfile PATH]
 ```
@@ -110,6 +110,7 @@ created trixie: format=deb architectures=x86_64,aarch64 members=0/0 generation=2
 
 | 参数 | 说明 | 默认 |
 |---|---|---|
+| `--arch ARCH` | 选择工作区内的架构，可重复 | 全部 |
 | `--format FORMAT` | 必填；`rpm` 或 `deb` | — |
 | `-C, --workdir DIR` | 工作区发现的起始目录 | 当前目录 |
 | `-r, --repo NAME` | 选择一个仓库 | 按选择规则 |
@@ -119,9 +120,9 @@ created trixie: format=deb architectures=x86_64,aarch64 members=0/0 generation=2
 | `--json` | 输出 JSON | false |
 {.wide .expand}
 
-新 Dist 继承工作区的架构列表。要只用其中一部分，或设置 `limit` 与 `exclude`，编辑 `sow.yml`，然后运行 `sow config check` 和 `sow build`。
+创建时默认继承工作区全部架构。若只需要 x86_64，可运行 `sow dist new el9 --format rpm --arch amd64`。建好后，不能通过编辑 `sow.yml` 移除已构建的架构。修改 `limit` 或 `exclude` 后，运行 `sow config check` 与 `sow build`。
 
-用相同的名称和格式再次运行 `dist new`，只会打印当前状态；名称相同而格式不同则会被拒绝：
+同名同格式的 Dist 已存在时，重复运行会显示当前状态。显式指定的架构集合与现有配置不同，或格式不一致时，命令会失败。
 
 ```console
 sow dist new el9 --format deb -r alpha

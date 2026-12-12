@@ -220,8 +220,8 @@ ones, never resetting their Generations. If it initializes some objects and then
 exits with code `3` and reports what completed; fix the error and run it again. After you
 add an architecture to an existing Dist, run `sow build` to create the new view.
 
-To upgrade an existing workspace, follow the [upgrade steps](/docs/start/install/#upgrade-to-091).
-Workspaces created by SOW 0.5.0 through 0.9.0 already use 0.9.1's database schema (v13). For
+To upgrade an existing workspace, follow the [upgrade steps](/docs/start/install/#upgrade-to-0100).
+Workspaces created by SOW 0.5.0 through 0.9.1 already use 0.10.0's database schema (v13). For
 a workspace created by 0.2.0 through 0.4.0, back up the complete workspace, then run
 [`sow repo migrate`](/docs/command/repo/#sow-repo-migrate). Never edit the SQLite schema
 version by hand.

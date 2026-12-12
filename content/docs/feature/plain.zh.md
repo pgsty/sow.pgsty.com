@@ -120,8 +120,8 @@ sow create /srv/offline --metadata-timestamp 1791849600
 sow create /srv/offline --pigsty
 ```
 
-- **清理**：删除包内架构为 `i386` 的 DEB 包，以及包名恰为 `patroni`、上游版本恰为 `3.0.4` 的 RPM 或 DEB 包。
-  RPM 不会仅因架构是 `i386` 到 `i686` 而被删除；`annobin-docs` 这类文档包只要不命中规则就会保留。
+- **基础清理** 删除 i386 DEB、3.0.4 版 `patroni` 的 RPM 和 DEB，以及 3.0.4 版 `patroni-etcd` 的 RPM。32 位 RPM 与文档包照常保留。
+- **可选裁剪** 在单仓库打包时加 [`--trim`](/zh/docs/command/create/#trim)，可一并裁剪 EL9 及以上的可选 PROJ 数据包和 DEB 中未使用的 pinentry 前端及其专属依赖。
 - **标记**：索引就位后，SOW 写入 `repo_complete`，每个保留的包一行，格式为 `<sha256>  <文件名>`（两个空格），按文件名排序。
 
 SOW 在替换任何公开文件之前先删掉旧标记，最后才写入新标记。所以目录里没有 `repo_complete` 就说明它不完整：

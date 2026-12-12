@@ -135,6 +135,10 @@ Signing is optional. Depending on how you sign, you may need host tools:
 Next: the [Quick start](/docs/start/quickstart/) for a simple repository, or
 [Your first standard repository](/docs/start/workspace/).
 
+## Upgrade from 0.9.1 to 0.10.0 {#upgrade-to-0100}
+
+The 0.10.0 build is a release candidate. To test it, let writers finish and replace SOW on the builder. Check `sow version` and confirm that `sow help create` lists `--trim`. Workspaces stay on schema v13 and require no migration. Installation examples on this page still use the stable 0.9.1 release.
+
 ## Upgrade from 0.9.0 to 0.9.1 {#upgrade-to-091}
 
 Let active SOW writers finish, then replace the binary or install the new package. Run `sow version` to confirm 0.9.1. The workspace already uses schema v13 and needs no migration.

@@ -21,7 +21,7 @@ version limits, build history, or publication.
 ## Synopsis
 
 ```text
-sow create [DIR] [-j N] [--metadata-timestamp SECONDS] [--pigsty] [--strict] [-S KEY [--overwrite] [--passfile PATH]] [-T DUR | -N] [--json]
+sow create [DIR] [-j N] [--metadata-timestamp SECONDS] [--pigsty [--trim [--protect PATTERN]...]] [--strict] [-S KEY [--overwrite] [--passfile PATH]] [-T DUR | -N] [--json]
 ```
 
 `DIR` defaults to the current directory. `--passfile` requires `--sign-with`, and
@@ -35,6 +35,8 @@ for the file format.
 | `-j, --jobs N` | Parallel package-processing workers | logical CPU count |
 | `--metadata-timestamp SECONDS` | Unix seconds from `0` to `253402300799` for RPM repomd data timestamps; leaves DEB, package times and gzip headers unchanged | `0` |
 | `--pigsty` | Enable Pigsty cleanup and the `repo_complete` gate | off |
+| `--trim` | Trim optional packages in place for one offline bundle. Requires `--pigsty` | off |
+| `--protect PATTERN` | Protect a package name, DEB virtual name or `./filename` from `--trim`. Repeatable | none |
 | `--strict` | Fail non-zero on corrupt, unreadable, source, or conflicting packages (or empty non-Pigsty directory) instead of skipping with a warning | off |
 | `-S, --sign-with KEY` | Sign unsigned RPMs with a GPG key ID or fingerprint | off |
 | `--passfile PATH` | Password file for `--sign-with` | `SOW_GPG_PASSFILE`, then existing RPM/GPG behavior |
@@ -110,7 +112,7 @@ APT repository, with no `dists/` hierarchy and no `Release` file, so APT clients
 `deb [trusted=yes] URL ./`. Package files stay untouched, except that `--pigsty` deletes matching
 packages and `--sign-with` replaces RPMs with signed copies.
 
-By default, `create` warns and skips corrupt or unreadable packages and source RPMs (`src` and `nosrc`). The `--pigsty` cleanup rules run before the package coordinate check.
+By default, `create` warns and skips corrupt or unreadable packages and source RPMs (`src` and `nosrc`). The basic `--pigsty` cleanup runs before the coordinate check. SOW plans optional trimming after resolving conflicts.
 
 For a given package name, architecture, and version, the index uses the first valid file in basename order. Debian versions `1.0-1` and `1.00-1`, for example, compare equal. A subsequent file with a different SHA-256 is skipped with a warning. Byte-identical copies both appear in `kept` and, with `--pigsty`, in the completion marker. They share one index entry.
 
@@ -207,9 +209,7 @@ plain: sign rpm: --sign-with requires at least one retained top-level RPM packag
 
 1. Delete DEB packages whose parsed architecture is `i386`. RPMs are not removed merely for
    carrying an `i386/i486/i586/i686` architecture.
-2. Delete RPM/DEB whose binary package name is exactly `patroni` and whose upstream version is
-   exactly `3.0.4`. RPM compares `VERSION`, ignoring epoch and release; DEB strips epoch and Debian
-   revision first. `3.0.4+foo` is not a match.
+2. Delete `patroni` RPMs and DEBs at upstream version `3.0.4`. Starting in 0.10.0, also delete `patroni-etcd` RPMs at that version. SOW reads package metadata, so renaming the file has no effect. RPM uses `VERSION`. DEB strips the epoch and Debian revision before comparing.
 3. Write `repo_complete` with the SHA-256 of each retained package, sorted by basename in byte order, in the form `<sha256><two spaces><basename>`. Newly skipped inputs stay on disk and have no new entry. When SOW preserves a format's old index it carries its previous marker entries forward.
 
 ```console
@@ -228,6 +228,19 @@ documentation packages such as `annobin-docs` stay unless they match one. SOW re
 `repo_complete` before replacing the indexes, deletes the matched packages, and writes the new
 marker last. A missing marker therefore means the build is not finished: expose the repository
 only after `repo_complete` appears.
+
+### Trim a single offline repository {#trim}
+
+Starting in 0.10.0, SOW can trim optional packages while building indexes. **This deletes files in place.** Omit `--trim` when another repository depends on packages in this directory.
+
+```bash
+sow create --pigsty --trim /www/pigsty
+```
+
+- For EL9 and later RPM release tags, SOW trims optional `proj-data` and `proj-data-*` packages. Hard dependencies keep the corresponding grids. DEB `proj-data` stays.
+- For DEBs, SOW trims other pinentry providers and their exclusive dependencies only when `gpg-agent` depends on `pinentry-curses | pinentry` and every agent architecture has a compatible curses provider. Shared dependencies and packages locked to a retained version stay.
+
+Pass `--protect pinentry-qt` on the first run if you need the Qt frontend. Prefix filename patterns with `./` and quote globs, as in `--protect './custom-*.deb'`. An unmatched file pattern warns and skips optional trimming. Protection leaves the base Pigsty rules intact. Start from a complete directory when changing the protection list.
 
 ## The repo_complete gate
 

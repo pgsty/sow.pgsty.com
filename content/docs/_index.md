@@ -23,8 +23,7 @@ maintain the repository for you over time: which packages each distribution gets
 versions to keep, signatures, build history, and incremental publication to a web server
 or object storage.
 
-These docs cover **SOW 0.9.1**. See the [release notes](/release/sow-v0.9.1/) for
-what changed and the [upgrade guide](/docs/start/install/#upgrade-to-091) for an existing workspace.
+These docs cover the [SOW 0.10.0 preview](/release/sow-v0.10.0/). The [download page](/download/) still offers the stable 0.9.1 release. See the [upgrade guide](/docs/start/install/#upgrade-to-0100) for existing workspaces.
 
 ## Why SOW {#why-sow}
 

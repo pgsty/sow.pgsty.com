@@ -80,7 +80,7 @@ SOW 还会在简易仓库中保留几个私有文件：
 
 `.sow/` 与 pending 目录是私有的（`0700`）。待构建的包文件权限为 `0644`，构建把它们移入公开路径时无需改变权限。
 
-SOW 0.9.1 使用数据库 schema v13 和配置 schema `sow/v3`（写在 `sow.yml` 或 `sow.yaml` 中），两个版本号互相独立。
+SOW 0.10.0 使用数据库 schema v13 和配置 schema `sow/v3`（写在 `sow.yml` 或 `sow.yaml` 中），两个版本号互相独立。
 数据库只有与它描述的私有文件、公开文件放在一起才有意义，所以请把工作区作为整体备份和恢复，
 并在执行 [`repo migrate`](/zh/docs/command/repo/#sow-repo-migrate) 之前先备份。不要手工修改 schema 版本或可重建的缓存。
 

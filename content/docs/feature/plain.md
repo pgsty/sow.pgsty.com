@@ -144,10 +144,8 @@ completion marker that consumers can wait for:
 sow create /srv/offline --pigsty
 ```
 
-- **Cleanup** deletes DEB packages whose parsed architecture is `i386`, and RPM or DEB
-  packages named exactly `patroni` at upstream version exactly `3.0.4`. An RPM is never
-  removed just for being `i386` through `i686`, and documentation packages such as
-  `annobin-docs` stay unless a rule matches them.
+- **Cleanup** removes i386 DEBs, `patroni` 3.0.4 RPMs and DEBs, and `patroni-etcd` 3.0.4 RPMs. SOW keeps 32-bit RPMs and documentation packages.
+- **Optional trimming** with [`--trim`](/docs/command/create/#trim) removes unused EL9+ PROJ grids and alternative DEB pinentry providers with their exclusive dependencies when packaging a single repository.
 - **Marker**: after the indexes are in place, SOW writes `repo_complete`, one line per
   retained package in the form `<sha256>  <file name>` (two spaces), sorted by file name.
 

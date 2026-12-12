@@ -76,10 +76,7 @@ step keep old files until those caches expire.
 
 ## Skipped packages and --strict {#skipped-packages-and-strict}
 
-By default a problem with one package does not stop the run. Corrupt packages, `--protect` names
-that match nothing, and equal-version conflicts (the same EVR with different content) are reported
-as warnings and skipped safely; a conflict keeps the whole name/architecture group. If every RPM is
-skipped, the previous `repodata/` and completion marker stay as they were.
+An embedded RPM checksum mismatch stops pruning before publication. By default SOW warns and skips malformed headers, unmatched `--protect` names and equal-version conflicts. A conflict preserves the entire name and architecture group. If every RPM is skipped, the previous `repodata/` and completion marker stay intact.
 
 Pass `--strict` to fail before anything is published instead. The exit code then tells you which
 problem it was: `1` for a corrupt or unreadable package, `2` for an unmatched `--protect` name,
