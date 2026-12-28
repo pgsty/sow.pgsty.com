@@ -2,7 +2,7 @@
 
 ## OINK build baseline
 
-As of 2026-12-12, this site uses OINK v1.9.1.
+As of 2026-12-26, this site uses OINK v1.9.2.
 Keep CI and local builds on this baseline. Do not enable `--panicOnWarning`
 or `HUGO_PANICONWARNING`; keep warnings visible and review them. The upstream
 LibSass deprecation warning is accepted. No external Sass compiler is required.
